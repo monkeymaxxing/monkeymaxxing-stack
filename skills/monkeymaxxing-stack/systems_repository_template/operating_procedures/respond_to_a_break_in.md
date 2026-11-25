@@ -761,8 +761,8 @@ SSH connection after some servers changed, with the servers still locked out and
    **Check:** the coding agent tells you the commit.
 3. **You run `ssh -t desk01 sudo lock-everyone-out` again,** on the laptop, with a phone code.
    The lock-out button shows the servers and asks you to type `yes`.
-   When the inventory names an SSH settings file, such as `ssh/desk03`, that your last desk review did not install,
-   the button stops with nothing changed: run `ssh desk01-update` first (or pass `--review` to `review-and-apply-the-systems-desk-settings` to inspect the diff first). That desk update
+   When the inventory names an SSH settings file, such as `ssh/desk03`, that your last desk update did not install,
+   the button stops with nothing changed: run `ssh -t desk01 review-and-apply-the-systems-desk-settings --review` first so you read every key and lock-out program diff before applying. That reviewed desk update
    records the key changes too.
    **Check:** when a key was added or removed since your last desk review, the lock-out button shows each one and
    asks you a second time. When your desk review just showed them, the button says instead that the keys are the
@@ -833,10 +833,10 @@ The old desk is deleted at the end, in both orders.
    publishes the commit, but does not run `every_server` for the new key.
    Reason: during the lock-out, the servers admit only the desk that keeps access. The undo lets the new key in.
    **Check:** the diff adds the new key and removes only the old desk's key.
-7. **The teammate runs a desk update, `ssh desk02-update` (or with `--review` to read the diff first), continues with step 4, then undoes the
+7. **The teammate runs a reviewed desk update, `ssh -t desk02 review-and-apply-the-systems-desk-settings --review`, reads the full diff, continues with step 4, then undoes the
    lock-out,** as [Undo a lock-out](#undo-a-lock-out) says. Reason: the undo connects only with SSH settings files
-   that a desk update installed, and the new desk's `ssh/` file is new.
-   **Check:** the desk update applies and records the new desk's key and the removed old desk's key, and the undo then says
+   that a desk update installed, the new desk's `ssh/` file is new, and `--review` shows every key and lock-out change during a break-in.
+   **Check:** the reviewed desk update shows and records only the new desk's key and the removed old desk's key, and the undo then says
    the keys are the same as at the last desk review.
 8. **Finish the new desk,** as "Joining" steps 9 to 13 of Add or remove a team member say.
    Reason for after the undo: the new desk fetches `main` from the main copy on `util01`, and during the lock-out

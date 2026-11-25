@@ -165,8 +165,8 @@ The contracts below state the required outcomes for changes to the stack.
   the lock-out button, `ssh -t desk01 sudo lock-everyone-out`, for the desk that keeps access. The lock-out
   button pulls `main`, and goes on without the pull when `util01` does not answer; it shows every server
   and the desk that keeps access, and runs only after the person types `yes`. It runs only the lock-out copies
-  that the person's last desk review installed, so a change that an intruder pushes to the main copy
-  reaches it only through that review. It keeps the production key and WireGuard address of the desk that keeps
+  that the person's last desk update installed, so a change that an intruder pushes to the main copy
+  reaches it only through a desk update, which `--review` shows in full (required during a break-in undo). It keeps the production key and WireGuard address of the desk that keeps
   access, and stops before changing any server when the inventory names others. Other desks keep local
   sessions but lose server keys, peers and established server access; server triage stops; customer-serving
   credentials stay, and no path between desks appears. The person and the coding agent keep working through the

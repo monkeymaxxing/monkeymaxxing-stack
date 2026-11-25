@@ -126,18 +126,22 @@ MMHotline runs on `util01` for each alert.
 2. **MMHotline alerts the person on call.** MMHotline's on-call schedule
    says who is on call. An SOS wakes the person on call, even at night, and
    repeats until someone claims the SOS. Claiming an SOS means "I am
-   handling the problem". A warn alert shows on the phone with a sound,
-   once. An info alert shows on the phone without a sound. Each person can
-   turn warn alerts and info alerts off for the person's own phone.
+   handling the problem". A warn alert reaches your phone once. By default,
+   personal contact methods (Pushover, email, and private Telegram chats)
+   receive SOS and warn alerts only; info alerts stay on MMHotline's
+   dashboard unless a person turns them on.
    MMHotline's dashboard shows every open incident. [Cloudflare Access](https://www.cloudflare.com/zero-trust/products/access/), a
-   sign-in for your team, protects the dashboard.
+   sign-in for your team using Passkeys or an emailed one-time PIN (30-day
+   sessions), protects the dashboard.
 3. **The triage agent works first, within your settings.** One setting
    says how long an SOS waits for the
-   triage agent before the phone rings, three minutes by default. If the
+   triage agent before the phone rings, three minutes by default (seven
+   minutes from the start of a server replacement). If the
    problem ends during the wait, nobody is woken. A warn alert that the
-   triage agent takes up waits the same way, three minutes by default: you
-   hear the triage agent's own message instead, or nothing when the triage
-   agent fixes the problem and reports it quietly. If the triage agent
+   triage agent takes up waits 15 minutes by default: when the triage agent's
+   report names the warning, you hear the triage agent's own message instead,
+   or nothing on your phone when the triage agent handles it at the info
+   level. If the triage agent
    cannot run, or the triage agent reports an SOS, the phone rings at once.
    Another setting says which fixes run without your approval. In the default settings, a routine fix
    that cannot lose data runs at once and is reported, such as a restart of
@@ -152,7 +156,7 @@ MMHotline runs on `util01` for each alert.
    MMHotline-down alarm every minute. If the check-ins stop, the
    MMHotline-down alarm wakes the person on call. The MMHotline-down alarm
    works even while every server is down. A setting names each waiting
-   time. By default, `app001` and `db01` alert after three minutes. The
+   time. By default, `app001` and `db01` alert after two minutes. The
    MMHotline-down alarm wakes the person on call after five minutes, and
    the backup person after ten minutes.
 5. **The status page tells your customers.** The status page is a public
@@ -169,8 +173,9 @@ The Stack recommends CI, a build service such as GitHub Actions, to test
 your app, build the image, and push the image to the registry. The Stack
 gives you a ready GitHub Actions file for that. With CI, no password that
 can publish an image is on your laptop or on your systems desk. Without
-CI, your coding agent tests your app and builds the image on your systems
-desk, only inside a container.
+CI, your coding agent tests your app and builds the image on your laptop,
+only inside a container, and pushes the image with your own registry login;
+app code never builds on your systems desk.
 
 Your coding agent writes the
 new image tag into the systems repository, commits, pushes, and starts an
