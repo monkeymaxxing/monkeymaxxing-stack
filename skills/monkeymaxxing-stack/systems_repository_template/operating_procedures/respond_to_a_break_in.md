@@ -512,7 +512,7 @@ A failed Cloudflare revocation is reported after local containment. Complete tha
 3. It runs the lock-out programs that your last desk review installed, root-owned in
    `/usr/local/lib/systems-desk/lock-everyone-out/`: the playbook `lock_everyone_out`, its two lock-out roles,
    `start_break_in_lockout.py`, the SSH settings, and the files the lock-out installs on the servers:
-   the WireGuard peer template, the triage user's sudo rules and `mmhotline_settings.yml`.
+   the WireGuard peer template and the triage user's sudo rules (leaving `mmhotline_settings.yml` untouched).
    It takes only data from the pulled repository: the inventory, the servers' host keys, the settings and the vault.
    When the pulled repository changes one of those reviewed files, the lock-out button names the file and uses the
    reviewed copy. After the incident, run `ssh -t desk01 review-and-apply-the-systems-desk-settings --review` to read the change before you approve it (or `ssh desk01-update` once you have checked the commits).

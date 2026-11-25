@@ -3,7 +3,7 @@
 This repository holds the server settings for `shop.example.com`.
 Your coding agent uses the server settings in this repository to operate
 the system.
-The system follows Monkeymaxxing Stack version 0.7.0.
+The system follows Monkeymaxxing Stack version 0.7.1.
 
 **Setup status: incomplete.** The links below contain example values.
 At the end of the setup, your coding agent replaces the example values with
@@ -199,15 +199,18 @@ MMHotline runs on `util01` for each alert.
 2. **MMHotline alerts the person on call.** MMHotline's on-call schedule
    says who is on call. An SOS wakes the person on call, even at night, and
    repeats until someone claims the SOS. Claiming an SOS means "I am
-   handling the problem". A warn alert shows on the phone with a sound,
-   once. An info alert shows on the phone without a sound. Each person can
-   turn warn alerts and info alerts off for the person's own phone.
+   handling the problem". A warn alert reaches your phone once. By default,
+   personal contact methods (Pushover, email, and private Telegram chats)
+   receive SOS and warn alerts only; info alerts stay on MMHotline's
+   dashboard unless a person turns them on.
    MMHotline's dashboard shows every open incident. Cloudflare Access, a
-   sign-in for your team, protects the dashboard.
+   sign-in for your team using Passkeys or an emailed one-time PIN (30-day
+   sessions), protects the dashboard.
 3. **The triage agent works first, within your settings.** One setting
    says how long an SOS waits for the
-   triage agent before the phone rings, three minutes by default. If the
-   problem ends during the wait, nobody is woken. A warn alert that the triage agent takes up waits the same way, three minutes by default: you hear the triage agent's own message instead, or nothing when the agent fixes the problem and reports it quietly. If the triage agent cannot run, or the triage
+   triage agent before the phone rings, three minutes by default (seven
+   minutes from the start of a server replacement). If the
+   problem ends during the wait, nobody is woken. A warn alert that the triage agent takes up waits 15 minutes by default: when the agent's report names the warning, you hear the triage agent's own message instead, or nothing on your phone when the agent handles it at the info level. If the triage agent cannot run, or the triage
    agent reports an SOS, the phone rings at once. Another setting says which
    fixes run without your approval. In the default settings, a routine fix
    that cannot lose data runs at once and is reported, such as a restart of
