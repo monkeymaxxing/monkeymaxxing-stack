@@ -5,9 +5,7 @@
 The Monkeymaxxing Stack is a full production system for web services: web
 apps, websites, and APIs, from a first product to a company's heavy
 production traffic. Your coding agent, such as [Claude](https://claude.com/claude-code) or [Codex](https://openai.com/codex/),
-builds the system in a few hours and then runs it. Everything is in your own
-accounts, on plain Linux servers that cost 10 to 30 times less than
-hosting at a platform such as Heroku or Railway.
+builds the system in a few hours and then runs it. Everything is in your own accounts, on plain Linux VPS or bare-metal servers with compute 10-40x cheaper than PaaS hosts (such as Heroku or Railway) and big cloud.
 
 > [!NOTE]
 > **This is an alpha version.** The system's design is solid. The setup may still have a few rough spots, but your coding agent can get you past them. If anything confuses you or breaks, please tell us: [how to report it](CONTRIBUTING.md). Thanks!
@@ -21,11 +19,11 @@ hosting at a platform such as Heroku or Railway.
 
 **Cost and getting started**
 
-- Hosting 10-30x cheaper than Heroku, Railway, Replit, etc.
+- Compute 10-40x cheaper than PaaS hosts (Heroku, Railway, Replit) and big cloud (especially bare-metal NVMe IOPS)
 - Fully open source (Apache 2.0)
 - Live in as fast as 2 hours; the whole setup, with phone alerts, the triage agent and a status page, in a few hours
-- Migration guides for 19 platforms (Heroku, Railway, Replit, Vercel, etc.)
-- Guides for 11 app frameworks (Rails, Django, Laravel, Next.js, etc.)
+- Migration guides for nearly 20 platforms (Heroku, Railway, Replit, Vercel, etc.)
+- Guides for major app frameworks (Rails, Django, Laravel, Next.js, etc.)
 - Runs on any Linux VPS or bare metal
 - No lock-in (switch server providers anytime)
 
@@ -33,7 +31,7 @@ hosting at a platform such as Heroku or Railway.
 
 - Zero-downtime, health-checked deploys
 - Every change is a commit (infra as code, fully auditable)
-- Runbooks for the common events (add a server, lost laptop, database restore, etc.)
+- Over 40 tested runbooks for common events (add a server, lost laptop, database restore, etc.)
 - Autoscaling app servers (you set the limits)
 - Planned scaling path (each step triggered by real load)
 - Scales to thousands of servers
@@ -42,6 +40,7 @@ hosting at a platform such as Heroku or Railway.
 **Security**
 
 - No open web ports (everything goes through Cloudflare)
+- No open SSH port (doubleshell carries SSH over WireGuard, no laptop VPN)
 - Encrypted private network between servers (WireGuard)
 - Compromised-laptop protection (no production keys on laptops, 2FA login)
 - Break-in response guide (with an emergency lock-out button)
@@ -104,8 +103,7 @@ these questions open:
 
 - Do the backups restore? Nobody knows until somebody restores one.
 - Who hears about it when the site stops at 3 AM?
-- What can an intruder reach who breaks into the app? Can the intruder
-  delete the backups?
+- What can an intruder who breaks into the app reach? Can they delete the backups?
 - What did the agent change on the server last month? Could you build the
   same server again?
 - What happens when one server is not enough?
@@ -139,11 +137,10 @@ the first five answers below on real servers:
 
 ### If you were thinking of Kubernetes
 
-Many people take [Kubernetes](https://kubernetes.io/) for a complete system for running production
-servers. Kubernetes covers one part of that work: it runs containers on a
-group of servers and adds or removes containers with the load. Kubernetes'
-own documentation says what Kubernetes leaves to you, under
-["What Kubernetes is not"](https://kubernetes.io/docs/concepts/overview/)
+Many people treat [Kubernetes](https://kubernetes.io/) as a complete production
+system. It covers only one part of that work: running containers on a group of
+servers and scaling them with load. Its own documentation lists what it leaves
+to you, under ["What Kubernetes is not"](https://kubernetes.io/docs/concepts/overview/)
 (read on 2026-11-15). Kubernetes:
 
 - "operates at the container level rather than at the hardware level";
@@ -174,13 +171,14 @@ A hosting platform, such as [Heroku](https://www.heroku.com/), [Render](https://
 platform's own system. The Stack gives you a system of your own, and it is
 better in three ways:
 
-- **It costs far less.** For the same size of server, a platform charges 10
-  to 30 times more than a server provider such as Hetzner or OVHcloud. An
-  always-on server with 2 vCPU and 4 GB of memory costs €5.99 a month at
-  Hetzner, and $5.85 a month, month to month, as an OVHcloud VPS in the US.
-  The same size costs $85 a month at Render and $150 a month at Heroku.
-  These prices are from each company's pricing page or catalog, read
-  between 2026-11-13 and 2026-11-17.
+- **It costs far less.** For the same size of server, a hosting platform charges
+  10 to 25 times more than a server provider such as Hetzner or OVHcloud, and
+  big clouds charge up to ~40x more than bare metal when your database needs
+  high NVMe IOPS. An always-on server with 2 vCPU and 4 GB of memory costs €5.99
+  a month at Hetzner, and $5.85 a month, month to month, as an OVHcloud VPS in
+  the US. The same size costs $85 a month at Render and $150 a month at Heroku.
+  These prices are from each company's pricing page or catalog, read between
+  2026-11-13 and 2026-11-17.
 - **You are not locked in.** The servers are plain Debian servers at a
   server provider that you choose, such as Hetzner or OVHcloud. If the
   provider raises its prices, your coding agent rebuilds the system at
@@ -262,13 +260,12 @@ Kubernetes existed.
    changed what. Your coding agent can build any server again from the
    repository, and the data from the backups. No server is changed by hand
    in a way that nobody remembers.
-4. **Systems desks.** Each person has a systems desk. A systems desk is a
-   small server of the person's own that works as a locked key box: it
-   holds the production key, the secrets, and the person's tokens. Your
-   coding agent stays on your laptop and uses them through the systems desk, with
-   one code from your phone, and can never copy them. Only the systems desks and
-   the utility server can log in to the production servers. Your laptop
-   cannot.
+4. **Systems desks.** Each person has a systems desk - a small server of their
+   own that works as a locked key box. It holds their production key, secrets,
+   and tokens. Your coding agent stays on your laptop and uses them through the
+   systems desk, with one code from your phone, and can never copy them. Only
+   the systems desks and the utility server can log in to the production
+   servers. Your laptop cannot.
    *Why:* most developers keep their production keys in their home
    directory. Any program that runs as them can copy those keys and send
    them away, and one poisoned package is enough. With the Stack, no
@@ -283,13 +280,13 @@ Kubernetes existed.
    *Why:* you hear about a problem before your customers tell you, and you
    are woken only when the triage agent has not settled the problem within
    a few minutes.
-6. **Backups.** A program called [pgBackRest](https://pgbackrest.org/) sends every change of the
-   database to [Backblaze B2](https://www.backblaze.com/cloud-storage). Backblaze is a storage
-   provider, separate from your server provider and from Cloudflare.
-   Backblaze's Object Lock stops anyone from deleting or changing a stored
-   backup for a number of days that a setting names, 14 days by default.
-   Every week, the restore drill restores the backups onto a temporary
-   server and checks the data.
+6. **Backups.** A program called [pgBackRest](https://pgbackrest.org/) sends
+   every database change to [Backblaze B2](https://www.backblaze.com/cloud-storage).
+   Backblaze is a storage provider, separate from your server provider and from
+   Cloudflare. Backblaze's Object Lock stops anyone from deleting or changing a
+   stored backup for a configurable period (14 days by default). Every week,
+   the restore drill restores the backups onto a temporary server and checks
+   the data.
    *Why:* the backups survive the loss of your server provider's account, an
    intruder, and your own mistake. And a backup that nobody has restored is
    not proven, so the Stack restores yours every week.
@@ -299,16 +296,13 @@ Kubernetes existed.
    that the app server's CPU use stays above 70 percent. Most growth is one
    of two steps: adding a server to a pool, as in the operating procedure
    "Add an app server", or replacing a server with a bigger server, as in
-   the operating procedure "Replace a server". When your team lets the
-   triage agent do server work, the triage agent also adds an app server
-   when the app servers' CPU use stays above that level, and removes one
-   when the load drops. The triage agent stays between the smallest and the
-   largest number of app servers that you set, and warns first, so that
-   anyone can stop it.
-   *Why:* you add a part when a measured load, or an event such as your
-   first paying customers, asks for it, not before. You do not pay for
-   servers that you do not need yet, and you do not have to guess what to
-   build next.
+   the operating procedure "Replace a server". When your team lets the triage
+   agent manage servers, it also adds an app server when CPU stays above that
+   threshold and removes one when load drops. It stays within the min and max
+   app-server counts you set, and warns first so anyone can stop it.
+   *Why:* you add capacity when measured load, or an event such as your first
+   paying customers, calls for it - not before. You don't pay for servers
+   before you need them, and you don't have to guess what to build next.
 
 ## What it costs
 
@@ -380,7 +374,7 @@ Stack is open source: you can copy it and change any part to fit your needs.
 | Network between servers | [WireGuard](https://www.wireguard.com/) | Every connection between servers is encrypted. The network is a list of keys in your repository, with no outside service that controls it. |
 | SSH access without open port 22 | [doubleshell](https://github.com/monkeymaxxing/doubleshell) | Carries SSH over WireGuard from your laptop without needing a laptop VPN, so no server exposes port 22 to the internet. |
 | Monitoring | [MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog) | One program on each server. Each check comes with the next action to take, and its settings are readable files that your coding agent writes and you can read. |
-| Alerting and on-call | [MMHotline](https://github.com/monkeymaxxing/mmhotline) | It runs in your own accounts, with no price for each person, and gives each alert to the triage agent first. |
+| Alerting and on-call | [MMHotline](https://github.com/monkeymaxxing/mmhotline) | It runs in your own accounts, with no per-seat fee, and gives each alert to the triage agent first. |
 | Alerts to your phone | [Pushover](https://pushover.net/) | Easy to start with, cheap, and its emergency alert sounds through Do Not Disturb and repeats until someone acknowledges it. Each person can add or choose other contact methods, such as a phone call. |
 | Where your production keys live | A systems desk | The systems desk runs in a different location from production, so your tools stay available when production's location fails. No production key is on your laptop, where a poisoned program could copy it. Your agent's long jobs keep running when your laptop is closed. |
 
@@ -468,17 +462,16 @@ One wait can be long, and you have nothing to do during it: your domain's
 move to Cloudflare takes from minutes to about a day, and your site goes
 live once the move is finished.
 
-Your app must meet three conditions. Your app uses Postgres, keeps uploaded
-files in R2, and runs as a container image. If your app does not meet a
-condition yet, your coding agent changes your app with your approval, and
-the change can take days.
+Your app must meet three conditions: it uses Postgres, keeps uploaded files in
+R2, and runs as a container image. If it doesn't meet one yet, your coding
+agent updates it with your approval, which can take days.
 
-After the setup, your team has no regular duty. Updates and reboots run by
-themselves each week in a quiet night hour, without taking your site down,
-and your phone rings only when a person must act. A server your users
-would see restart, such as your only app server, waits for you, and a
-reminder comes after 30 days. Many teams like a short monthly check-in:
-ask your coding agent "Review my system". The checklist is the file that
+After the setup, your team has no regular maintenance chores. Updates and
+reboots run automatically each week overnight, without taking your site down,
+and your phone rings only when someone needs to step in. A server your users
+would see restart, such as your only app server, waits for you, and a reminder
+comes after 30 days. Many teams like a short monthly check-in: ask your coding
+agent "Review my system", and it checks your system's checklist - the file that
 records what is done, what is open, and when each growth step is due.
 
 ## Give it to your coding agent
