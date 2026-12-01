@@ -138,9 +138,9 @@ class DeskRunView(unittest.TestCase):
 
     def test_a_pushed_change_to_the_desks_check_files_is_shown(self):
         # The desk installs its MMWatchdog check files from a looped template
-        # task, and explain leaves the rendered text of a looped template
-        # empty. The review must then show the repository file itself, or a
-        # pushed check would run as root on the desk with no review.
+        # task: every_server.yml reads runtime node facts (shown from the
+        # repository file) and systems_desks.yml renders inline in explain.
+        # Either way, a pushed check cannot reach root on the desk unreviewed.
         for name in ['mmwatchdog_checks/every_server.yml', 'mmwatchdog_checks/systems_desks.yml']:
             with self.subTest(name):
                 before = self.view()
@@ -151,10 +151,28 @@ class DeskRunView(unittest.TestCase):
                 (self.repository/name).write_text(text)
 
     def test_a_template_that_explain_renders_empty_is_never_left_out_of_the_view(self):
-        view = self.view()
-        for name in ['mmwatchdog_checks/every_server.yml', 'mmwatchdog_checks/systems_desks.yml']:
-            self.assertIn('File %s:' % name, view)
-        self.assertTrue(any('rendered empty in explain; repository file included below' in line for line in view))
+        explained = subprocess.run([self.mmx, 'explain', 'systems_desk', '--var', 'desk_name=desk01', '--json'],
+                                   cwd=self.repository, text=True, capture_output=True)
+        self.assertEqual(explained.returncode, 0, explained.stderr)
+        data = json.loads(explained.stdout)
+        view = DESK_REVIEW.desk_run_view(self.repository, data, {'nodes': CONNECTIONS})
+        # every_server.yml cannot render without node facts, so its repository file is included.
+        self.assertIn('File mmwatchdog_checks/every_server.yml:', view)
+        # systems_desks.yml renders inline in explain; if explain ever leaves its rendered text empty,
+        # desk_run_view falls back to showing the repository file itself.
+        self.assertTrue(any('phone_code_logins:' in line for line in view))
+        cleared = False
+        for stage in data['fleet_stages']:
+            for task in stage['node_tasks']:
+                if any(arg.get('value') == '../../mmwatchdog_checks/systems_desks.yml' for arg in task.get('arguments', [])):
+                    for template in task.get('rendered_templates', []):
+                        if template.get('text'):
+                            template['text'] = ''
+                            cleared = True
+        self.assertTrue(cleared)
+        fallback_view = DESK_REVIEW.desk_run_view(self.repository, data, {'nodes': CONNECTIONS})
+        self.assertIn('File mmwatchdog_checks/systems_desks.yml:', fallback_view)
+        self.assertTrue(any('rendered empty in explain; repository file included below' in line for line in fallback_view))
 
     def test_a_pushed_change_to_the_lock_out_buttons_programs_is_shown(self):
         # The lock-out button runs the copies this desk review installs, so a
