@@ -81,7 +81,11 @@ func TestSecretsChatGPTSignInSavesTheFileUnchangedAndChecksIt(t *testing.T) {
 	writeFile(t, notJSON, "this is not json")
 	tooLong := filepath.Join(directory, "too_long.json")
 	writeFile(t, tooLong, `{"a": "`+strings.Repeat("x", 64*1024)+`"}`)
-	goodPath := filepath.Join(directory, "auth.json")
+	goodDir := filepath.Join(directory, "my temp dir")
+	if err := os.MkdirAll(goodDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	goodPath := filepath.Join(goodDir, "auth.json")
 	writeFile(t, goodPath, good)
 	h := codexHarness(t)
 	h.answerSecrets(nil, []string{"sign-in", filepath.Join(directory, "missing"), notJSON, tooLong, goodPath})
@@ -92,7 +96,14 @@ func TestSecretsChatGPTSignInSavesTheFileUnchangedAndChecksIt(t *testing.T) {
 		t.Errorf("the sign-in was not saved unchanged: %q", h.vault.values["mmhotline_triage_agent_credential"])
 	}
 	out := h.out.String()
-	for _, want := range []string{"I could not read", "not valid JSON", "longer than 64 KiB", "never run codex logout", "no connected apps"} {
+	for _, want := range []string{
+		`DESK_DIR="$(ssh desk01 'mktemp -d')"`,
+		`scp "$CODEX_HOME/auth.json" "desk01:$DESK_DIR/auth.json"`,
+		"on this systems desk",
+		"delete both temporary copies",
+		"rm -f -- " + shellQuote(goodPath),
+		"I could not read", "not valid JSON", "longer than 64 KiB", "never run codex logout", "no connected apps",
+	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks %q:\n%s", want, out)
 		}

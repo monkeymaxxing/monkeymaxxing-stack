@@ -57,6 +57,40 @@ class ServersMmxTests(unittest.TestCase):
             with self.subTest(playbook=playbook):
                 self.assertEqual(self.args('run', playbook)[:4], ['run', '--inventory', 'servers', '--var'])
                 self.assertEqual(self.args('run', playbook)[4], 'lock_out_button_record_on_this_desk=desk01 10.20.9.1 KEY= ssh-ed25519 AAAA alex on desk01')
+        # Missing or empty playbook argument, or options before the playbook on
+        # run/dryrun/explain, are refused so every_server can never skip
+        # lock_out_button_record_on_this_desk.
+        for command in ['run', 'dryrun', 'explain']:
+            with self.subTest(command=command, missing=True):
+                result = self.invoke(command)
+                self.assertEqual(result.returncode, 64)
+                self.assertIn('Give the playbook name right after ' + command, result.stderr)
+            with self.subTest(command=command, empty_arg=True):
+                result = self.invoke(command, '', 'every_server')
+                self.assertEqual(result.returncode, 64)
+                self.assertIn('Give the playbook name right after ' + command, result.stderr)
+            with self.subTest(command=command, flag_before='every_server'):
+                result = self.invoke(command, '--connection', 'ssh_only', 'every_server')
+                self.assertEqual(result.returncode, 64)
+                self.assertIn('Write the playbook name right after ' + command, result.stderr)
+        # Non-canonical, traversal, or absolute playbook paths are refused too.
+        for bad_playbook in ['./playbooks/every_server.yml', 'playbooks/./every_server.yml',
+                             'playbooks//every_server.yml', 'playbooks/../playbooks/every_server.yml',
+                             '/var/lib/servers-mmx/systems_repository/playbooks/every_server.yml']:
+            with self.subTest(bad_playbook=bad_playbook):
+                result = self.invoke('run', bad_playbook)
+                self.assertEqual(result.returncode, 64)
+        # validate and nodes also inject the record when every_server follows a flag.
+        self.assertEqual(self.args('validate', '--json', 'every_server')[:5],
+                         ['validate', '--inventory', 'servers', '--var',
+                          'lock_out_button_record_on_this_desk=desk01 10.20.9.1 KEY= ssh-ed25519 AAAA alex on desk01'])
+        # resume is refused while a lock-out is recorded so an earlier run
+        # cannot resume with an empty lock_out_button_record_on_this_desk.
+        resumed = self.invoke('resume')
+        self.assertEqual(resumed.returncode, 64)
+        self.assertIn('refuses resume while a lock-out is recorded', resumed.stderr)
+        (self.root/'everyone-locked-out').unlink()
+        self.assertEqual(self.args('resume'), ['resume', '--inventory', 'servers'])
         # Other playbooks do not declare the variable, which MMX would refuse.
         self.assertEqual(self.args('run', 'deploy', '--var', 'app=shop'), ['run', '--inventory', 'servers', 'deploy', '--var', 'app=shop'])
 

@@ -133,9 +133,10 @@ the laptop at `10.20.10.2`. An existing member, `alex`, works on `desk01`.
     and scans the QR code. Blair saves the five emergency codes in the
     team's password manager, as "desk02 phone code emergency codes", then
     deletes the file: `ssh desk02 rm phone-code-emergency-codes`, with a
-    code from the phone. Then Blair's coding agent runs the lock stage
-    and cleans the laptop, as chapter 4's step 8 says, and clones the
-    desk's checkout, as chapter 4's step 1 says.
+    code from the phone. Then Blair's coding agent moves the laptop's
+    bootstrap copy aside and clones the desk's checkout, as chapter 4's
+    step 1 says, then runs the lock stage and cleans the laptop, as
+    chapter 4's step 10 says.
     **Check:** `ssh root@desk02 true` is refused, and
     `ssh desk02-agent true` works.
 12. **Blair joins monitoring:** `ssh desk02-update` and a phone code.
@@ -159,15 +160,18 @@ the laptop at `10.20.10.2`. An existing member, `alex`, works on `desk01`.
     email, and to `on_call_schedule.rotation_sign_in_email_addresses`
     when Blair joins on-call. It publishes, and runs `every_server` on
     `util01`. Blair signs in to MMHotline and adds personal contact
-    methods.
-    **Warn Blair first:** the test rings like an alarm. It is an
-    emergency-priority Pushover message that repeats every 30 seconds, for
-    up to 10 minutes, until Blair acknowledges it on the phone. It is only
-    a test; nothing is wrong.
+    methods. Saving a Pushover contact method sends a quiet notification
+    ("MMHotline can reach this phone", no acknowledgement needed).
+    Then send Blair a targeted test SOS on `util01`
+    (`sudo mmhotline incidents send-test-sos --sign-in-email-address EMAIL --json`),
+    as [chapter 8 (check that alerts reach your phone and backups restore)](../initial_setup/08_check_that_alerts_reach_your_phone_and_backups_restore.md#part-2-phone-alerts),
+    step 10 says. **Warn Blair first:** the test SOS rings like an alarm
+    and repeats until Blair acknowledges it in Pushover (MMHotline closes
+    the test itself after the claim; nothing is wrong).
     Blair's own R2 key for [status posting](post_to_the_status_page.md)
     came with step 10.
-    **Check:** the run passes, and the contact method's test reaches
-    Blair's phone.
+    **Check:** the run passes, the quiet contact-method notification
+    reaches Blair's phone, and Blair acknowledges the test SOS.
 
 ### Leaving
 

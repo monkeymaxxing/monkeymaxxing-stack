@@ -771,8 +771,8 @@ later, when chapter 7 installs everything.
 
 Reason: `util01` never manages a person's desk, and a server change must
 not need the person. The command runs as root, so it is the copy that the
-last desk review installed, and it takes only the inventory from the Git
-host, checking each value. The desk review writes the same peers from
+last desk review installed, and it takes only the inventory from the systems
+desk's checkout of pushed `main`, checking each value. The desk review writes the same peers from
 pushed `main` before it rewrites `/etc/wireguard/wg0.conf` and copies them
 into that file, so a desk review keeps them, and `wg0` loads them again
 after a reboot.

@@ -188,13 +188,23 @@ names one server.
     `sudo ss -tlnp` shows Postgres listening on the server's WireGuard
     address only, and `ufw status` admits TCP 5432 only from the app
     servers, the database servers, and `util01`.
-12. **The second way into MMHotline.** In the person's own desk terminal,
-    forward `util01`'s MMHotline port with
-    `ssh -L 8480:127.0.0.1:8480 util01`, make a one-time link on `util01` with
+12. **Break-glass access: provider console and the second way into
+    MMHotline.** First, have the person log in as `root` at one server's
+    provider web console with the shared root console password (the
+    password manager item "Shared root console password"), as the provider
+    guide's "Console and rescue access" section describes. Second, forward
+    `util01`'s loopback MMHotline port `8480` all the way to the person's
+    laptop in two hops: on the laptop, the person runs
+    `ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8480:127.0.0.1:8480 desk01`
+    (with a phone code), and inside that systems desk terminal runs
+    `ssh -o ExitOnForwardFailure=yes -i ~/.ssh/production_key -L 127.0.0.1:8480:127.0.0.1:8480 root@10.20.0.1`
+    (using `util01`'s `private_ip` from `inventories/servers.yml`). Make a
+    one-time link on `util01` with
     `sudo mmhotline people create-sign-in-link --sign-in-email-address ADDRESS`,
-    and open the link in the browser at `http://localhost:8480`. It signs the
-    person in without Cloudflare, for the day Cloudflare is down. Record the
-    result for `provider_console_and_backup_mmhotline_logins`.
+    and open the link in the laptop's browser at `http://localhost:8480`.
+    It signs the person in without Cloudflare, for the day Cloudflare is
+    down. Record both results for
+    `provider_console_and_backup_mmhotline_logins`.
 13. **The cache behaves.** A public page that an app marks with
     `Cache-Control: public, max-age=60` answers `cf-cache-status: HIT` on its
     second request, and a response marked `Cache-Control: private` never

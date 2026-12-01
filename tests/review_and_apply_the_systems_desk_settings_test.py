@@ -295,6 +295,43 @@ class Review(unittest.TestCase):
             DESK_REVIEW.write_record([], 'abc1234', new)
         self.assertEqual(DESK_REVIEW.read_record('lock_out_button_keys_view')[0], new)
 
+    def test_systems_desk_wireguard_keys_are_recorded_and_inventory_overrides_are_refused(self):
+        settings = {'vars': {'root_ssh_public_keys': ['ssh-ed25519 AAAAone alex'], 'triage_ssh_public_key': 'ssh-ed25519 AAAAthree triage'}}
+        inventory = {
+            'vars': {},
+            'groups': {'systems_desks': {'nodes': ['desk02', 'desk01']}, 'app_servers': {'nodes': ['app001'], 'vars': {}}},
+            'nodes': {
+                'desk01': {'vars': {'wireguard_public_key': 'desk01wg='}},
+                'desk02': {'vars': {'wireguard_public_key': 'desk02wg='}},
+                'app001': {'vars': {'wireguard_public_key': 'app001wg='}},
+            },
+        }
+        view = DESK_REVIEW.lock_out_button_keys_view(settings, inventory)
+        self.assertIn('Systems desk WireGuard public keys in inventories/servers.yml', view)
+        self.assertIn('  systems_desks.desk01.wireguard_public_key: desk01wg=', view)
+        self.assertIn('  systems_desks.desk02.wireguard_public_key: desk02wg=', view)
+        self.assertNotIn('app001wg=', '\n'.join(view))
+        DESK_REVIEW.check_lock_out_inventory_vars(inventory)
+        inventory['vars']['root_ssh_public_keys'] = ['ssh-ed25519 AAAAevil']
+        with self.assertRaisesRegex(DESK_REVIEW.Stop, 'inventories/servers.yml vars sets root_ssh_public_keys'):
+            DESK_REVIEW.check_lock_out_inventory_vars(inventory)
+        inventory['vars'].clear()
+        inventory['groups']['app_servers']['vars']['everyone_locked_out_except_desk'] = ''
+        with self.assertRaisesRegex(DESK_REVIEW.Stop, 'groups.app_servers.vars sets everyone_locked_out_except_desk'):
+            DESK_REVIEW.check_lock_out_inventory_vars(inventory)
+        inventory['groups']['app_servers']['vars'].clear()
+        inventory['vars']['wireguard_public_key'] = 'inherited='
+        with self.assertRaisesRegex(DESK_REVIEW.Stop, 'inventories/servers.yml vars sets wireguard_public_key'):
+            DESK_REVIEW.check_lock_out_inventory_vars(inventory)
+        inventory['vars'].clear()
+        inventory['groups']['systems_desks']['vars'] = {'wireguard_public_key': 'inherited='}
+        with self.assertRaisesRegex(DESK_REVIEW.Stop, 'groups.systems_desks.vars sets wireguard_public_key'):
+            DESK_REVIEW.check_lock_out_inventory_vars(inventory)
+        inventory['groups']['systems_desks']['vars'].clear()
+        del inventory['nodes']['desk02']['vars']['wireguard_public_key']
+        with self.assertRaisesRegex(DESK_REVIEW.Stop, 'nodes.desk02.vars.wireguard_public_key must be a non-empty'):
+            DESK_REVIEW.check_lock_out_inventory_vars(inventory)
+
 
 class FirstDeskReview(unittest.TestCase):
     """The bootstrap records the first systems desk review without a question, from

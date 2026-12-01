@@ -18,9 +18,9 @@ each term. Pushover is the push app that puts the alerts on the phone.
 
 ## Tell the person before you start
 
-> First we put the alerts on your new phone and send a test alert, so an urgent alert reaches you again.
-> Then you log in to your systems desk with an emergency code and make a new phone code.
-> The new phone code stops the old phone's codes from working, even if someone else has the old phone.
+> First we install Pushover on your new phone and remove the old phone from Pushover.
+> Next, you log in to your systems desk with an emergency code and make a new phone code, which stops the old phone's codes from working even if someone else has it.
+> Once access to your systems desk is back, I send a quiet test alert and a targeted test SOS to your new phone so we know urgent alerts wake it.
 
 ## Before you start
 
@@ -31,20 +31,23 @@ each term. Pushover is the push app that puts the alerts on the phone.
   opens the recovery bundle, which holds the desk's emergency codes.
 - **Your own desk login is closed too.** You reach the desk through
   `desk01-agent`, which needs a phone code. Until the new phone code works,
-  you can do nothing on the desk.
+  you cannot reach `util01` from the desk; the alert tests therefore run
+  right after the new phone code is working.
 
-## Put the alerts on the new phone
+## Put Pushover on the new phone
 
 1. **Install Pushover on the new phone and sign in** with the person's
    Pushover account, whose login is in the team's password manager.
-   **Check:** step 4's test alert checks this step, because only a phone
-   signed in to the person's account receives the test.
+   **Check:** the phone appears in the Pushover app signed in to the
+   person's account; the test alerts in
+   [Test that alerts reach the new phone](#test-that-alerts-reach-the-new-phone)
+   prove delivery.
 2. **Allow alerts to sound in Silent Mode** (Critical Alerts on iOS), as
    [chapter 8 (check that alerts reach your phone and backups restore)](../initial_setup/08_check_that_alerts_reach_your_phone_and_backups_restore.md#part-2-phone-alerts)
    describes for the first phone.
-   **Check:** step 5's test SOS rings the phone in Silent Mode. Step 5 runs
-   only when the person is on call now. MMHotline's dashboard shows who
-   is on call.
+   **Check:** the targeted test SOS in
+   [Test that alerts reach the new phone](#test-that-alerts-reach-the-new-phone)
+   rings the phone in Silent Mode.
 3. **When the old phone may be in someone else's hands, delete the old
    phone from Pushover.** The person signs in at
    [pushover.net](https://pushover.net/), finds the old phone in the
@@ -52,23 +55,6 @@ each term. Pushover is the push app that puts the alerts on the phone.
    Reason: alerts name the servers and the faults, and a deleted device
    receives no more alerts.
    **Check:** the account's list of devices no longer shows the old phone.
-4. **Send a test alert to the new phone.** **Warn the person first:** the
-   test is a quiet Pushover notification, "MMHotline can reach this
-   phone". It needs no acknowledgement; nothing is wrong. On `util01`, run
-   `sudo mmhotline contact-methods send-test --contact-method-id ID`, with
-   the ID from `sudo mmhotline contact-methods list`.
-   **Check:** the new phone shows the notification. `contact-methods list`
-   saying "accepted" does not prove that the phone received it. Step 5's
-   test SOS proves that the phone wakes the person.
-5. **When the person is on call now, send the test SOS** of
-   [chapter 8 (check that alerts reach your phone and backups restore)](../initial_setup/08_check_that_alerts_reach_your_phone_and_backups_restore.md#chapter-8-check-that-alerts-reach-your-phone-and-backups-restore),
-   part 2 (each person on call signs in and adds a phone), with the new
-   phone in Silent Mode. The test SOS wakes whoever is on call, so send the
-   test SOS only to a person who is on call and expects it. MMHotline's
-   dashboard shows who is on call now.
-   **Check:** the phone must ring. Then the person claims the test SOS in
-   MMHotline and resolves the test incident on the incident's MMHotline
-   page, as part 2 of chapter 8 says.
 
 ## Log in to the desk without the old phone
 
@@ -161,13 +147,45 @@ Keep that login open until step 4.
    delete it.
    **Check:** the app shows only the new desk entry.
 
+## Test that alerts reach the new phone
+
+Now that desk access and `desk01-agent` work again, verify that alerts reach
+the new phone from `util01`.
+
+1. **Send a quiet test alert to the new phone.** **Warn the person first:**
+   the test is a quiet Pushover notification, "MMHotline can reach this
+   phone". It needs no acknowledgement; nothing is wrong. On `util01`, run
+   `sudo mmhotline contact-methods send-test --contact-method-id ID`, with
+   the ID from `sudo mmhotline contact-methods list`.
+   **Check:** the new phone shows the notification. `contact-methods list`
+   saying "accepted" does not prove that the phone received it. Step 2's
+   test SOS proves that the phone wakes the person.
+2. **Send a targeted test SOS to this person** with the new phone in Silent
+   Mode, as step 10 of
+   [chapter 8 (check that alerts reach your phone and backups restore)](../initial_setup/08_check_that_alerts_reach_your_phone_and_backups_restore.md#part-2-phone-alerts)
+   describes:
+
+   ```sh
+   # On the laptop. EMAIL: the person's sign-in address in people.
+   ssh desk01-agent 'cd systems_repository && ssh -F ssh/config root@10.20.0.1 mmhotline incidents send-test-sos --sign-in-email-address EMAIL --json'
+   ```
+
+   MMHotline wakes only that person's phone, whether or not that person is
+   on call now, waits up to 10 minutes for acknowledgement, and closes the
+   test itself after the claim (there is nothing to resolve manually).
+   **Warn the person first** that the phone will ring in Silent Mode with
+   "Test of the alerts. Nothing is wrong: acknowledge this." and ask them
+   to press Acknowledge in Pushover.
+   **Check:** the phone rings in Silent Mode, the person acknowledges it in
+   Pushover, and `send-test-sos` exits 0.
+
 ## Record
 
 1. **Record in `systems_desk_recovery` in the checklist,
    `monkeymaxxing_stack_checklist.yml`:** the date, that
-   the test alert reached the new phone, that the new phone code logged in,
-   and whether the old phone was removed from Pushover. Publish it, as
-   [Making a change](../AGENTS.md#making-a-change) says.
+   the test alert and test SOS reached the new phone, that the new phone
+   code logged in, and whether the old phone was removed from Pushover.
+   Publish it, as [Making a change](../AGENTS.md#making-a-change) says.
    **Check:** none, because the record is the last step.
 
 ## If something is different
@@ -175,7 +193,7 @@ Keep that login open until step 4.
 - **If the new phone is of another kind,** such as Android after an
   iPhone, the new phone needs its own Pushover licence after the free
   trial.
-- **If step 4's test alert never arrives on the new phone:** check that
+- **If the quiet test alert never arrives on the new phone:** check that
   the new phone is signed in to the team's Pushover account, with the login
   from the password manager. Then the person removes their
   Pushover contact method on its card on MMHotline's Contact methods page,
@@ -183,8 +201,6 @@ Keep that login open until step 4.
   test again.
   Reason: the contact method holds the Pushover user key, and a new
   contact method makes MMHotline send to the account as it is now.
-- **If the person is not on call now,** skip the test SOS in step 5 of
-  [Put the alerts on the new phone](#put-the-alerts-on-the-new-phone).
 - **If the desk locks the laptop out:** 5 wrong codes within ten minutes
   lock the laptop out of the desk for 5 minutes, and a wrong emergency code
   counts as a wrong code. The numbers are `phone_code_lockout.wrong_codes_before_lockout`

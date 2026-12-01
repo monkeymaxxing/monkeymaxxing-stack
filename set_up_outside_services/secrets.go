@@ -136,16 +136,28 @@ func (e *environment) askAccessTokenEndDate() (string, error) {
 	}
 }
 
-// readChatGPTSignIn asks for the path of the auth.json file and returns its
-// content unchanged. It never prints the content.
+// shellQuote wraps s in POSIX single quotes so a printed rm command is safe
+// even if the path holds spaces or shell metacharacters.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// readChatGPTSignIn asks for the path of the auth.json file on this systems
+// desk and returns its content unchanged. It never prints the content.
 func (e *environment) readChatGPTSignIn() (string, error) {
-	e.say("  Make the sign-in on your own computer, in a new empty folder used only for MMHotline, with a ChatGPT account that has no connected apps, because the agent can reach that account's connected apps:")
+	desk := e.deskName
+	if desk == "" {
+		desk = "desk01"
+	}
+	e.say("  Make the sign-in on your own computer, in a new empty folder used only for MMHotline, with a ChatGPT account that has no connected apps, because the agent can reach that account's connected apps, then copy auth.json into a fresh private temporary folder on this systems desk:")
 	e.say("      export CODEX_HOME=\"$(mktemp -d)\"")
 	e.say("      codex login")
-	e.say("      echo \"$CODEX_HOME/auth.json\"")
+	e.say("      DESK_DIR=\"$(ssh %s 'mktemp -d')\"", desk)
+	e.say("      scp \"$CODEX_HOME/auth.json\" \"%s:$DESK_DIR/auth.json\"", desk)
+	e.say("      echo \"$DESK_DIR/auth.json\"")
 	e.say("  Never use this copy anywhere else, and never run codex logout on it: that would end MMHotline's sign-in too. Your own Codex sign-in is separate and keeps working.")
 	for {
-		answer, err := e.confirm("  Type the path of that auth.json file (its content is not shown), or press Enter to leave it for later: ")
+		answer, err := e.confirm("  Type the path of that auth.json file on this systems desk (its content is not shown), or press Enter to leave it for later: ")
 		if err != nil {
 			return "", err
 		}
@@ -159,13 +171,13 @@ func (e *environment) readChatGPTSignIn() (string, error) {
 		content, readErr := os.ReadFile(path)
 		switch {
 		case readErr != nil:
-			e.say("  I could not read %s. Check the path.", path)
+			e.say("  I could not read %s on this systems desk. Check the path.", path)
 		case len(content) > triageChatGPTSignInLimit:
 			e.say("  That file is longer than 64 KiB, which MMHotline refuses. Check that it is the auth.json file that codex login made.")
 		case !json.Valid(content):
 			e.say("  That file is not valid JSON. Check that it is the auth.json file that codex login made.")
 		default:
-			e.say("  Read the file. Now delete that folder (rm -rf \"$CODEX_HOME\" && unset CODEX_HOME), and do not run codex logout.")
+			e.say("  Read the file. Now delete both temporary copies: on your own computer run rm -rf \"$CODEX_HOME\" && unset CODEX_HOME, and on this systems desk run rm -f -- %s (and remove its temporary folder if you made one). Do not run codex logout.", shellQuote(path))
 			return string(content), nil
 		}
 	}
@@ -458,6 +470,9 @@ func (e *environment) saveSecrets(replace string) error {
 				break
 			}
 			value, err = e.prompt("  Paste it here (hidden), or press Enter to leave it for later: ")
+			if errors.Is(err, errEmptyValue) {
+				value, err = "", nil
+			}
 			if err == nil && isTriage && strings.TrimSpace(value) != "" {
 				if choice.credentialType == "access_token" {
 					if choice.expiresOn, err = e.askAccessTokenEndDate(); err != nil {

@@ -257,9 +257,52 @@ def desk_run_view(repository, explain, inventory):
     return lines
 
 
-def lock_out_button_keys_view(settings):
-    """The keys of SETTINGS_THE_BUTTON_LETS_IN in the project settings, one
-    line each, sorted, so a reordered list is no change."""
+def check_lock_out_inventory_vars(inventory):
+    """Refuses inventory overrides of keys or per-server lock-out switches.
+
+    root_ssh_public_keys and triage_ssh_public_key belong only in
+    mmx_project_settings.yml vars so the desk review and lock-out button compare
+    the exact keys MMX installs. everyone_locked_out_except_desk belongs only at
+    fleet scope (project vars or top-level inventory vars), never in group or
+    node vars, so every server follows the single switch the person confirmed.
+    wireguard_public_key belongs only on each individual node's vars, never in
+    top-level inventory or group vars, and every systems desk must declare a
+    non-empty wireguard_public_key directly on its own node."""
+    def check_vars(mapping, where, forbidden):
+        if not isinstance(mapping, dict):
+            return
+        for key in forbidden:
+            if key in mapping:
+                raise Stop('%s sets %s, which is refused there. Put root_ssh_public_keys and triage_ssh_public_key only '
+                           'in mmx_project_settings.yml vars, everyone_locked_out_except_desk only in top-level '
+                           'inventories/servers.yml vars, and wireguard_public_key only on each node. Nothing changed.'
+                           % (where, key))
+    if not isinstance(inventory, dict):
+        return
+    check_vars(inventory.get('vars'), 'inventories/servers.yml vars', (*SETTINGS_THE_BUTTON_LETS_IN, 'wireguard_public_key'))
+    for group_name, group in sorted((inventory.get('groups') or {}).items(), key=lambda item: str(item[0])):
+        if isinstance(group, dict):
+            check_vars(group.get('vars'), 'inventories/servers.yml groups.%s.vars' % visible(str(group_name)),
+                       (*SETTINGS_THE_BUTTON_LETS_IN, 'everyone_locked_out_except_desk', 'wireguard_public_key'))
+    nodes = inventory.get('nodes') or {}
+    for node_name, node in sorted(nodes.items(), key=lambda item: str(item[0])):
+        if isinstance(node, dict):
+            check_vars(node.get('vars'), 'inventories/servers.yml nodes.%s.vars' % visible(str(node_name)),
+                       (*SETTINGS_THE_BUTTON_LETS_IN, 'everyone_locked_out_except_desk'))
+    desks = ((inventory.get('groups') or {}).get('systems_desks') or {}).get('nodes') or []
+    for desk in sorted(desks, key=str):
+        node = nodes.get(desk) if isinstance(nodes, dict) else None
+        node_vars = node.get('vars') if isinstance(node, dict) and isinstance(node.get('vars'), dict) else {}
+        wg_key = node_vars.get('wireguard_public_key')
+        if not isinstance(wg_key, str) or not wg_key.strip():
+            raise Stop('inventories/servers.yml nodes.%s.vars.wireguard_public_key must be a non-empty WireGuard '
+                       'public key on the systems desk node itself. Nothing changed.' % visible(str(desk)))
+
+
+def lock_out_button_keys_view(settings, inventory=None):
+    """The keys of SETTINGS_THE_BUTTON_LETS_IN in the project settings and the
+    WireGuard public keys of systems_desks in the inventory, one line each,
+    sorted, so a reordered list is no change."""
     variables = settings.get('vars') or {}
     lines = ['Keys in mmx_project_settings.yml that the lock-out button lets in']
     for name in SETTINGS_THE_BUTTON_LETS_IN:
@@ -267,6 +310,17 @@ def lock_out_button_keys_view(settings):
         values = value if isinstance(value, list) else [value]
         lines += sorted('  %s: %s' % (name, visible(item if isinstance(item, str) else json.dumps(item, default=str)))
                         for item in values)
+    if inventory is not None:
+        lines.append('Systems desk WireGuard public keys in inventories/servers.yml')
+        nodes = inventory.get('nodes') or {}
+        groups = inventory.get('groups') or {}
+        desks = (groups.get('systems_desks') or {}).get('nodes') or []
+        for desk in sorted(desks, key=str):
+            node = nodes.get(desk) if isinstance(nodes, dict) else {}
+            node_vars = node.get('vars') if isinstance(node, dict) and isinstance(node.get('vars'), dict) else {}
+            wg_key = node_vars.get('wireguard_public_key')
+            shown_key = visible(wg_key if isinstance(wg_key, str) else json.dumps(wg_key, default=str))
+            lines.append('  systems_desks.%s.wireguard_public_key: %s' % (visible(str(desk)), shown_key))
     return lines
 
 
@@ -461,7 +515,8 @@ def what_the_desk_playbook_does(repository):
     settings = yaml.safe_load((repository/'mmx_project_settings.yml').read_text()) or {}
     inventory_path = repository/'inventories'/(str(settings.get('default_inventory', '')) + '.yml')
     inventory = yaml.safe_load(inside(repository, inventory_path).read_text()) or {}
-    keys_view = lock_out_button_keys_view(settings)
+    check_lock_out_inventory_vars(inventory)
+    keys_view = lock_out_button_keys_view(settings, inventory)
     return desk_run_view(repository, json.loads(explained.stdout), inventory) + keys_view, keys_view
 
 

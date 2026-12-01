@@ -11,6 +11,7 @@ package main
 // secret never leaves the desk.
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
@@ -23,11 +24,17 @@ import (
 	"time"
 )
 
+// signingAuxiliaryTimeout bounds auxiliary requests made while signing a
+// provider request (OVHcloud's clock read and Google's token exchange), so a
+// stalled provider endpoint cannot hang the proxy's signing lock.
+const signingAuxiliaryTimeout = 30 * time.Second
+
 type ovhcloudSigner struct {
 	apiAddress                                     string
 	applicationKey, applicationSecret, consumerKey string
 	client                                         *http.Client
 	now                                            func() time.Time
+	fetchTimeout                                   time.Duration
 
 	mutex sync.Mutex
 	// clockDifference is OVHcloud's clock minus this desk's, read once, as
@@ -37,7 +44,7 @@ type ovhcloudSigner struct {
 }
 
 func newOVHcloudSigner(apiAddress string, parts []string, client *http.Client) (requestSigner, error) {
-	return &ovhcloudSigner{apiAddress: apiAddress, applicationKey: parts[0], applicationSecret: parts[1], consumerKey: parts[2], client: client, now: time.Now}, nil
+	return &ovhcloudSigner{apiAddress: apiAddress, applicationKey: parts[0], applicationSecret: parts[1], consumerKey: parts[2], client: client, now: time.Now, fetchTimeout: signingAuxiliaryTimeout}, nil
 }
 
 func ovhcloudSignature(applicationSecret, consumerKey, method, fullURL string, body []byte, timestamp string) string {
@@ -46,7 +53,7 @@ func ovhcloudSignature(applicationSecret, consumerKey, method, fullURL string, b
 }
 
 func (s *ovhcloudSigner) sign(request *http.Request, body []byte) error {
-	timestamp, err := s.providerTime()
+	timestamp, err := s.providerTime(request.Context())
 	if err != nil {
 		return err
 	}
@@ -58,11 +65,21 @@ func (s *ovhcloudSigner) sign(request *http.Request, body []byte) error {
 }
 
 // providerTime is OVHcloud's time now, in seconds, as /auth/time counts.
-func (s *ovhcloudSigner) providerTime() (string, error) {
+func (s *ovhcloudSigner) providerTime(ctx context.Context) (string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if s.clockDifference == nil {
-		response, err := s.client.Get(s.apiAddress + "auth/time")
+		timeout := s.fetchTimeout
+		if timeout <= 0 {
+			timeout = signingAuxiliaryTimeout
+		}
+		requestCtx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		request, err := http.NewRequestWithContext(requestCtx, http.MethodGet, s.apiAddress+"auth/time", nil)
+		if err != nil {
+			return "", err
+		}
+		response, err := s.client.Do(request)
 		if err != nil {
 			return "", err
 		}

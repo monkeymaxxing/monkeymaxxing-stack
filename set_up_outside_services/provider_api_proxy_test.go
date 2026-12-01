@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -310,6 +311,34 @@ func TestSecretsTakesUtil01sOVHcloudCredentialAsThreeValues(t *testing.T) {
 	}
 	if !strings.Contains(h.out.String(), "util01's credential") {
 		t.Fatalf("the step must name the guide's link:\n%s", h.out)
+	}
+}
+
+func TestOVHcloudClockFetchTimesOutOnStalledServer(t *testing.T) {
+	unblock := make(chan struct{})
+	stalled := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-unblock:
+		}
+	}))
+	t.Cleanup(func() {
+		close(unblock)
+		stalled.Close()
+	})
+	signer, err := newOVHcloudSigner(stalled.URL+"/1.0/", []string{ovhApplicationKey, ovhApplicationSecret, ovhConsumerKey}, stalled.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer.(*ovhcloudSigner).fetchTimeout = 50 * time.Millisecond
+	req, _ := http.NewRequest(http.MethodGet, stalled.URL+"/1.0/cloud/project", nil)
+	start := time.Now()
+	err = signer.sign(req, nil)
+	if err == nil {
+		t.Fatal("expected timeout error from stalled /auth/time")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("clock fetch took too long to time out: %v", time.Since(start))
 	}
 }
 

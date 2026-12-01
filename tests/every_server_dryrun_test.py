@@ -365,5 +365,136 @@ class RecordSecurityUpdatesMarkerBehavior(unittest.TestCase):
             self.assertEqual((target_dir / 'app002').read_text(), timestamp + '\n')
 
 
+class ArchiveTimelineHistoryFilesBehavior(unittest.TestCase):
+    """Behavior of archive_any_unarchived_timeline_history_files in roles/database_server/main.yml."""
+
+    def test_task_runs_after_stanza_creation_and_before_first_full_backup(self):
+        role = (TEMPLATE / 'roles/database_server/main.yml').read_text()
+        stanza = role.index('id: pgbackrest_stanza_main')
+        archive = role.index('id: archive_any_unarchived_timeline_history_files')
+        backup = role.index('id: first_full_backup_of_a_new_stanza')
+        self.assertLess(stanza, archive)
+        self.assertLess(archive, backup)
+
+    def test_scripts_pass_bash_n_and_probe_archive_before_pushing(self):
+        script = extract_task_field('roles/database_server/main.yml', 'archive_any_unarchived_timeline_history_files', 'script')
+        dryrun = extract_task_field('roles/database_server/main.yml', 'archive_any_unarchived_timeline_history_files', 'dryrun')
+        for name, code in (('script', script), ('dryrun', dryrun)):
+            check = subprocess.run(['bash', '-n'], input=code, text=True, capture_output=True)
+            self.assertEqual(check.returncode, 0, f'{name}: {check.stderr}')
+
+        def make_env(root, archive_get_mode='absent', archived_content=''):
+            data_dir = root / 'pgdata'
+            wal_dir = data_dir / 'pg_wal'
+            status_dir = wal_dir / 'archive_status'
+            status_dir.mkdir(parents=True)
+            fake_bin = root / 'bin'
+            fake_bin.mkdir()
+            calls_log = root / 'pgbackrest.log'
+            archived_file = root / 'archived_content'
+            archived_file.write_text(archived_content)
+            fake_pgbackrest = fake_bin / 'pgbackrest'
+            fake_pgbackrest.write_text(
+                '#!/bin/sh\n'
+                'printf "%s\\n" "$*" >> "$CALLS_LOG"\n'
+                'for arg in "$@"; do\n'
+                '  if [ "$arg" = "archive-get" ]; then\n'
+                '    case "$ARCHIVE_GET_MODE" in\n'
+                '      absent) exit 1 ;;\n'
+                '      present)\n'
+                '        for last in "$@"; do dest=$last; done\n'
+                '        cp "$ARCHIVED_CONTENT" "$dest"\n'
+                '        exit 0 ;;\n'
+                '      error) echo "auth failed" >&2; exit 39 ;;\n'
+                '    esac\n'
+                '  fi\n'
+                'done\n'
+                'exit 0\n'
+            )
+            fake_pgbackrest.chmod(0o755)
+            env = {
+                **os.environ,
+                'PATH': str(fake_bin) + ':' + os.environ['PATH'],
+                'DATA_DIRECTORY': str(data_dir),
+                'CALLS_LOG': str(calls_log),
+                'ARCHIVE_GET_MODE': archive_get_mode,
+                'ARCHIVED_CONTENT': str(archived_file),
+            }
+            return wal_dir, status_dir, calls_log, env
+
+        # 1. Fresh primary with no .history files: unchanged (exit 0), no pgbackrest call.
+        with tempfile.TemporaryDirectory() as temporary:
+            wal_dir, status_dir, calls_log, env = make_env(Path(temporary))
+            self.assertEqual(subprocess.run(['bash', '-c', dryrun], env=env, text=True, capture_output=True).returncode, 0)
+            self.assertEqual(subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True).returncode, 0)
+            self.assertFalse(calls_log.exists())
+
+            # 2. Absent in archive -> probes with archive-get (exit 1), pushes, marks .done, removes .ready.
+            (wal_dir / '00000001.history').write_text('1\t0/0\tinit\n')
+            (status_dir / '00000001.history.done').write_text('')
+            (wal_dir / '00000002.history').write_text('1\t0/3000000\trecovery\n')
+            (status_dir / '00000002.history.ready').write_text('')
+
+            dry = subprocess.run(['bash', '-c', dryrun], env=env, text=True, capture_output=True)
+            self.assertEqual(dry.returncode, 2, dry.stderr)
+            self.assertIn('would archive 00000002.history', dry.stdout)
+            self.assertFalse(calls_log.exists(), 'dryrun must not call pgbackrest')
+            self.assertFalse((status_dir / '00000002.history.done').exists())
+
+            applied = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertEqual(applied.returncode, 2, applied.stderr)
+            lines = calls_log.read_text().splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertIn('archive-get 00000002.history ', lines[0])
+            self.assertEqual(
+                lines[1],
+                f'--config=/etc/pgbackrest/pgbackrest.conf --stanza=main archive-push {wal_dir / "00000002.history"}',
+            )
+            self.assertTrue((status_dir / '00000002.history.done').exists())
+            self.assertFalse((status_dir / '00000002.history.ready').exists())
+
+            # Steady-state rerun is unchanged (exit 0) and calls pgbackrest no more.
+            self.assertEqual(subprocess.run(['bash', '-c', dryrun], env=env, text=True, capture_output=True).returncode, 0)
+            self.assertEqual(subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True).returncode, 0)
+            self.assertEqual(len(calls_log.read_text().splitlines()), 2)
+
+        # 3. Already present in archive with identical bytes -> skips archive-push and marks .done.
+        with tempfile.TemporaryDirectory() as temporary:
+            wal_dir, status_dir, calls_log, env = make_env(
+                Path(temporary), archive_get_mode='present', archived_content='1\t0/3000000\trecovery\n'
+            )
+            (wal_dir / '00000002.history').write_text('1\t0/3000000\trecovery\n')
+            (status_dir / '00000002.history.ready').write_text('')
+            applied = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertEqual(applied.returncode, 2, applied.stderr)
+            lines = calls_log.read_text().splitlines()
+            self.assertEqual(len(lines), 1)
+            self.assertIn('archive-get 00000002.history ', lines[0])
+            self.assertTrue((status_dir / '00000002.history.done').exists())
+            self.assertFalse((status_dir / '00000002.history.ready').exists())
+
+        # 4. Already present in archive with DIFFERENT bytes -> refuses loudly, never pushes, never marks .done.
+        with tempfile.TemporaryDirectory() as temporary:
+            wal_dir, status_dir, calls_log, env = make_env(
+                Path(temporary), archive_get_mode='present', archived_content='1\t0/9999999\tother\n'
+            )
+            (wal_dir / '00000002.history').write_text('1\t0/3000000\trecovery\n')
+            failed = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertEqual(failed.returncode, 1)
+            self.assertIn('differs from 00000002.history already in the archive', failed.stderr)
+            self.assertEqual(len(calls_log.read_text().splitlines()), 1)
+            self.assertFalse((status_dir / '00000002.history.done').exists())
+
+        # 5. archive-get fails with non-1 error (e.g. auth/network) -> fails loudly instead of pushing.
+        with tempfile.TemporaryDirectory() as temporary:
+            wal_dir, status_dir, calls_log, env = make_env(Path(temporary), archive_get_mode='error')
+            (wal_dir / '00000002.history').write_text('1\t0/3000000\trecovery\n')
+            failed = subprocess.run(['bash', '-c', script], env=env, text=True, capture_output=True)
+            self.assertEqual(failed.returncode, 1)
+            self.assertIn('archive-get for 00000002.history failed with exit 39', failed.stderr)
+            self.assertEqual(len(calls_log.read_text().splitlines()), 1)
+            self.assertFalse((status_dir / '00000002.history.done').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

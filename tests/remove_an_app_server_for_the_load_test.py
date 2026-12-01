@@ -165,6 +165,7 @@ class RemoveAnAppServerForTheLoad(unittest.TestCase):
 
     # finish
     def test_finish_commits_then_destroys_by_the_matching_id(self):
+        (self.repository/'one_time_playbooks').mkdir(exist_ok=True)
         (self.repository/'one_time_playbooks/2026-11-12_free_disk_space_on_app002.yml').write_text(
             'fleet_stages:\n  - id: free_disk_space\n    nodes: app002\n    node_tasks:\n      - id: clean\n        shell:\n'
             '          script: "true"\n          dryrun: "true"\n')

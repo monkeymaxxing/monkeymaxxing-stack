@@ -158,6 +158,24 @@ def check_that_this_desk_keeps_its_access(nodes, groups, desk, root_ssh_public_k
     return key,address
 
 
+def check_server_addresses(nodes, groups):
+    """Stops before any SSH connection when a non-desk server's connection
+    address differs from its vars.private_ip, so containment cannot be
+    redirected to a decoy host while the server list displays normal IPs."""
+    desks = set(groups.get('systems_desks', []))
+    for name, node in sorted(nodes.items()):
+        if name in desks:
+            continue
+        node = node or {}
+        address = node.get('address')
+        private_ip = (node.get('vars') or {}).get('private_ip')
+        if not address or not private_ip or str(address) != str(private_ip):
+            raise SystemExit(
+                'nodes.%s.address (%s) differs from nodes.%s.vars.private_ip (%s) in inventories/servers.yml. '
+                'Every server must connect at its WireGuard private_ip. Nothing changed.'
+                % (name, address, name, private_ip))
+
+
 def main(arguments=()):
     """--check-only: only check that this desk keeps its access, as the
     first fleet stage of every press does, the undo included."""
@@ -165,6 +183,7 @@ def main(arguments=()):
     groups=json.loads(os.environ['INVENTORY_GROUPS'])
     desk=os.environ['DESK_THAT_KEEPS_ACCESS']
     key,address=check_that_this_desk_keeps_its_access(nodes,groups,desk,json.loads(os.environ['ROOT_SSH_PUBLIC_KEYS']))
+    check_server_addresses(nodes,groups)
     if '--check-only' in arguments:
         return
     removed=[nodes[name]['vars']['wireguard_public_key'] for name in groups['systems_desks'] if name!=desk]

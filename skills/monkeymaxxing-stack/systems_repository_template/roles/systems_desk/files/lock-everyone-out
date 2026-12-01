@@ -170,6 +170,37 @@ def check_connection_settings(run_directory, inventory):
                            'file is not part of the reviewed copy. Nothing changed.' % (path.name, number))
 
 
+def check_server_addresses(desk_review, inventory):
+    """Every non-desk server's connection address must equal its vars.private_ip.
+
+    The server list shows vars.private_ip, while containment and MMX connect to
+    node['address']; refusing a mismatch prevents redirecting containment to a
+    decoy host while displaying normal addresses."""
+    nodes = inventory.get('nodes') or {}
+    groups = inventory.get('groups') or {}
+    desks = set((groups.get('systems_desks') or {}).get('nodes') or [])
+    for name, node in sorted(nodes.items(), key=lambda item: str(item[0])):
+        if name in desks:
+            continue
+        node = node if isinstance(node, dict) else {}
+        node_vars = node.get('vars') if isinstance(node.get('vars'), dict) else {}
+        address = node.get('address')
+        private_ip = node_vars.get('private_ip')
+        if not address or not private_ip or str(address) != str(private_ip):
+            raise Stop('nodes.%s.address (%s) differs from nodes.%s.vars.private_ip (%s) in inventories/servers.yml. '
+                       'Every server must connect at its WireGuard private_ip so containment reaches the server shown. '
+                       'Nothing changed.' % (desk_review.visible(str(name)), desk_review.visible(str(address)),
+                                             desk_review.visible(str(name)), desk_review.visible(str(private_ip))))
+
+
+def check_inventory_vars(desk_review, inventory):
+    """Refuses inventory overrides of SSH keys or per-server lock-out switches."""
+    try:
+        desk_review.check_lock_out_inventory_vars(inventory)
+    except desk_review.Stop as stop:
+        raise Stop(str(stop))
+
+
 def load_the_desk_review_command():
     sys.dont_write_bytecode = True  # no cache file beside the installed command
     loader = importlib.machinery.SourceFileLoader('review_and_apply_the_systems_desk_settings', REVIEW_AND_APPLY_THE_SYSTEMS_DESK_SETTINGS)
@@ -269,9 +300,10 @@ def review_the_keys_it_lets_in(desk_review, settings, inventory):
     """On a press that lets the settings' keys in on a server, the undo:
     returns when they are the reviewed keys, or the person typed yes in their
     own terminal; otherwise stops with nothing changed."""
+    check_inventory_vars(desk_review, inventory)
     if all(lock_out_switch(settings, inventory, name) for name in inventory.get('nodes') or {}):
         return
-    view = desk_review.lock_out_button_keys_view(settings)
+    view = desk_review.lock_out_button_keys_view(settings, inventory)
     old, commit = desk_review.read_record('lock_out_button_keys_view')
     if old == view:
         print('The keys the lock-out button lets in are the same as at your last systems desk review (%s).' % commit, flush=True)
@@ -283,20 +315,24 @@ def review_the_keys_it_lets_in(desk_review, settings, inventory):
     else:
         print('The keys the lock-out button lets in changed since your last systems desk review (%s).' % commit)
     print('With everyone_locked_out_except_desk removed, the lock-out button lets in, on every server, each key in')
-    print('root_ssh_public_keys as root, and triage_ssh_public_key as the triage user from util01.')
-    print('Anyone who can push to your main copy on util01 can add a key, and the undo would let that key in.')
+    print('root_ssh_public_keys as root, triage_ssh_public_key as the triage user from util01, and each systems desk\'s')
+    print('WireGuard public key from inventories/servers.yml.')
+    print('Anyone who can push to your main copy on util01 can add or change a key, and the undo would let that key in.')
     print('Lines with - are keys your reviewed settings had; lines with + are keys the lock-out button would let in now.')
-    print('Each line shows the key\'s comment and its fingerprint, as ssh-keygen -l shows it.')
+    print('Each SSH key line shows the key\'s comment and its fingerprint, as ssh-keygen -l shows it.')
     print(flush=True)
     lines = []
     for sign, keys in [('-', [line for line in old if line not in view]), ('+', [line for line in view if line not in old])]:
         for line in keys:
             if line.startswith('  '):
                 name, _, key = line.strip().partition(': ')
-                lines.append('%s %s: %s' % (sign, name, key_description(key)))
+                if name in desk_review.SETTINGS_THE_BUTTON_LETS_IN:
+                    lines.append('%s %s: %s' % (sign, name, key_description(key)))
+                else:
+                    lines.append('%s %s: %s (WireGuard public key)' % (sign, name, key))
     desk_review.show(lines)
     print('If a key is not one you know, or a key you need is gone, press Enter to stop,')
-    print('correct the keys in mmx_project_settings.yml, and press the lock-out button again.', flush=True)
+    print('correct the keys in mmx_project_settings.yml or inventories/servers.yml, and press the lock-out button again.', flush=True)
     try:
         answer = desk_review.ask_the_person('Type yes to let these keys in on every server, or press Enter to stop: ')
     except desk_review.Stop:
@@ -328,6 +364,8 @@ def main(arguments):
     inventory_path = RUN_DIRECTORY/'inventories'/(str(settings.get('default_inventory', '')) + '.yml')
     inventory = yaml.safe_load(inventory_path.read_text()) or {}
     check_connection_settings(RUN_DIRECTORY, inventory)
+    check_inventory_vars(desk_review, inventory)
+    check_server_addresses(desk_review, inventory)
     desk = socket.gethostname()
     desk_that_keeps_access = lock_out_switch(settings, inventory, desk)
     lock_out_recorded = LOCK_OUT_RECORD.exists()

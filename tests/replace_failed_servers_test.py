@@ -157,8 +157,6 @@ class ReplaceFailedServers(unittest.TestCase):
         template_values.fill_the_values_the_setup_fills(self.repository)
         steps = self.repository/'server_management_scripts/steps_for_replacing_failed_servers.bash'
         steps.write_text(steps.read_text().replace('/var/lib/replace_failed_servers', str(self.state)))
-        (self.repository/'one_time_playbooks/completed').mkdir(parents=True)
-        (self.repository/'one_time_playbooks/completed/.keep').write_text('')
         self.binary = root/'bin'; self.binary.mkdir()
         for name in ('wg', 'ssh', 'mmx'):
             self.fake(self.binary/name)
@@ -465,6 +463,7 @@ class ReplaceFailedServers(unittest.TestCase):
         self.assertIn('  app021:\n    address: 10.20.1.21\n', self.main_at_the_git_host())
 
     def test_a_one_time_playbook_that_names_the_failed_server_is_moved(self):
+        (self.repository/'one_time_playbooks').mkdir(exist_ok=True)
         (self.repository/'one_time_playbooks/2026-11-12_free_disk_space_on_app001.yml').write_text(
             'fleet_stages:\n  - id: free_disk_space\n    nodes: app001\n    node_tasks:\n      - id: clean\n        shell:\n          script: "true"\n          dryrun: "true"\n')
         self.commit_all('A one-time playbook for app001')

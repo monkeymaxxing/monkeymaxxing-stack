@@ -811,25 +811,6 @@ items:
       again.
     waits_for: installing everything on the servers, which starts the first drill once the first backup exists
 
-  - id: provider_console_and_backup_mmhotline_logins
-    title: Break-glass access, console and MMHotline tested
-    state: open
-    part: setup
-    protects_against: being locked out during a Cloudflare outage, or after a broken SSH or network setting
-    verification: >-
-      a person logged in as root at one server's provider console with the
-      shared root console password, the password manager item "Shared
-      root console password", which the lock window, ssh desk01-lock, or a
-      rotation saved there. Every server
-      has the password hash from vault key shared_root_console_password_hash,
-      applied on every MMX run. SSH refuses the console password. The
-      second way in, an SSH port-forward (`ssh -L 8480:127.0.0.1:8480 util01`)
-      with a one-time link from `sudo mmhotline people create-sign-in-link
-      --sign-in-email-address ADDRESS` that signs a browser in to MMHotline at
-      http://localhost:8480, is in the optional check of the system's
-      protections.
-    waits_for: the initial setup
-
   - id: break_in_response_page
     title: The password manager holds the break-in response page
     state: open
@@ -887,6 +868,27 @@ items:
   # rotation. A Later item that stays open after the setup is no gap in the
   # setup. The growth and improvement items are in their own section,
   # growth_and_improvement_items, below.
+
+  - id: provider_console_and_backup_mmhotline_logins
+    title: Break-glass access, console and MMHotline tested
+    state: open
+    part: later_when_it_happens
+    protects_against: being locked out during a Cloudflare outage, or after a broken SSH or network setting
+    verification: >-
+      a person logged in as root at one server's provider console with the
+      shared root console password, the password manager item "Shared
+      root console password", which the lock window, ssh desk01-lock, or a
+      rotation saved there. Every server
+      has the password hash from vault key shared_root_console_password_hash,
+      applied on every MMX run. SSH refuses the console password. The
+      second way in, a two-hop SSH port-forward from the laptop through the
+      systems desk (`ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8480:127.0.0.1:8480 desk01`,
+      then on the systems desk `ssh -o ExitOnForwardFailure=yes -i ~/.ssh/production_key -L 127.0.0.1:8480:127.0.0.1:8480 root@10.20.0.1`)
+      with a one-time link from `sudo mmhotline people create-sign-in-link
+      --sign-in-email-address ADDRESS` that signs the laptop's browser in to
+      MMHotline at http://localhost:8480, is in the optional check of the
+      system's protections.
+    waits_for: the optional check of the system's protections ("Check my system's protections" in operating_procedures/assess_a_running_system_and_recommend_changes.md)
 
   - id: deploy_and_rollback
     title: Deploys and rollbacks

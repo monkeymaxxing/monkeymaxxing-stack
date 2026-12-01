@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -91,6 +92,9 @@ func readHiddenLine(label string) (string, error) {
 	// Echo goes off before the label shows, so a value pasted as soon as the
 	// label appears never shows on the screen.
 	if err := setTermios(fd, &hidden); err != nil {
+		terminalMutex.Lock()
+		savedTerminal = nil
+		terminalMutex.Unlock()
 		return "", err
 	}
 	beginQuestion(fd)
@@ -109,6 +113,75 @@ func readHiddenLine(label string) (string, error) {
 		return "", errEmptyValue
 	}
 	return value, nil
+}
+
+// readJSONLines reads lines from nextLine until they form one valid JSON
+// value. A blank first line returns errEmptyValue.
+func readJSONLines(nextLine func() (string, error)) (string, error) {
+	var text strings.Builder
+	// A key file is about a dozen lines; 200 leave room for any layout.
+	for lines := 0; lines < 200; lines++ {
+		line, err := nextLine()
+		if err != nil {
+			if lines == 0 && errors.Is(err, errEmptyValue) {
+				return "", errEmptyValue
+			}
+			return "", err
+		}
+		if lines == 0 && strings.TrimSpace(line) == "" {
+			return "", errEmptyValue
+		}
+		text.WriteString(line)
+		if !strings.HasSuffix(line, "\n") {
+			text.WriteByte('\n')
+		}
+		if json.Valid([]byte(text.String())) {
+			return text.String(), nil
+		}
+	}
+	return "", errors.New("the pasted text never closed its JSON. Paste the whole key file, from { to }")
+}
+
+// readHiddenJSON prints label once and reads one JSON value across as many
+// lines as needed with echo kept off from before the label until the closing
+// delimiter is read, so a multi-line paste is never truncated or echoed.
+func readHiddenJSON(label string) (string, error) {
+	fd := os.Stdin.Fd()
+	state, err := getTermios(fd)
+	if err != nil {
+		return "", errNoTerminal
+	}
+	hidden := *state
+	hidden.Lflag &^= syscall.ECHO
+	hidden.Lflag |= syscall.ICANON | syscall.ISIG
+	terminalMutex.Lock()
+	savedTerminal = state
+	terminalMutex.Unlock()
+	if err := setTermios(fd, &hidden); err != nil {
+		terminalMutex.Lock()
+		savedTerminal = nil
+		terminalMutex.Unlock()
+		return "", err
+	}
+	defer func() {
+		// Drain any trailing whitespace/newlines pasted after the closing
+		// delimiter while echo is still off, then restore the terminal.
+		_, _ = stdinReader.Discard(stdinReader.Buffered())
+		flushUnreadTerminalInput(fd)
+		restoreTerminal()
+		fmt.Fprintln(os.Stdout)
+		promptLineOpen = false
+	}()
+	beginQuestion(fd)
+	fmt.Fprint(os.Stdout, label)
+	promptLineOpen = true
+	return readJSONLines(func() (string, error) {
+		line, readErr := stdinReader.ReadString('\n')
+		if readErr != nil && len(line) == 0 {
+			return "", errors.New("no value was entered")
+		}
+		return line, nil
+	})
 }
 
 // readVisibleLine prints label and reads one line, shown as typed.

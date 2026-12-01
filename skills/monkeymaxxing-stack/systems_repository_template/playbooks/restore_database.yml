@@ -402,7 +402,8 @@ fleet_stages:
   # Later, util01's run stops the restored cluster to make the restored
   # cluster the formation's primary. pg_auto_failover's service starts the
   # restored cluster again, so archive_mode = on takes effect and archiving
-  # resumes at the restart.
+  # resumes at the restart. roles/database_server then installs the write key
+  # and archives any pg_wal/*.history file created while archive_mode was off.
   #
   # Leaving archive_mode = off in postgresql.auto.conf would also fail
   # util01's run that makes the restored cluster the primary. MMX's

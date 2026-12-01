@@ -109,9 +109,11 @@ explains each term.
    **Check:** every commit and image tag is known. Each unknown commit or
    tag goes to the person before anything else, as
    [Respond to a break-in](respond_to_a_break_in.md) says.
-8. **Complete chapter 3 (make your server account and your systems desk)'s
-   cleanup on the new laptop.**
-   **Check:** the checks in chapter 3's cleanup.
+8. **Clean the new laptop,** as chapter 4 (set up your accounts and lock
+   your systems desk)'s step 10 says: remove `~/example-setup` and any
+   saved login of the provider's tool.
+   **Check:** `~/example-setup` is gone, `ssh root@desk02 true` is refused,
+   and `ssh desk02-agent true` works.
 9. **Record the tested result in `systems_desk_recovery`,** in the
    checklist, `monkeymaxxing_stack_checklist.yml`.
    **Check:** none, because the record is the last step.

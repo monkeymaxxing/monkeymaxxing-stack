@@ -28,8 +28,8 @@ below, explains what the alarm is and how it works.
 - **Run no configuration playbook during the test.** Reason: a
   configuration run could start MMHotline again and end the test early.
 - **Use MMX from a systems desk to stop and start MMHotline.** Reason:
-  stopping and starting MMHotline through MMX records the test in
-  `util01`'s run history.
+  stopping and starting MMHotline through MMX records the test in MMX's
+  run history.
 
 ## Steps
 
@@ -47,13 +47,21 @@ below, explains what the alarm is and how it works.
    until they acknowledge it in Pushover.
    **Check:** the phone sounds. When it stays silent, see
    [If something is different](#if-something-is-different).
-4. **As soon as the phone sounds, restart MMHotline:**
-   `./server_management_scripts/run_mmx_on_util01 run-command --nodes util01 -- systemctl start mmhotline`.
+4. **As soon as the phone sounds, restart MMHotline** with the systems
+   desk's MMX button (`run-mmx-on-the-servers`, not `run_mmx_on_util01`,
+   because `run_mmx_on_util01` asks MMHotline over its socket first and
+   fails while MMHotline is stopped):
+
+   ```sh
+   sudo -n -u servers-mmx run-mmx-on-the-servers run-command --nodes util01 --connection ssh_only -- systemctl start mmhotline
+   ```
+
    Restart MMHotline before the minutes of
    `wake_the_backup_after_minutes_without_a_check_in` (10 by default) have
    passed since the stop, so the backup is not woken too.
    MMHotline's first check-in stops the MMHotline-down alarm's sends.
-   **Check:** the run passes. Step 5 checks the result.
+   **Check:** the run passes, and `systemctl is-active mmhotline` on
+   `util01` prints `active`. Step 5 checks the result.
 5. **Verify:** on `util01`, run `sudo mmhotline down-alarm show --json`.
    **Check:** the command's JSON output lists the send in
    `mmhotline_down_alarm.recent_sends`, with `send_outcome` `delivered`
@@ -66,8 +74,11 @@ below, explains what the alarm is and how it works.
 ## If something is different
 
 - **The phone stays silent for 2 minutes longer than the first setting's
-  minutes (7 minutes by default):** start MMHotline immediately, as in
-  step 4. Read the cause with `sudo mmhotline down-alarm show`.
+  minutes (7 minutes by default):** start MMHotline immediately with the
+  desk's `run-mmx-on-the-servers` command from step 4 (never
+  `run_mmx_on_util01`, which fails while MMHotline is stopped) and confirm
+  `systemctl is-active mmhotline` prints `active`. Read the cause with
+  `sudo mmhotline down-alarm show`.
   The MMHotline-down alarm holds an alert only for a person whose Pushover
   contact method receives SOS alerts.
   Reason for the 2 minutes: they are a fixed margin of this test.

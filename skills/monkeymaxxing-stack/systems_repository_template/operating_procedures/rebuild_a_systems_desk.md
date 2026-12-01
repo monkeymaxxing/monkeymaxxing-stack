@@ -300,8 +300,7 @@ inventory's real addresses, and the next unused desk name.
     desk or phone finds that desk by this name. When you commit the
     bundle, the message ends with the line
     `The recovery bundle covers desk02.`
-    Then you run the lock stage from the
-    laptop, and clean up as chapter 4's step 8 says:
+    Then you run the lock stage from the laptop:
 
     ```sh
     # On the laptop, in ~/code/example_systems:
@@ -310,8 +309,9 @@ inventory's real addresses, and the next unused desk name.
 
     Then move the laptop's copy aside, and clone the desk's checkout in its
     place, as chapter 4's step 1 says:
-    `mv ~/code/example_systems ~/example-setup/desk_bootstrap_copy` and
+    `mkdir -p ~/example-setup && mv ~/code/example_systems ~/example-setup/desk_bootstrap_copy` and
     `git clone desk02-agent:systems_repository ~/code/example_systems`.
+    Step 23 removes `~/example-setup` after the rest of the checks pass.
     **Check:** `set-up-the-phone-code` said "Your phone code is ready.",
     `ssh root@desk02 true` is refused, and `ssh desk02-agent true` still
     works.
@@ -360,7 +360,7 @@ inventory's real addresses, and the next unused desk name.
     on the desk, through the API proxy. Skip this step when the listing no
     longer shows the old desk.
     **Check:** a new listing no longer shows the ID.
-23. **Clean the laptop,** as chapter 4's step 8 says:
+23. **Clean the laptop,** as chapter 4's step 10 says:
     `rm -rf ~/example-setup`, and any saved login of the provider's tool.
     **Check:** `~/example-setup` is gone.
 24. **Push the backup** at the Git host, as

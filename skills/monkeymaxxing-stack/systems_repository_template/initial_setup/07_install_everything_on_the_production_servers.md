@@ -97,15 +97,10 @@ chapter.
    these parts, and gives their complete text.
    To leave them out, make two cuts in the copied file. First, replace
    the `pushover:` entry under `sending_services:` with `sending_services: {}`.
-   Second, delete everything from the comment line
-   `# The triage agent: Claude Code or Codex` to the end of the file.
-   Do not cut by top-level key: the `{{ if ... }}` and `{{ end }}` lines
-   of the `triage_agent` section start at column 0, so a cut by key
-   leaves an `{{ if }}` without its `{{ end }}` and the file does not
-   render.
-   The `systems_repository_commits` section, with its own `{{ if ... }}`
-   and `{{ end }}` lines, sits above that comment line, so the cuts leave
-   it in place; keep it.
+   Second, keep the `systems_repository_commits` section in place and delete
+   everything from the comment line `# The triage agent: Claude Code or Codex`
+   to the end of the file (which removes `triage_agent`,
+   `mmhotline_down_alarm`, and `status_page`).
    A section absent from `mmhotline_settings.yml` needs no vault key, so
    the first run needs none of their keys.
 

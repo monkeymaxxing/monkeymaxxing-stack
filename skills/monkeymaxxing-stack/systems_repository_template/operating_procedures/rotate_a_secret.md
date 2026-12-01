@@ -450,8 +450,7 @@ MMHotline uses `pushover_application_token` for everyone's alerts
    message is still open, see the paragraph after step 3.
 3. **Verify and revoke.**
    **Check:** `sudo mmwatchdog send-notice --alert-severity info --title "Test of the push app. Nothing is wrong." --destination on_call_push_app` on `util01` must reach a phone.
-   A contact method's test, `sudo mmhotline contact-methods send-test --contact-method-id ID`, must arrive from the new application.
-   **Warn the person first:** the test rings like an alarm. It is an emergency-priority Pushover message that repeats every 30 seconds, for up to 10 minutes, until the person acknowledges it on the phone. It is only a test; nothing is wrong.
+   A contact method's test, `sudo mmhotline contact-methods send-test --contact-method-id ID`, sends a quiet Pushover notification ("MMHotline can reach this phone", no acknowledgement needed) and must arrive from the new application.
    Also check that `sudo mmhotline down-alarm send-test` reaches a phone.
    Then delete the old application in Pushover: MMHotline cannot revoke the
    old application token in Pushover.
@@ -508,13 +507,18 @@ token expires, and when the agent cannot sign in.
      when a person who knew it leaves. The person signs in again on the
      laptop, in a new empty folder used only for MMHotline, with a ChatGPT
      account that has no connected apps (`export CODEX_HOME="$(mktemp -d)"`,
-     `codex login`). The person copies the new `auth.json` to the desk with
-     `scp "$CODEX_HOME/auth.json" desk01:` and a phone code, and saves it with
+     `codex login`). The person creates a fresh private temporary folder on
+     the systems desk and copies the new `auth.json` into it
+     (`DESK_DIR="$(ssh desk01 'mktemp -d')"`,
+     `scp "$CODEX_HOME/auth.json" "desk01:$DESK_DIR/auth.json"`,
+     `echo "$DESK_DIR/auth.json"`) with a phone code, then saves it with
      `ssh -t desk01 set-up-outside-services secrets --replace mmhotline_triage_agent_credential`,
-     which reads the file without showing it. Then the person deletes both
-     copies, `rm -r "$CODEX_HOME"` and `ssh desk01 rm auth.json`, and never
-     runs `codex logout` on the folder, which would end MMHotline's sign-in
-     too.
+     entering that temporary desk path so the command reads the file without
+     showing it. Then the person deletes both temporary copies,
+     `rm -rf "$CODEX_HOME" && unset CODEX_HOME` on the laptop and the exact
+     temporary file and folder on the systems desk (`ssh desk01 rm -rf -- "$DESK_DIR"`),
+     and never runs `codex logout` on the folder, which would end MMHotline's
+     sign-in too.
 
    **Check:** the person has the new credential.
 2. **Store the new triage agent credential in the vault** with

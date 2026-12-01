@@ -6446,23 +6446,30 @@ itself. So the lock-out button shows, at every press, every inventory node that 
 line each, with its pools, its private address and its public address; then the desk that keeps access
 and the desks that lose access; and asks for `yes` at the person's own terminal, in the same way and for
 the same reasons as the desk review. Enter stops it with nothing changed. Control characters are shown as
-escapes. Reason for a plain list rather than a difference from the inventory recorded at the last desk
-review: desk reviews are rare, because a desk's WireGuard peers follow the inventory without one, so the
-record would always be old, and the difference would grow with every ordinary server change; a short list
-that the person reads each time shows a server they do not know just as well. The press shows no host keys:
-`ssh/known_hosts` only says which host key to trust for a server that the list shows.
-The keys the lock-out button lets in are checked against a record. The lock-out press admits only the key of
-the desk that keeps access, from that desk's address; it reads `root_ssh_public_keys` from the project settings only
-to check that the key of the desk that keeps access is in it, and installs no triage key. The undo, the press after
-`everyone_locked_out_except_desk` is removed, installs every key in `root_ssh_public_keys` as root's
-authorized keys and `triage_ssh_public_key` as the triage user's key on every server. So a key pushed before or during the incident
-would be let in as root on every server by the undo itself. The desk review shows and records
-those two settings in `lock_out_button_keys_view`, one line per key, sorted, and the lock-out button compares the
-pulled settings with that record whenever its press lets them in on some server, by the switch's value
-as MMX resolves it for each node. Unchanged, it goes on. Changed, it shows each added or removed key
-with its comment and its fingerprint as `ssh-keygen -l` shows it, plus any options before the key, and
-asks a second time at the person's own terminal; Enter stops it with nothing changed. The lock-out press asks
-nothing about these keys, because it installs none of them. The other project settings the lock-out reads
+escapes. Before running containment, both the lock-out button and `start_break_in_lockout.py` refuse any
+non-desk server whose connection `address` differs from its `vars.private_ip`, so containment cannot be
+redirected to another host while displaying normal addresses. Reason for a plain list rather than a difference
+from the inventory recorded at the last desk review: desk reviews are rare, because a desk's WireGuard peers
+follow the inventory without one, so the record would always be old, and the difference would grow with every
+ordinary server change; a short list that the person reads each time shows a server they do not know just as
+well. The press shows no host keys: `ssh/known_hosts` only says which host key to trust for a server that the
+list shows.
+The keys the lock-out button lets in are checked against a record. Both the desk review and the lock-out button
+refuse `root_ssh_public_keys` and `triage_ssh_public_key` anywhere in `inventories/servers.yml` (they belong
+only in `mmx_project_settings.yml` `vars`), and refuse `everyone_locked_out_except_desk` in group or node `vars`
+(so every server follows the single fleet-wide switch confirmed at the prompt). The lock-out press admits only
+the key of the desk that keeps access, from that desk's address; it reads `root_ssh_public_keys` from the
+project settings only to check that the key of the desk that keeps access is in it, and installs no triage key.
+The undo, the press after `everyone_locked_out_except_desk` is removed, installs every key in
+`root_ssh_public_keys` as root's authorized keys, `triage_ssh_public_key` as the triage user's key, and the
+WireGuard public key of every desk in `systems_desks` on every server. So a key pushed before or during the
+incident would be let in by the undo itself. The desk review shows and records those two SSH settings and each
+`systems_desks` entry's `wireguard_public_key` in `lock_out_button_keys_view`, one line per key, sorted, and the
+lock-out button compares the pulled settings and desk WireGuard keys with that record whenever its press lets
+them in on some server. Unchanged, it goes on. Changed, it shows each added or removed SSH key with its comment
+and its fingerprint as `ssh-keygen -l` shows it, plus any options before the key, and each added or removed
+systems desk WireGuard public key, and asks a second time at the person's own terminal; Enter stops it with
+nothing changed. The lock-out press asks nothing about these keys, because it installs none of them. The other project settings the lock-out reads
 let nobody in: the switch itself, whether app servers peer with each other, and where Cloudflare Access
 sessions are revoked. `tests/desk_repository_and_lock_out_button_test.py`
 lists the project settings `mmx explain lock_everyone_out --json` says the lock-out reads, in both

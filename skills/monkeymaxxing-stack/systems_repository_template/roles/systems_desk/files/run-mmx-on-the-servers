@@ -71,19 +71,53 @@ git -c core.hooksPath=/dev/null clean -fdx -e .mmx
 # button recorded them at the press. every_server refuses a lock-out unless that line equals
 # the same values in the inventory, and refuses the undo while the file exists
 # (its first fleet stage): only the person starts, changes or undoes a lock-out.
-# Written as `COMMAND every_server ...`, as the procedures write it; with the
-# playbook later, the variable stays empty, and every_server refuses during a
-# lock-out instead of applying it.
+# run, dryrun and explain require a canonical playbook name right after the
+# command, before any options, so every_server always receives
+# lock_out_button_record_on_this_desk: leaving it empty while a lock-out is
+# recorded would let every_server undo the lock-out without the button.
+is_every_server_playbook() {
+    [[ "$1" =~ ^(playbooks/)?every_server(\.yml)?$ ]]
+}
 lock_out_button_record_on_this_desk=
 [ ! -e /etc/systems-desk/everyone-locked-out ] || lock_out_button_record_on_this_desk=$(head -n 1 /etc/systems-desk/everyone-locked-out)
 case "${1:-}" in
-    validate|explain|nodes|dryrun|run)
-        if [[ "${2:-}" =~ ^(playbooks/)?every_server(\.yml)?$ ]]; then
+    explain|dryrun|run)
+        case "${2:-}" in
+            "") refuse "Give the playbook name right after $1 (for example: run-mmx-on-the-servers $1 every_server --connection ssh_only).";;
+            -*) refuse "Write the playbook name right after $1, before any options (for example: run-mmx-on-the-servers $1 every_server --connection ssh_only).";;
+            /*|./*|*//*|*/./*|*../*|*/..) refuse 'Write the playbook name as in playbooks/, such as every_server.';;
+        esac
+        if is_every_server_playbook "$2"; then
             set -- "$1" --inventory servers --var "lock_out_button_record_on_this_desk=$lock_out_button_record_on_this_desk" "${@:2}"
         else
             set -- "$1" --inventory servers "${@:2}"
         fi;;
-    resume|run-command|status|stop|results|check-one-time-playbooks|complete-one-time-playbook|remove-mmx-from-node)
+    validate|nodes)
+        found_every_server=false
+        for argument in "${@:2}"; do
+            case "$argument" in
+                -*) continue;;
+                /*|./*|*//*|*/./*|*../*|*/..)
+                    case "$argument" in
+                        *every_server*) refuse 'Write the playbook name as in playbooks/, such as every_server.';;
+                    esac;;
+            esac
+            if is_every_server_playbook "$argument"; then
+                found_every_server=true
+                break
+            fi
+        done
+        if "$found_every_server"; then
+            set -- "$1" --inventory servers --var "lock_out_button_record_on_this_desk=$lock_out_button_record_on_this_desk" "${@:2}"
+        else
+            set -- "$1" --inventory servers "${@:2}"
+        fi;;
+    resume)
+        if [ -e /etc/systems-desk/everyone-locked-out ] || [ -n "$lock_out_button_record_on_this_desk" ]; then
+            refuse 'run-mmx-on-the-servers refuses resume while a lock-out is recorded on this systems desk. Start a fresh run instead.'
+        fi
+        set -- "$1" --inventory servers "${@:2}";;
+    run-command|status|stop|results|check-one-time-playbooks|complete-one-time-playbook|remove-mmx-from-node)
         set -- "$1" --inventory servers "${@:2}";;
     mark-node-work-failed|version|module-usage|help|--help) ;;
     secrets)

@@ -260,6 +260,7 @@ type environment struct {
 	out              io.Writer
 	vault            vault
 	prompt           func(label string) (string, error)
+	promptJSON       func(label string) (string, error)
 	confirm          func(label string) (string, error)
 	b2AuthorizeURL   string
 	cloudflareAPIURL string
@@ -369,6 +370,7 @@ func defaultEnvironment(out io.Writer) *environment {
 	return &environment{
 		out:                         out,
 		prompt:                      readHiddenLine,
+		promptJSON:                  readHiddenJSON,
 		confirm:                     readVisibleLine,
 		b2AuthorizeURL:              b2AuthorizeURL,
 		cloudflareAPIURL:            cloudflareAPIURL,

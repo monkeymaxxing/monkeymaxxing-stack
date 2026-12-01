@@ -194,7 +194,20 @@ func newHarness(t *testing.T, staging, uploads bool) *harness {
 			}
 			answer := h.answers[0]
 			h.answers = h.answers[1:]
+			if strings.TrimSpace(answer) == "" {
+				return "", errEmptyValue
+			}
 			return answer, nil
+		},
+		promptJSON: func(label string) (string, error) {
+			return readJSONLines(func() (string, error) {
+				if len(h.answers) == 0 {
+					return "", errors.New("unexpected prompt " + label)
+				}
+				answer := h.answers[0]
+				h.answers = h.answers[1:]
+				return answer, nil
+			})
 		},
 		// No answer, as when the person presses Ctrl-C or stdin ends; a test
 		// that presses Enter replaces it.

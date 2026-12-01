@@ -87,6 +87,11 @@ func (h *harness) answerSecrets(hidden, visible []string) *[]string {
 		*asked = append(*asked, label)
 		return prompt(label)
 	}
+	promptJSON := h.e.promptJSON
+	h.e.promptJSON = func(label string) (string, error) {
+		*asked = append(*asked, label)
+		return promptJSON(label)
+	}
 	return asked
 }
 
@@ -242,18 +247,135 @@ func TestSecretsReplaceEntersOneSavedKeyAgain(t *testing.T) {
 
 func TestSecretsLeavesATypedKeyForLaterOnEnter(t *testing.T) {
 	h := newHarness(t, false, false)
-	h.vault.referenced = []string{"pushover_application_token"}
-	run, _ := h.secretsRepository()
+	h.vault.referenced = []string{"pushover_application_token", "pg_auto_failover_replication_password"}
+	run, origin := h.secretsRepository()
 	before := run(h.e.directory, "rev-parse", "HEAD")
 	h.answerSecrets([]string{""}, nil)
 	if err := runSecrets(h.e, nil); err != nil {
 		t.Fatalf("secrets: %v", err)
 	}
-	if _, ok := h.vault.values["pushover_application_token"]; ok || run(h.e.directory, "rev-parse", "HEAD") != before {
-		t.Fatalf("an empty answer saved or committed something")
+	if _, ok := h.vault.values["pushover_application_token"]; ok {
+		t.Fatalf("an empty answer saved pushover_application_token")
+	}
+	if h.vault.values["pg_auto_failover_replication_password"] == "" {
+		t.Fatalf("skipping a typed key stopped before generating random secrets")
+	}
+	if run(h.e.directory, "rev-parse", "HEAD") == before ||
+		run(h.e.directory, "--git-dir", origin, "rev-parse", "main") != run(h.e.directory, "rev-parse", "HEAD") {
+		t.Fatalf("random secrets were not committed and pushed after skipping a typed key")
 	}
 	if !strings.Contains(h.out.String(), "Left for later: pushover_application_token.") {
 		t.Fatalf("the summary does not list the key left for later:\n%s", h.out)
+	}
+
+	// Skipping the only missing key commits nothing.
+	h2 := newHarness(t, false, false)
+	h2.vault.referenced = []string{"pushover_application_token"}
+	run2, _ := h2.secretsRepository()
+	before2 := run2(h2.e.directory, "rev-parse", "HEAD")
+	h2.answerSecrets([]string{""}, nil)
+	if err := runSecrets(h2.e, nil); err != nil {
+		t.Fatalf("secrets (only skipped): %v", err)
+	}
+	if run2(h2.e.directory, "rev-parse", "HEAD") != before2 {
+		t.Fatalf("an empty answer with no random secrets committed something")
+	}
+}
+
+func TestSecretsSignedProviderSkipsOnlyOnFirstEmptyAnswer(t *testing.T) {
+	// Pressing Enter at the first OVHcloud prompt leaves util01_provider_api_token for later.
+	h := newHarness(t, false, false)
+	standIn := newOVHStandIn(t)
+	h.vault.referenced = []string{"util01_provider_api_token", "pg_auto_failover_replication_password"}
+	useOVHcloud(h, standIn)
+	h.answerSecrets([]string{""}, nil)
+	if err := runSecrets(h.e, nil); err != nil {
+		t.Fatalf("skipping first signed prompt failed: %v", err)
+	}
+	if _, ok := h.vault.values["util01_provider_api_token"]; ok {
+		t.Fatalf("skipping first signed prompt saved a value")
+	}
+	if h.vault.values["pg_auto_failover_replication_password"] == "" ||
+		!strings.Contains(h.out.String(), "Left for later: util01_provider_api_token.") {
+		t.Fatalf("skipping first signed prompt did not continue to random secrets:\n%s", h.out)
+	}
+
+	// Pressing Enter at the second OVHcloud prompt fails instead of silently skipping.
+	h2 := newHarness(t, false, false)
+	standIn2 := newOVHStandIn(t)
+	h2.vault.referenced = []string{"util01_provider_api_token"}
+	useOVHcloud(h2, standIn2)
+	h2.answerSecrets([]string{"restoreapp000000", ""}, nil)
+	if err := runSecrets(h2.e, nil); err == nil {
+		t.Fatalf("expected an error when the second part of a signed credential is empty")
+	}
+
+	// Pressing Enter at a Google Cloud key file prompt leaves it for later.
+	h3 := newHarness(t, false, false)
+	gStandIn, _ := newGoogleStandIn(t)
+	h3.vault.referenced = []string{"util01_provider_api_token", "pg_auto_failover_replication_password"}
+	useSigningProvider(h3, "google_cloud_service_account_tokens", "https://compute.googleapis.com/compute/v1/", clientThatReaches(gStandIn.server))
+	h3.answerSecrets([]string{""}, nil)
+	if err := runSecrets(h3.e, nil); err != nil {
+		t.Fatalf("skipping Google key file prompt failed: %v", err)
+	}
+	if _, ok := h3.vault.values["util01_provider_api_token"]; ok || h3.vault.values["pg_auto_failover_replication_password"] == "" {
+		t.Fatalf("skipping Google key file prompt did not continue cleanly:\n%s", h3.out)
+	}
+}
+
+func TestSecretsRebasesAndPushesWhenOriginAdvancesDuringPrompts(t *testing.T) {
+	h := newHarness(t, false, false)
+	h.vault.referenced = []string{"pushover_application_token"}
+	run, origin := h.secretsRepository()
+	other := filepath.Join(t.TempDir(), "other")
+	run(t.TempDir(), "clone", "--quiet", origin, other)
+
+	// Simulate another commit landing on origin/main while the person answers a prompt.
+	h.e.prompt = func(label string) (string, error) {
+		writeFile(t, filepath.Join(other, "README.md"), "teammate commit during prompt\n")
+		run(other, "add", "README.md")
+		run(other, "commit", "--quiet", "-m", "Teammate commit during prompt")
+		run(other, "push", "--quiet")
+		return "pushover-token-value", nil
+	}
+	if err := runSecrets(h.e, nil); err != nil {
+		t.Fatalf("secrets failed when origin advanced during prompt: %v\n%s", err, h.out)
+	}
+	log := run(h.e.directory, "--git-dir", origin, "log", "--format=%s", "main")
+	if !strings.Contains(log, "Teammate commit during prompt") || !strings.Contains(log, "Add 1 vault keys with set-up-outside-services secrets") {
+		t.Fatalf("origin/main does not hold both commits:\n%s", log)
+	}
+}
+
+func TestSecretsReportsReconcileAdviceWhenVaultRebaseConflicts(t *testing.T) {
+	h := newHarness(t, false, false)
+	h.vault.referenced = []string{"pushover_application_token"}
+	run, origin := h.secretsRepository()
+	other := filepath.Join(t.TempDir(), "other")
+	run(t.TempDir(), "clone", "--quiet", origin, other)
+
+	// Simulate a conflicting vault edit landing on origin/main during the prompt.
+	h.e.prompt = func(label string) (string, error) {
+		writeFile(t, filepath.Join(other, vaultFile), "vault\nconflicting-key-from-teammate\n")
+		run(other, "add", vaultFile)
+		run(other, "commit", "--quiet", "-m", "Conflicting vault commit")
+		run(other, "push", "--quiet")
+		return "pushover-token-value", nil
+	}
+	err := runSecrets(h.e, nil)
+	if err == nil {
+		t.Fatal("expected rebase conflict error when origin modified the vault during the prompt")
+	}
+	if !strings.Contains(err.Error(), "saved locally on main; reconcile the conflicting vault change on main and push it to origin/main") {
+		t.Fatalf("unexpected conflict error message: %v", err)
+	}
+	if strings.Contains(err.Error(), "fix the cause and run") {
+		t.Fatalf("conflict error must not advise a plain rerun that prepareVaultCommit will refuse: %v", err)
+	}
+	// Rebase must have been aborted cleanly so the working tree is not stuck mid-rebase.
+	if status := strings.TrimSpace(run(h.e.directory, "status", "--porcelain")); status != "" {
+		t.Fatalf("working tree not clean after rebase abort:\n%s", status)
 	}
 }
 

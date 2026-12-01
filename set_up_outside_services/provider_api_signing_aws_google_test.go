@@ -356,3 +356,32 @@ func TestSecretsTakesUtil01sGoogleKeyFile(t *testing.T) {
 		t.Fatalf("saved %q", got)
 	}
 }
+
+func TestGoogleTokenFetchTimesOutOnStalledServer(t *testing.T) {
+	_, keyFile := newGoogleStandIn(t)
+	unblock := make(chan struct{})
+	stalled := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-unblock:
+		}
+	}))
+	t.Cleanup(func() {
+		close(unblock)
+		stalled.Close()
+	})
+	signer, err := newGoogleTokenSigner("", []string{string(keyFile)}, clientThatReaches(stalled))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer.(*googleTokenSigner).fetchTimeout = 50 * time.Millisecond
+	req, _ := http.NewRequest(http.MethodGet, "https://compute.googleapis.com/compute/v1/projects/example-project/zones", nil)
+	start := time.Now()
+	err = signer.sign(req, nil)
+	if err == nil {
+		t.Fatal("expected timeout error from stalled Google token endpoint")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("Google token fetch took too long to time out: %v", time.Since(start))
+	}
+}

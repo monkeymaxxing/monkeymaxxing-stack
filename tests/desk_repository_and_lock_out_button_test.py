@@ -326,7 +326,7 @@ class LockOutButtonPress(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         with patch.object(os, 'chown'):
-            DESK_REVIEW.write_record([], 'abc1234', DESK_REVIEW.lock_out_button_keys_view(reviewed_settings()))
+            DESK_REVIEW.write_record([], 'abc1234', DESK_REVIEW.lock_out_button_keys_view(reviewed_settings(), reviewed_inventory()))
         current = os.getcwd()
         os.chdir(self.repository)
         self.addCleanup(os.chdir, current)
@@ -461,6 +461,56 @@ class LockOutButtonPress(unittest.TestCase):
     def test_arguments_are_refused(self):
         with self.assertRaisesRegex(BUTTON.Stop, 'takes no arguments'):
             BUTTON.main(['--rex-session-to-keep', 'x'])
+
+    def test_non_desk_server_address_mismatch_is_refused_before_confirmation(self):
+        self.inventory['nodes']['util01']['address'] = '198.51.100.77'
+        with self.assertRaisesRegex(BUTTON.Stop, 'nodes.util01.address .* differs from nodes.util01.vars.private_ip'):
+            self.press(['yes'])
+        self.assertEqual([event[0] for event in self.events], ['pull'])
+
+    def test_inventory_key_and_per_server_switch_overrides_are_refused(self):
+        for label, mutate in [
+            ('inventory vars root_ssh_public_keys', lambda inv: inv['vars'].__setitem__('root_ssh_public_keys', [PUSHED])),
+            ('inventory vars triage_ssh_public_key', lambda inv: inv['vars'].__setitem__('triage_ssh_public_key', PUSHED)),
+            ('group vars root_ssh_public_keys', lambda inv: inv['groups']['database_servers']['vars'].__setitem__('root_ssh_public_keys', [PUSHED])),
+            ('node vars triage_ssh_public_key', lambda inv: inv['nodes']['db01']['vars'].__setitem__('triage_ssh_public_key', PUSHED)),
+            ('group vars everyone_locked_out_except_desk', lambda inv: inv['groups']['database_servers']['vars'].__setitem__('everyone_locked_out_except_desk', '')),
+            ('node vars everyone_locked_out_except_desk', lambda inv: inv['nodes']['db01']['vars'].__setitem__('everyone_locked_out_except_desk', '')),
+            ('inventory vars wireguard_public_key', lambda inv: inv['vars'].__setitem__('wireguard_public_key', 'inherited=')),
+            ('group vars wireguard_public_key', lambda inv: inv['groups']['systems_desks'].setdefault('vars', {}).__setitem__('wireguard_public_key', 'inherited=')),
+        ]:
+            with self.subTest(label=label):
+                self.inventory = reviewed_inventory()
+                self.inventory['vars']['everyone_locked_out_except_desk'] = 'desk01'
+                mutate(self.inventory)
+                self.events.clear()
+                with self.assertRaisesRegex(BUTTON.Stop, 'refused there'):
+                    self.press(['yes'])
+                self.assertEqual([event[0] for event in self.events], ['pull'])
+        # A systems desk missing its own non-empty wireguard_public_key is refused too.
+        for bad_value in (None, ''):
+            with self.subTest(bad_desk_wg_key=bad_value):
+                self.inventory = reviewed_inventory()
+                self.inventory['nodes']['desk01']['vars']['wireguard_public_key'] = bad_value
+                self.events.clear()
+                with self.assertRaisesRegex(BUTTON.Stop, 'nodes.desk01.vars.wireguard_public_key must be a non-empty'):
+                    self.press(['yes'])
+                self.assertEqual([event[0] for event in self.events], ['pull'])
+
+    def test_undo_flags_changed_systems_desk_wireguard_key_but_not_regular_server_key(self):
+        del self.inventory['vars']['everyone_locked_out_except_desk']
+        # A regular server's WireGuard key change does not trigger a key-diff prompt.
+        self.inventory['nodes']['db01']['vars']['wireguard_public_key'] = 'replaceddb01key='
+        self.assertEqual(self.press(['yes']), 0)
+        self.assertEqual([event[0] for event in self.events], ['pull', 'question', 'mmx'])
+        # A systems desk's WireGuard key change triggers the undo key-diff prompt.
+        self.inventory['nodes']['desk01']['vars']['wireguard_public_key'] = 'pusheddesk01key='
+        self.events.clear()
+        with self.assertRaisesRegex(BUTTON.Stop, 'Stopped. Nothing changed.'):
+            self.press(['yes', ''])
+        self.assertEqual([event[0] for event in self.events], ['pull', 'question', 'question'])
+        self.assertIn('- systems_desks.desk01.wireguard_public_key: desk01key= (WireGuard public key)', self.output)
+        self.assertIn('+ systems_desks.desk01.wireguard_public_key: pusheddesk01key= (WireGuard public key)', self.output)
 
 
 class PullIntoTheDesksCopy(unittest.TestCase):
@@ -632,7 +682,7 @@ class LockOutButtonReviewsTheKeysItLetsIn(unittest.TestCase):
         patcher = patch.object(DESK_REVIEW, 'RECORD_DIRECTORY', self.root/'record')
         patcher.start()
         self.addCleanup(patcher.stop)
-        keys_view = DESK_REVIEW.lock_out_button_keys_view(reviewed_settings())
+        keys_view = DESK_REVIEW.lock_out_button_keys_view(reviewed_settings(), reviewed_inventory())
         with patch.object(os, 'chown'):
             DESK_REVIEW.write_record(['Task a on desk01: shell, ready'] + keys_view, 'abc1234', keys_view)
         self.questions = []
@@ -693,11 +743,10 @@ class LockOutButtonReviewsTheKeysItLetsIn(unittest.TestCase):
         inventory['vars']['everyone_locked_out_except_desk'] = 'desk01'
         self.press(settings, 'no answer is read', inventory)
         self.assertEqual(self.questions, [])
-        # A server whose own vars undo the switch gets the keys on that press.
+        # A server whose own vars try to override the switch is refused.
         inventory['nodes']['db01']['vars']['everyone_locked_out_except_desk'] = ''
-        with self.assertRaises(BUTTON.Stop):
+        with self.assertRaisesRegex(BUTTON.Stop, 'everyone_locked_out_except_desk'):
             self.press(settings, '', inventory)
-        self.assertIn('+ root_ssh_public_keys: backup key', self.output)
 
     def test_a_desk_without_reviewed_keys_shows_them_all_and_asks(self):
         (DESK_REVIEW.RECORD_DIRECTORY/'lock_out_button_keys_view').unlink()

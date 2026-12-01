@@ -524,8 +524,8 @@ may do alone, makes one key, and types it on the desk.
 
     Copy the `triage_agent` section back from the Stack template's
     `mmhotline_settings.yml`, from the comment line
-    `# The triage agent: Claude Code or Codex` to the `{{ end }}` line
-    after the section. Keep `credential_type: api_key` unless the person
+    `# The triage agent: Claude Code or Codex` through the
+    `most_runs_in_24_hours` line at the end of the section. Keep `credential_type: api_key` unless the person
     asks for another kind. With `triage_agent_coding_agent: codex`, set
     `model` to one that `codex debug models` lists on `util01`.
     In `software_outside_the_distribution.yml`, delete the entry of the

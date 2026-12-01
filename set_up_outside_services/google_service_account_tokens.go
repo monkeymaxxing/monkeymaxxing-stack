@@ -9,6 +9,7 @@ package main
 // keeps until shortly before it expires. The key never leaves the desk.
 
 import (
+	"context"
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
@@ -92,6 +93,7 @@ type googleTokenSigner struct {
 	tokenAddress string
 	client       *http.Client
 	now          func() time.Time
+	fetchTimeout time.Duration
 
 	mutex       sync.Mutex
 	accessToken string
@@ -103,11 +105,11 @@ func newGoogleTokenSigner(_ string, parts []string, client *http.Client) (reques
 	if err != nil {
 		return nil, err
 	}
-	return &googleTokenSigner{key: key, privateKey: privateKey, tokenAddress: googleTokenAddress, client: client, now: time.Now}, nil
+	return &googleTokenSigner{key: key, privateKey: privateKey, tokenAddress: googleTokenAddress, client: client, now: time.Now, fetchTimeout: signingAuxiliaryTimeout}, nil
 }
 
 func (s *googleTokenSigner) sign(request *http.Request, _ []byte) error {
-	token, err := s.token()
+	token, err := s.token(request.Context())
 	if err != nil {
 		return err
 	}
@@ -117,7 +119,7 @@ func (s *googleTokenSigner) sign(request *http.Request, _ []byte) error {
 
 // token returns the kept access token, or a new one when it expires within
 // googleTokenMargin. One request at a time makes a new token.
-func (s *googleTokenSigner) token() (string, error) {
+func (s *googleTokenSigner) token(ctx context.Context) (string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	if s.accessToken != "" && s.now().Add(googleTokenMargin).Before(s.expires) {
@@ -129,7 +131,18 @@ func (s *googleTokenSigner) token() (string, error) {
 		return "", err
 	}
 	form := url.Values{"grant_type": {"urn:ietf:params:oauth:grant-type:jwt-bearer"}, "assertion": {assertion}}
-	response, err := s.client.PostForm(s.tokenAddress, form)
+	timeout := s.fetchTimeout
+	if timeout <= 0 {
+		timeout = signingAuxiliaryTimeout
+	}
+	requestCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(requestCtx, http.MethodPost, s.tokenAddress, strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response, err := s.client.Do(request)
 	if err != nil {
 		return "", fmt.Errorf("Google's token address did not answer: %v", stripURLFromError(err))
 	}

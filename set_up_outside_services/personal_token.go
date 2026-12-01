@@ -217,32 +217,39 @@ func installServerProviderToken(e *environment, settings systemSettings, listing
 // compact JSON in base64.
 func (e *environment) promptSignedProviderToken(method requestSigningMethod, indent string) (string, error) {
 	if method.pastesAKeyFile {
-		var text strings.Builder
 		label := indent + method.tokenParts[0] + ", its whole text from { to } (hidden): "
-		// A key file is about a dozen lines; 200 leave room for any layout.
-		for lines := 0; lines < 200; lines++ {
-			line, err := e.prompt(label)
-			if err != nil {
-				return "", err
-			}
-			if lines == 0 && strings.TrimSpace(line) == "" {
-				return "", nil
-			}
-			text.WriteString(line + "\n")
-			if json.Valid([]byte(text.String())) {
-				var compact bytes.Buffer
-				_ = json.Compact(&compact, []byte(text.String()))
-				token := base64.StdEncoding.EncodeToString(compact.Bytes())
-				_, err := splitProviderToken(method, token)
-				return token, err
-			}
-			label = ""
+		var raw string
+		var err error
+		if e.promptJSON != nil {
+			raw, err = e.promptJSON(label)
+		} else {
+			first := true
+			raw, err = readJSONLines(func() (string, error) {
+				if first {
+					first = false
+					return e.prompt(label)
+				}
+				return e.prompt("")
+			})
 		}
-		return "", errors.New("the pasted text never closed its JSON. Paste the whole key file, from { to }")
+		if errors.Is(err, errEmptyValue) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		var compact bytes.Buffer
+		_ = json.Compact(&compact, []byte(raw))
+		token := base64.StdEncoding.EncodeToString(compact.Bytes())
+		_, err = splitProviderToken(method, token)
+		return token, err
 	}
 	var parts []string
 	for i, label := range method.tokenParts {
 		value, err := e.prompt(indent + label + " (hidden): ")
+		if i == 0 && errors.Is(err, errEmptyValue) {
+			return "", nil
+		}
 		if err != nil {
 			return "", err
 		}

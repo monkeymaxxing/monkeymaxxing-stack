@@ -125,6 +125,7 @@ finish() {
     cat "$work_dir/known_hosts" > ssh/known_hosts
     local playbook
     for playbook in $(grep -lw "$server" one_time_playbooks/*.yml 2>/dev/null || true); do
+      mkdir -p one_time_playbooks/completed
       git mv "$playbook" one_time_playbooks/completed/
     done
     mmx validate > "$work_dir/validate_output" 2>&1 || { cat "$work_dir/validate_output"; cd "$repository"; return 1; }

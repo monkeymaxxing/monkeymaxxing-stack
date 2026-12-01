@@ -177,7 +177,7 @@ class BusyMmxContainment(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);public=root/'public';public.write_text('ssh-ed25519 KEY1')
             nodes={'desk01':{'address':'127.0.0.1','vars':{'private_ip':'10.20.9.1','wireguard_public_key':'KEPT','production_ssh_public_key':'ssh-ed25519 KEY1'}},
-                   'desk02':{'address':'127.0.0.1','vars':{'wireguard_public_key':'OTHER'}},'app001':{'address':'10.20.1.1'}}
+                   'desk02':{'address':'127.0.0.1','vars':{'wireguard_public_key':'OTHER'}},'app001':{'address':'10.20.1.1','vars':{'private_ip':'10.20.1.1'}}}
             wg0=Path(temporary)/'wg0.conf';wg0.write_text('[Interface]\nAddress = 10.20.9.1/16\nPrivateKey = PRIVATE\n')
             def path(value):
                 if str(value)=='/etc/systems-desk/production_key.pub':return public
@@ -201,7 +201,7 @@ class BusyMmxContainment(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             public=Path(temporary)/'public';public.write_text('ssh-ed25519 KEY1')
             nodes={'desk01':{'address':'127.0.0.1','vars':{'private_ip':'10.20.9.1','wireguard_public_key':'KEPT','production_ssh_public_key':'ssh-ed25519 KEY1'}},
-                   'app001':{'address':'10.20.1.1'},'db01':{'address':'10.20.2.1'}}
+                   'app001':{'address':'10.20.1.1','vars':{'private_ip':'10.20.1.1'}},'db01':{'address':'10.20.2.1','vars':{'private_ip':'10.20.2.1'}}}
             wg0=Path(temporary)/'wg0.conf';wg0.write_text('[Interface]\nAddress = 10.20.9.1/16\nPrivateKey = PRIVATE\n')
             def path(value):
                 if str(value)=='/etc/systems-desk/production_key.pub':return public
@@ -225,6 +225,28 @@ class BusyMmxContainment(unittest.TestCase):
             self.assertIn('app001',errors.getvalue())
             self.assertEqual(set(targets),{'root@10.20.1.1','root@10.20.2.1'})
 
+    def test_mismatched_server_address_and_private_ip_stops_before_any_ssh(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            public=Path(temporary)/'public';public.write_text('ssh-ed25519 KEY1')
+            wg0=Path(temporary)/'wg0.conf';wg0.write_text('[Interface]\nAddress = 10.20.9.1/16\n')
+            private_key=self.private_key(temporary)
+            def path(value):
+                return {'/etc/systems-desk/production_key.pub':public,'/etc/wireguard/wg0.conf':wg0,
+                        '/etc/wireguard/wg0.private_key':private_key}.get(str(value),Path(value))
+            nodes={'desk01':{'address':'127.0.0.1','vars':{'private_ip':'10.20.9.1','wireguard_public_key':'KEPT','production_ssh_public_key':'ssh-ed25519 KEY1'}},
+                   'util01':{'address':'198.51.100.99','vars':{'private_ip':'10.20.0.1'}}}
+            env={'INVENTORY_NODES':json.dumps(nodes),'INVENTORY_GROUPS':'{"systems_desks":["desk01"]}',
+                 'DESK_THAT_KEEPS_ACCESS':'desk01','ROOT_SSH_PUBLIC_KEYS':'["ssh-ed25519 KEY1"]'}
+            called=[]
+            def invoke(arguments,**options):
+                called.append(arguments)
+                return self.wg_pubkey(arguments,'KEPT',**options)
+            with patch.dict(os.environ,env),patch.object(INITIAL,'Path',side_effect=path),patch.object(INITIAL.subprocess,'run',side_effect=invoke):
+                with self.assertRaises(SystemExit) as stopped:
+                    INITIAL.main(['--check-only'])
+            self.assertIn('nodes.util01.address (198.51.100.99) differs from nodes.util01.vars.private_ip (10.20.0.1)', str(stopped.exception))
+            self.assertEqual(called, [['wg', 'pubkey']])
+
     def test_a_kept_key_or_address_that_is_not_this_desks_own_stops_before_any_server(self):
         # The kept keys and address come from this desk's own files. Pushed
         # main naming another key or address must stop the button, with an
@@ -240,7 +262,7 @@ class BusyMmxContainment(unittest.TestCase):
                                     (dict(private_ip='10.20.9.7'),"not this desk's WireGuard address"),
                                     (dict(wireguard_public_key='PUSHED'),"not this desk's WireGuard public key, KEPT")]:
                 kept={'private_ip':'10.20.9.1','wireguard_public_key':'KEPT','production_ssh_public_key':'ssh-ed25519 KEY1',**changed}
-                env={'INVENTORY_NODES':json.dumps({'desk01':{'address':'127.0.0.1','vars':kept},'app001':{'address':'10.20.1.1'}}),
+                env={'INVENTORY_NODES':json.dumps({'desk01':{'address':'127.0.0.1','vars':kept},'app001':{'address':'10.20.1.1','vars':{'private_ip':'10.20.1.1'}}}),
                      'INVENTORY_GROUPS':'{"systems_desks":["desk01"]}','DESK_THAT_KEEPS_ACCESS':'desk01',
                      'ROOT_SSH_PUBLIC_KEYS':json.dumps([kept['production_ssh_public_key']])}
                 called=[]
@@ -269,7 +291,7 @@ class BusyMmxContainment(unittest.TestCase):
             own={'private_ip':'10.20.9.3','wireguard_public_key':'KEPT','production_ssh_public_key':'ssh-ed25519 KEY1 casey on desk03'}
             fresh={'private_ip':'10.20.9.4','wireguard_public_key':'FRESH','production_ssh_public_key':'ssh-ed25519 KEY4 dana on desk04'}
             def press(desk=own,desks=('desk03','desk04'),root_keys=('ssh-ed25519 KEY4 dana on desk04','ssh-ed25519 KEY1 casey on desk03')):
-                nodes={'desk04':{'address':'127.0.0.1','vars':fresh},'app001':{'address':'10.20.1.1'}}
+                nodes={'desk04':{'address':'127.0.0.1','vars':fresh},'app001':{'address':'10.20.1.1','vars':{'private_ip':'10.20.1.1'}}}
                 if desk is not None:nodes['desk03']={'address':'127.0.0.1','vars':desk}
                 env={'INVENTORY_NODES':json.dumps(nodes),'INVENTORY_GROUPS':json.dumps({'systems_desks':list(desks)}),
                      'DESK_THAT_KEEPS_ACCESS':'desk03','ROOT_SSH_PUBLIC_KEYS':json.dumps(list(root_keys))}

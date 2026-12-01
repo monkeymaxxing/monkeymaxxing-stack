@@ -384,6 +384,15 @@ func (e *environment) finishVaultChange(v *savedKeys, command string) error {
 		commit, err = e.commitFiles(message, files...)
 	}
 	where := ""
+	if err == nil && e.hasOrigin() {
+		if _, pullErr := e.git("pull", "--rebase", "--quiet", "origin", "main"); pullErr != nil {
+			_, _ = e.git("rebase", "--abort")
+			return fmt.Errorf("%v. The new vault commit %s is saved locally on main; reconcile the conflicting vault change on main and push it to origin/main before running %s again", pullErr, commit, command)
+		}
+		if rebased, revErr := e.git("rev-parse", "--short", "HEAD"); revErr == nil {
+			commit = strings.TrimSpace(rebased)
+		}
+	}
 	if err == nil {
 		var pushErr error
 		if where, pushErr = e.pushMain(); pushErr != nil {

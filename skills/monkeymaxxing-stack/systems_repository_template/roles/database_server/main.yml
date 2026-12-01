@@ -715,6 +715,82 @@ node_tasks:
     pgbackrest_stanza:
       stanza: main
       config_file: /etc/pgbackrest/pgbackrest.conf
+
+  # After a recovery restore (playbooks/restore_database.yml), pgbackrest_restore
+  # promotes Postgres with archive_mode = off, so Postgres writes the new
+  # timeline's pg_wal/*.history file without queueing it for archiving. Run
+  # after pgbackrest_stanza_main (so stanza creation on an empty bucket never
+  # waits on this task) and before the first full backup: probe the archive
+  # with archive-get before pushing so identical files are simply marked .done,
+  # conflicting bytes or archive-get errors fail loudly, and missing .history
+  # files are archived safely.
+  - id: archive_any_unarchived_timeline_history_files
+    when:
+      all:
+        - "{{ .inputs.set_up_the_server }}"
+        - not: "{{ .inputs.is_staging_server }}"
+        - "{{ .vars.is_the_primary }}"
+    shell:
+      script: |
+        set -eu
+        wal_dir="$DATA_DIRECTORY/pg_wal"
+        status_dir="$wal_dir/archive_status"
+        tmp_dir=$(mktemp -d)
+        trap 'rm -rf "$tmp_dir"' EXIT
+        changed=0
+        for history_file in "$wal_dir"/*.history; do
+          [ -f "$history_file" ] || continue
+          base=$(basename "$history_file")
+          [ -e "$status_dir/$base.done" ] && continue
+          tmp_file="$tmp_dir/$base"
+          rm -f "$tmp_file"
+          rc=0
+          pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --stanza=main archive-get "$base" "$tmp_file" || rc=$?
+          if [ "$rc" -eq 0 ] && [ -f "$tmp_file" ]; then
+            if cmp -s "$history_file" "$tmp_file"; then
+              mkdir -p "$status_dir"
+              touch "$status_dir/$base.done"
+              rm -f "$status_dir/$base.ready"
+              changed=1
+            else
+              printf 'refused: %s in %s differs from %s already in the archive\n' "$base" "$wal_dir" "$base" >&2
+              exit 1
+            fi
+          elif [ "$rc" -eq 1 ] && [ ! -e "$tmp_file" ]; then
+            pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --stanza=main archive-push "$history_file"
+            mkdir -p "$status_dir"
+            touch "$status_dir/$base.done"
+            rm -f "$status_dir/$base.ready"
+            changed=1
+          else
+            printf 'refused: pgbackrest archive-get for %s failed with exit %s\n' "$base" "$rc" >&2
+            exit 1
+          fi
+        done
+        if [ "$changed" -ne 0 ]; then
+          exit 2
+        fi
+      dryrun: |
+        set -eu
+        wal_dir="$DATA_DIRECTORY/pg_wal"
+        status_dir="$wal_dir/archive_status"
+        pending=0
+        for history_file in "$wal_dir"/*.history; do
+          [ -f "$history_file" ] || continue
+          base=$(basename "$history_file")
+          [ -e "$status_dir/$base.done" ] && continue
+          printf 'would archive %s\n' "$base"
+          pending=$((pending + 1))
+        done
+        if [ "$pending" -gt 0 ]; then
+          exit 2
+        fi
+      run_as_user_account: postgres
+      env:
+        DATA_DIRECTORY: "{{ .vars.data_directory }}"
+      success_exit_codes: [0, 2]
+      changed_when: {equals: ["{{ .this_node_task.exit_code }}", 2]}
+
   - id: first_full_backup_of_a_new_stanza
     when:
       all:
