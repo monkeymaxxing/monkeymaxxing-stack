@@ -15,8 +15,8 @@
 # has its reason beside it; change a value only with a reason of your own.
 check_groups:
   phone_code_logins:
-    check_every: 5s
-    time_limit_per_run: 4s
+    check_every: 15s
+    time_limit_per_run: 10s
     alert_after_failing_for: 0s
     # log_lines is a one-shot event check: it alerts once at the start of a
     # burst, suppresses repeats during the cooldown, and resets quietly.
@@ -41,8 +41,8 @@ check_groups:
   # severity the team chose. fail2ban writes its log to this file, not to
   # the journal; MMWatchdog reads the file as root and follows its rotation.
   phone_code_lockouts:
-    check_every: 5s
-    time_limit_per_run: 4s
+    check_every: 15s
+    time_limit_per_run: 10s
     alert_after_failing_for: 0s
     recovered_after_healthy_for: 1m
     checks:

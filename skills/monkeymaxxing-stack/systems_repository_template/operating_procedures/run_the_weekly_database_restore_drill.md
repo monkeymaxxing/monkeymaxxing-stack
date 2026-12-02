@@ -183,9 +183,11 @@ ordinary agent runs.
 The drill does these steps by itself:
 
 1. Make the primary database server send its newest changes to the
-   bucket (fleet stage `push_the_newest_database_changes`): it closes
-   its current write-ahead log segment with `pg_switch_wal()` and waits,
-   up to 5 minutes, until `pg_stat_archiver` shows that segment archived.
+   bucket (fleet stage `push_the_newest_database_changes`): it writes a
+   restore point (`pg_create_restore_point('weekly_restore_drill')`) so
+   even an idle primary has a record to archive, closes its current
+   write-ahead log segment with `pg_switch_wal()`, and waits, up to 5
+   minutes, until `pg_stat_archiver` shows that segment archived.
    Reason: the drill restores the bucket as it stood at the drill's start,
    and the primary otherwise sends its changes only about once a minute,
    so a drill right after an app's first migrations restored a copy

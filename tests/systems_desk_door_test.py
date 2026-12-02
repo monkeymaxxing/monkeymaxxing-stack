@@ -448,6 +448,17 @@ class PublishBranchToMain(unittest.TestCase):
             self.assertIn(said, result.stderr)
         self.assertEqual(len(self.published()), 1)
 
+    def test_gitleaks_rejection_from_origin_prints_gitleaks_guidance_instead_of_retry(self):
+        hook = self.origin/'hooks/pre-receive'
+        hook.write_text('#!/bin/sh\necho "gitleaks found what looks like a secret in commit abc123" >&2\nexit 1\n')
+        hook.chmod(0o755)
+        self.laptop_commit('settings.yml', 'setting: leaked\n', 'Add secret')
+        result = self.publish_branch_to_main()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('gitleaks found what looks like a secret', result.stderr)
+        self.assertIn('Remove the secret from every commit', result.stderr)
+        self.assertNotIn('Run publish-branch-to-main work again', result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

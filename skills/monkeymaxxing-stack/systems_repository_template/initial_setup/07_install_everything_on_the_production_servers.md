@@ -477,8 +477,9 @@ chapter.
    `wireguard_network_and_firewall`, `postgres_under_pg_auto_failover`,
    `postgres_sends_backups_to_the_locked_bucket`,
    `secrets_in_the_vault_scoped_by_role`,
-   `caddy_app_containers_and_the_first_deploy`, and each app item that
-   the running containers prove.
+   `caddy_app_containers_and_the_first_deploy`, and every `part: setup` item
+   under `apps.<app>.items` that the running containers and code review
+   prove (mark any app item that does not apply `deviated` with its reason).
 
    **Tell the person:** no message, because the checklist records the
    results, and chapter 10 shows them.

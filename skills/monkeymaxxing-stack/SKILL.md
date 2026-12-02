@@ -353,4 +353,4 @@ the version that `stack_software` pins in the systems repository's
 MMX module; each tool's `--help`, and a command's own `--help`, such as
 `mmhotline status-page set-up --help`; and each tool's documentation in its
 repository at that version's tag, such as
-`https://github.com/monkeymaxxing/mmx/tree/v0.2.2/docs`.
+`https://github.com/monkeymaxxing/mmx/tree/v0.2.3/docs`.

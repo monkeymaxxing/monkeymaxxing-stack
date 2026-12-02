@@ -244,7 +244,7 @@ check_groups:
   backups:
     check_every: 10m
     time_limit_per_run: 1m
-    alert_after_failing_for: 0s
+    alert_after_failing_for: 15m
     recovered_after_healthy_for: 0s
     checks:
       # Reason for 26 hours: a daily backup plus 2 hours for a slow one. Reason for warn: the earlier

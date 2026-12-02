@@ -53,7 +53,11 @@ before the push, picks the quiet hour, and adds each missing vault key.
   Stack's README says:
   `rm -rf ~/.claude/skills/monkeymaxxing-stack` and
   `cp -R STACK_REPOSITORY/skills/monkeymaxxing-stack ~/.claude/skills/`
-  (Codex: `~/.agents/skills`). Reason: a symbolic link makes Claude Code
+  (Codex: `~/.agents/skills`). Also check whether the systems repository
+  itself holds an older copy under `.claude/skills/monkeymaxxing-stack` or
+  `.agents/skills/monkeymaxxing-stack` and either refresh it to the new
+  version or remove it so an agent session never reads stale instructions
+  from an earlier release. Reason: a symbolic link makes Claude Code
   ask permission for each read outside the working folders, even in auto
   mode.
 - `NEW_COMMIT` is the new version's release commit,
@@ -210,9 +214,16 @@ laptop's clone, `~/code/example_systems`:
    - Wait for `util01`'s run of the MMX pin's commit to pass before pushing
      the stack version's commit.
    - The laptop needs the new MMX before `mmx validate`, and the desk
-     needs it before the dryrun of the version's files. The desk gets it
-     from a desk update: the person types `ssh desk01-update` and a phone
-     code, after `util01`'s run of the pin passed.
+     needs it before the dryrun of the version's files. Install the pinned
+     `mmx` (and `doubleshell`, if `stack_software.doubleshell` changed) into
+     `~/.local/bin` on the laptop, verifying the archive SHA-256 against
+     the release's `SHA256SUMS` (or `laptop_archive_sha256` for
+     `doubleshell`), as
+     [chapter 1](../initial_setup/01_answer_two_questions.md) does. The desk
+     gets the new MMX from a desk update: the person types `ssh desk01-update`
+     and a phone code, after `util01`'s run of the pin passed. Also check
+     that `~/.ssh/config` still includes the repository's `ssh/desk*` files
+     so `desk01-agent`, `desk01-update`, and `desk01-secrets` resolve.
 
    Then the stack version's commit:
    - Commit the stack version's changes with no `.rej` file left.
@@ -269,6 +280,34 @@ the version's commit passed, do each entry's one-time step, as step 6 of
 
 Apply each configuration change as [Making a change](../AGENTS.md#making-a-change)
 says: a push alone changes no server, so run `every_server` or the playbook the step names.
+
+### 0.8.2: reliable idle-DB restore drills, smoother desk logins, and triage/UI polish
+
+Before the push, tell the person what the upgrade run changes, in these
+words or close to them:
+
+- **Idle-database restore drills pass reliably.** `weekly_database_restore_drill`
+  writes a Postgres restore point (`pg_create_restore_point('weekly_restore_drill')`)
+  before `pg_switch_wal()` so even a quiet primary archives the segment
+  within seconds instead of timing out after 5 minutes.
+- **Smoother desk login and clearer errors.** `ssh/open-the-desk-login`
+  accepts formatted phone codes with spaces or hyphens and cleans up stale
+  SSH `ControlPath` sockets before opening a new login. `publish-branch-to-main`
+  prints a clear gitleaks message when `util01` refuses a push containing a
+  secret instead of suggesting a retry.
+- **Less check noise and better triage defaults.** Database backup checks
+  wait 15 minutes before alerting on transient errors, desk phone-code log
+  checks get more time per run, `mmhotline_settings.yml` pre-lists
+  `security-tracker.debian.org` and `release-assets.githubusercontent.com`
+  for the triage agent, MMHotline fixes live refresh on triage session pages
+  and adds a self-service `Send test SOS` button on Pushover cards, and
+  MMWatchdog shows a one-line status summary with plain-English socket errors.
+
+After the runs, ask the person to run `ssh desk01-update` once on each
+desk: the version updates the desk's `mmx` (0.2.3) and `mmwatchdog` (0.5.2)
+binaries, `mmwatchdog_checks/systems_desks.yml`, and `publish-branch-to-main`.
+If desired, update `~/.local/bin/mmx` (0.2.3) and `~/.local/bin/doubleshell`
+(0.1.3) on the laptop as well.
 
 ### 0.8.0: quieter alerts, plain-English messages, and an activity log
 

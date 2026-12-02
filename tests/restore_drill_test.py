@@ -548,7 +548,8 @@ class EveryDrillReadsTheNewestChanges(unittest.TestCase):
             # pg_stat_archiver's last archived segment, one line per call.
             fake.write_text('#!/bin/bash\nquery="${@: -1}"\necho "$query" >> "%s/queries"\n'
                             'case "$query" in\n  *pg_is_in_recovery*) echo %s ;;\n'
-                            '  *pg_switch_wal*) echo 000000010000000000000007 ;;\n'
+                            '  *pg_create_restore_point*) echo 000000010000000000000007 ;;\n'
+                            '  *pg_switch_wal*) echo 0/7000000 ;;\n'
                             '  *pg_stat_archiver*) head -n 1 "%s/answers"; tail -n +2 "%s/answers" > "%s/rest" || true; mv "%s/rest" "%s/answers" ;;\nesac\n'
                             % ((root, in_recovery) + (root,) * 5))
             fake.chmod(0o755)
@@ -568,6 +569,7 @@ class EveryDrillReadsTheNewestChanges(unittest.TestCase):
         result, queries = self.run_push(['000000010000000000000006', '000000010000000000000006', '000000010000000000000007'])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('000000010000000000000007 is in the backup bucket', result.stdout)
+        self.assertEqual(sum('pg_create_restore_point' in query for query in queries), 1)
         self.assertEqual(sum('pg_switch_wal' in query for query in queries), 1)
         self.assertEqual(sum('pg_stat_archiver' in query for query in queries), 3, 'it waits until the switched segment is archived')
 

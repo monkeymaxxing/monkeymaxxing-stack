@@ -185,10 +185,14 @@ the person's. Then you push the changes and watch the first build.
    on a value whose comment names a later chapter.
 
 4. **Its checklist items:** copy the `apps.shop` block of the checklist
-   under the app's name, with the app's name in each item's `id` and text.
-   The app's items can mostly be verified only once the servers run: they stay
-   `open`, with `waits_for: chapter 7 (install everything on the production servers)`, until
-   [chapter 7 (install everything on the production servers)](07_install_everything_on_the_production_servers.md#chapter-7-install-everything-on-the-production-servers).
+   under the app's name (`apps.<app>.items`), with the app's name in each
+   item's `id` and text. Mark any code-level app item that you verify and
+   prove in this chapter `done` (or `deviated` with its reason, such as
+   `<app>_background_jobs_run_from_one_command` when `jobs_command` is `""`,
+   or `<app>_serves_assets_across_deploys` when `asset_directory` is `""`).
+   Items that can only be verified once the servers run stay `open`, with
+   `waits_for: chapter 7 (install everything on the production servers)`,
+   until [chapter 7 (install everything on the production servers)](07_install_everything_on_the_production_servers.md#chapter-7-install-everything-on-the-production-servers).
    An item whose `waits_for` in the checklist names a later step, such as
    `shop_deploys_without_dropping_requests`, which waits for the second
    deploy, keeps that `waits_for`.

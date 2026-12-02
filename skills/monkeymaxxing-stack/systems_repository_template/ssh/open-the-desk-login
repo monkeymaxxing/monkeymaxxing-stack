@@ -30,16 +30,27 @@ fi
 
 refuse() { printf '%s\n' "$1" >&2; exit 64; }
 stay_open=false
-if [ "$#" = 2 ] && [ "$1" = --stay-open ]; then
+if [ "$#" -ge 1 ] && [ "$1" = --stay-open ]; then
     stay_open=true
-    argument=$2
+    shift
+fi
+if [ "$#" = 1 ] && [ "$1" = --check ]; then
+    [ "$stay_open" = false ] || refuse 'Use either --check or --stay-open CODE, not both.'
+    argument=--check
 elif [ "$#" = 1 ]; then
-    argument=$1
+    raw=$1
+    case "$raw" in -* | *[!0-9\ -]*) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the desk.';; esac
+    argument=$(printf '%s' "$raw" | tr -d ' -')
+elif [ "$#" = 2 ]; then
+    case "$1" in -* | *[!0-9\ -]*) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the desk.';; esac
+    case "$2" in -* | *[!0-9\ -]*) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the desk.';; esac
+    raw="$1 $2"
+    argument=$(printf '%s' "$raw" | tr -d ' -')
 else
     refuse 'Usage: open-the-desk-login [--stay-open] CODE, with the 6 digits from the phone, or open-the-desk-login --check.'
 fi
 case "$argument" in
-    --check) [ "$stay_open" = false ] || refuse 'Use either --check or --stay-open CODE, not both.' ;;
+    --check) ;;
     [0-9][0-9][0-9][0-9][0-9][0-9]) ;;
     *) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the desk.';;
 esac
@@ -71,6 +82,14 @@ fi
 if [ "$argument" = --check ]; then
     echo "The desk login $entry is closed. Ask the person for one code from the phone."
     exit 1
+fi
+# Clean up a stale ControlPath socket left behind by an earlier --stay-open
+# session that died without closing it; otherwise ssh -M refuses to bind the
+# socket after burning the one-time phone code.
+control_path=$(ssh -G "$entry" 2>/dev/null | awk '$1 == "controlpath" { print $2; exit }') || true
+case "$control_path" in '~/'*) control_path=$HOME/${control_path#\~/} ;; esac
+if [ -n "$control_path" ] && [ -S "$control_path" ]; then
+    rm -f "$control_path"
 fi
 if [ "$stay_open" = true ]; then
     if OPEN_THE_DESK_LOGIN_CODE=$argument SSH_ASKPASS=$this_file SSH_ASKPASS_REQUIRE=force \

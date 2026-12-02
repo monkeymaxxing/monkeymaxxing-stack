@@ -35,6 +35,9 @@ record = {'argv': sys.argv[1:]}
 if sys.argv[1:3] == ['-O', 'check']:
     open(calls, 'a').write(json.dumps(record) + '\\n')
     sys.exit(0 if os.path.exists(master) else 255)
+if sys.argv[1:2] == ['-G']:
+    print('controlpath ~/.ssh/sockets/desk-agent.sock')
+    sys.exit(0)
 answer = subprocess.run([os.environ['SSH_ASKPASS'], '(alex@desk) Verification code: '],
                         capture_output=True, text=True).stdout.strip()
 record['askpass_answer'] = answer
@@ -82,8 +85,8 @@ class OpenTheDeskLogin(unittest.TestCase):
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
     def test_anything_but_exactly_six_digits_is_refused_and_nothing_reaches_the_desk(self):
-        for arguments in (['12345'], ['1234567'], ['12a456'], [''], [' 482913'], ['482913 '], ['482913\n'],
-                          ['48 2913'], ['-482913'], ['482913', 'extra'], [], ['--check', '482913'], ['--open'],
+        for arguments in (['12345'], ['1234567'], ['12a456'], [''], ['482913\n'],
+                          ['-482913'], ['482913', 'extra'], [], ['--check', '482913'], ['--open'],
                           ['--stay-open'], ['--stay-open', '--check'], ['--stay-open', '12345'],
                           ['--stay-open', '482913', 'extra'], ['482913', '--stay-open']):
             with self.subTest(arguments=arguments):
@@ -91,6 +94,27 @@ class OpenTheDeskLogin(unittest.TestCase):
                 self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
                 self.assertEqual(self.calls(), [])
                 self.assertEqual(list(self.temporary_files.iterdir()), [])
+
+    def test_formatted_six_digit_codes_and_stale_control_socket_cleanup(self):
+        import socket as pysocket
+        sock_dir = self.home/'.ssh/sockets'
+        sock_dir.mkdir(parents=True)
+        stale = sock_dir/'desk-agent.sock'
+        srv = pysocket.socket(pysocket.AF_UNIX, pysocket.SOCK_STREAM)
+        srv.bind(str(stale))
+        srv.close()
+        self.assertTrue(stale.exists())
+        result = self.invoke('--stay-open', '482 913')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(stale.exists(), 'stale dead ControlPath socket should be removed before opening')
+        self.assertEqual(self.calls()[-1]['askpass_answer'], '482913')
+        (self.binary/'master-open').unlink()
+        for arguments in (['482-913'], ['482', '913'], [' 482913 ']):
+            with self.subTest(arguments=arguments):
+                result = self.invoke(*arguments)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls()[-1]['askpass_answer'], '482913')
+                (self.binary/'master-open').unlink()
 
     def test_stay_open_runs_ssh_control_master_in_foreground_and_skips_when_already_open(self):
         result = self.invoke('--stay-open', '482913')

@@ -82,9 +82,13 @@ gitleaks found what looks like a secret in a commit of $branch (above, with the 
 fi
 git merge --quiet --ff-only "$branch"
 if "$has_origin"; then
-    if ! git push --quiet origin main; then
+    if ! push_output=$(git push origin main 2>&1); then
         put_main_back
-        stop "The main copy on util01 refused the push: main there moved, or util01 does not let this desk in. main on this desk is as it was; $branch holds the commits. Run publish-branch-to-main $branch again."
+        printf '%s\n' "$push_output" >&2
+        if printf '%s\n' "$push_output" | grep -qiE 'gitleaks|looks like a secret'; then
+            stop "The main copy on util01 refused the push because gitleaks found what looks like a secret in a commit of $branch (above, with the secret hidden). main on this desk is as it was; $branch holds the commits. Remove the secret from every commit of the branch (a later commit that deletes it leaves it in the history), put a real secret in the vault, or add a gitleaks:allow comment to a line that is no secret, then push the branch again."
+        fi
+        stop "The main copy on util01 refused the push: main there moved, or util01 does not let this desk in (git's message is above). main on this desk is as it was; $branch holds the commits. Run publish-branch-to-main $branch again."
     fi
     git branch --quiet --set-upstream-to=origin/main main 2> /dev/null || true
     where='in the main copy on util01'

@@ -147,7 +147,7 @@ class Helper(unittest.TestCase):
                 self.assertFalse(any(c[1] == 'ssh' for c in commands))
         # main moved, such as after the triage agent pushed a note: the refusal names the pull.
         result, commands = self.run_helper(PUSHED_COMMIT='other')
-        self.assertIn('HEAD must equal pushed main: run git pull --rebase, and push your own commits if any, then run this again; nothing ran',
+        self.assertIn('HEAD must equal pushed main: run git pull --ff-only, and push your own commits if any, then run this again; nothing ran',
                       result.stderr)
 
     def test_remote_refusals_never_start_mmx(self):

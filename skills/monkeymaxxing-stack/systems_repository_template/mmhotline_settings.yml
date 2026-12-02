@@ -281,7 +281,12 @@ triage_agent:
   model: opus
   reasoning_effort: high
   internet_access: listed_hosts_only
-  listed_hosts: []
+  listed_hosts:
+    # Debian security advisories and GitHub release asset downloads, so the
+    # triage agent can verify CVEs and checksums without waiting for a manual
+    # proxy allowlist edit.
+    - {host: security-tracker.debian.org, port: 443}
+    - {host: release-assets.githubusercontent.com, port: 443}
   # The scheduled software review: off, or 1 to 8760 hours between reviews.
   # off by default. Reason: each review starts the coding agent and costs
   # tokens, so a team turns the review on knowingly, after one review by

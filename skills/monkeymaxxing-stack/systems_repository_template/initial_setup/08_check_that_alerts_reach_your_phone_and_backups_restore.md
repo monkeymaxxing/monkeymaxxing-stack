@@ -478,6 +478,12 @@ You do the rest. It takes about 15 minutes.
     > `ssh desk01-update`
     >
     > It applies the update to your systems desk right away: [the short summary].
+    > I carry on by myself when `desk01` joins the fleet. You need not tell me.
+
+    Wait on `sudo mmwatchdog fleet` on `util01` every 10 seconds, for at most
+    an hour, until `desk01` appears in the fleet, as a background command as
+    [`AGENTS.md`, "The two windows agree"](../AGENTS.md#the-two-windows-agree)
+    says, then end your reply with the message above.
 
     **Tell the person after,** which ends the alerts part of the setup:
 
@@ -554,6 +560,8 @@ may do alone, makes one key, and types it on the desk.
            ssh desk01-secrets
 
          Press Enter at its question for an API key, then paste the key.
+
+    I carry on by myself once the key is saved. You need not tell me.
     ```
 
     For Codex, the page is `https://platform.openai.com/api-keys`. The
@@ -561,6 +569,12 @@ may do alone, makes one key, and types it on the desk.
     picks one, its last line names the setting to write, such as
     `credential_type: subscription_token`; ask the person to paste that
     line in the chat. The line holds no secret.
+
+    Wait on `secrets usage` every 10 seconds, for at most an hour, until
+    `mmhotline_triage_agent_credential` shows as defined, as a background
+    command as
+    [`AGENTS.md`, "The two windows agree"](../AGENTS.md#the-two-windows-agree)
+    says, then end your reply with the screen above.
 
     **Check:** `secrets usage` shows `mmhotline_triage_agent_credential`
     as defined.
