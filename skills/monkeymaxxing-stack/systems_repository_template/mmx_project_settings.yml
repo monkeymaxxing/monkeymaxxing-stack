@@ -860,9 +860,9 @@ vars:
         macos-amd64: "4569d405dfc8e4edfcd6b3457728b76717a6f64ab6f7e0c560d561513df522f7"
         macos-arm64: "f6aa2793ac27f4d05523a8dfe07f65be7b0fda387a08385947ea99e90b601110"
     mmwatchdog:
-      version: "0.5.0"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.5.0/mmwatchdog-0.5.0-linux-amd64.tar.gz
-      sha256: "72a506ef78c7698b411e1084c420b45b2e5a15e2c096937e5a41f3fa78a7b3a3"
+      version: "0.5.1"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.5.1/mmwatchdog-0.5.1-linux-amd64.tar.gz
+      sha256: "1055e9a1af91ddd737e92993e475a76dcd0223d0043e5a61f641f8f9a0639634"
     mmhotline:
       version: "0.9.0"
       download_url: https://github.com/monkeymaxxing/mmhotline/releases/download/v0.9.0/mmhotline-0.9.0-linux-amd64.tar.gz
@@ -873,9 +873,9 @@ vars:
     # repository's set_up_outside_services/build_release_archive.sh, which
     # writes this pin.
     set_up_outside_services:
-      version: "0.8.0"
-      download_url: https://github.com/monkeymaxxing/monkeymaxxing-stack/releases/download/v0.8.0/set-up-outside-services-0.8.0-linux-amd64.tar.gz
-      sha256: "546f5929af143584d990ca043b88f7f110b92be122f3f5dca1b271e1a3e84923"
+      version: "0.8.1"
+      download_url: https://github.com/monkeymaxxing/monkeymaxxing-stack/releases/download/v0.8.1/set-up-outside-services-0.8.1-linux-amd64.tar.gz
+      sha256: "948446431b4331eeea9aebd3c90636179ec2469ed28ace56d1db0aa2e8596094"
     # MMHotline's backup: use the Litestream version named in the MMHotline
     # repository's docs/how-to/back-up-and-restore-the-database.md, "Set up".
     # Litestream calls its x86-64 archive linux-x86_64; the release's
