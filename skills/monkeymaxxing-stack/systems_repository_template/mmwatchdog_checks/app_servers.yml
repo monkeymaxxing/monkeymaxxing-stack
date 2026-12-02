@@ -48,6 +48,11 @@ check_groups:
         fail_when_measurement_above:
           cpu_used_percent: {{ $cpu_limit }}
         alert_severity: {{ if eq .inputs.what_the_triage_agent_may_do_without_a_person "routine_fixes_and_server_work" }}info{{ else }}warn{{ end }}
+        alert_text:
+          what_is_checked: "app server CPU headroom"
+          title_when_failing: "App server CPU is above headroom limit"
+          title_when_ok_again: "App server CPU is back within headroom"
+          explanation: "Sustained CPU above the pool headroom limit means it is time to add an app server."
       # Operating procedure: add an app server, or bigger app servers.
       # Reason for 75%: leaves room for a deploy, which runs the new and the live release together
       # (see Memory for both releases). Reason for warn: slow or killed processes, not yet an outage.
@@ -56,6 +61,11 @@ check_groups:
         fail_when_measurement_above:
           memory_used_percent: 75
         alert_severity: warn
+        alert_text:
+          what_is_checked: "app server memory"
+          title_when_failing: "App server memory is over 75%"
+          title_when_ok_again: "App server memory is below 75% again"
+          explanation: "Deploys run old and new app releases together. Add an app server or upgrade to more RAM."
       # Operating procedure: add load-balancer servers.
       # If load-balancer servers already receive requests from Cloudflare
       # and forward requests to app servers, add an app server instead.
@@ -67,6 +77,11 @@ check_groups:
           received_mbit_per_second: 600
           sent_mbit_per_second: 600
         alert_severity: warn
+        alert_text:
+          what_is_checked: "app server network traffic"
+          title_when_failing: "App server network traffic is over 600 Mbit/s"
+          title_when_ok_again: "App server network traffic is normal again"
+          explanation: "Traffic is approaching the 1 Gbit/s port limit. Add load-balancer or app servers."
 {{- /* An app whose jobs_command is "" has no job container, so it has no job check. */ -}}
 {{- $some_app_has_jobs := false -}}
 {{- range $app_name, $app := .inputs.apps }}{{ if ne $app.jobs_command "" }}{{ $some_app_has_jobs = true }}{{ end }}{{ end -}}

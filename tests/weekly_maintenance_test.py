@@ -577,7 +577,7 @@ class TheSelfReboots(unittest.TestCase):
             ['weekly-maintenance-goes-on', '--weekday', 'wednesday', '--starts-at', '03:00', '--length-minutes', '120',
              '--ended-early-because', '/dev/null'],
             ['mmhotline', 'incidents', 'list', '--json'],
-            ['util01-alert-pause', 'start', '--for', '5m', '--reason', 'weekly_maintenance', '--without-maintenance-on-and-off-alerts'],
+            ['util01-alert-pause', 'start', '--for', '5m', '--reason', 'weekly_maintenance', '--without-maintenance-on-and-off-alerts', '--without-reboot-alert'],
             ['systemctl', '--no-block', 'reboot']])
         self.assertTrue(marker)
         self.assertTrue(self.lock_line.startswith('reboot of util01 after the weekly maintenance; user root; process '), self.lock_line)

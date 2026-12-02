@@ -483,6 +483,7 @@ You do the rest. It takes about 15 minutes.
 
     > Your phone alerts work. The test SOS woke you, and the MMHotline-down alarm reaches your phone too: [MMHotline's link].
     > Only addresses that end in `@example.com` can sign in to MMHotline.
+    > Alerts come in three levels: **SOS** wakes the person on call even at night, **Warning** sends a normal notification when something needs attention during the day, and **Info** stays quiet in MMHotline's Alerts & Activity log (`https://ops.example.com/alerts?view=activity`) so routine events do not disturb you.
     > Next, when you want: the triage agent, which looks into each alert before it wakes you, and your status page.
 
     **Check:** `sudo mmwatchdog fleet` on `util01` lists `desk01`.

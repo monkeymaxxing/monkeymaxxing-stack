@@ -52,6 +52,11 @@ check_groups:
         fail_when_measurement_above:
           cpu_used_percent: 50
         alert_severity: warn
+        alert_text:
+          what_is_checked: Database server CPU usage
+          title_when_failing: Database CPU is over 50%
+          title_when_ok_again: Database CPU is back below 50%
+          explanation: Sustaining over 50% CPU leaves little room for failover or spikes. Move reads to a replica or resize the database servers.
       # Operating procedure: bigger database servers.
       # Reason for 70%: a database disk fills fast (write-ahead log, a long vacuum), and replacing a database
       # server takes days. Reason for warn: nothing has stopped yet.
@@ -61,6 +66,11 @@ check_groups:
         fail_when_measurement_above:
           space_used_percent: 70
         alert_severity: warn
+        alert_text:
+          what_is_checked: Database disk health and space
+          title_when_failing: Database disk needs attention (70% or mount)
+          title_when_ok_again: Database disk is healthy again
+          explanation: A database filesystem is over 70% full, read-only, or inaccessible. Database disks fill fast during heavy writes or vacuums, and replacing a database server takes time.
       # Recorded, never alerting: the evidence for bigger database servers.
       # The readings record the amount of data
       # read from the disk storing Postgres's data, and how often programs
@@ -93,6 +103,11 @@ check_groups:
       postgres_answers:
         postgresql: {}
         alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres database
+          title_when_failing: Postgres is not responding
+          title_when_ok_again: Postgres is responding again
+          explanation: Postgres did not answer a local connection check on this server.
       # Postgres numbers transactions. Near 100 percent, Postgres refuses
       # every write until a long vacuum finishes, while reads keep working.
       # A healthy server reads about 5 to 10, and Postgres's own emergency
@@ -105,6 +120,11 @@ check_groups:
         fail_when_measurement_above:
           transaction_ids_used_before_wraparound_percent: 50
         alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres transaction ID wraparound
+          title_when_failing: Postgres transaction IDs are over 50% to wraparound
+          title_when_ok_again: Postgres transaction IDs are back below 50%
+          explanation: Near 100%, Postgres refuses writes until a long vacuum finishes. Find what is blocking vacuum before it gets close.
         no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
 {{- if not $staging }}
       # Operating procedure: add PgBouncer.
@@ -116,6 +136,11 @@ check_groups:
           connections_used_percent: 70
         alert_severity: warn
         alert_after_failing_for: 15m
+        alert_text:
+          what_is_checked: Postgres connection usage
+          title_when_failing: Postgres connections are over 70% full
+          title_when_ok_again: Postgres connections are back below 70%
+          explanation: New database connections will fail near 100%. Consider adding PgBouncer or tuning app connection pools.
         no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
       # With synchronous replication, the primary confirms a write only
       # after a replica holds the write too. A primary is 0 seconds behind.
@@ -126,6 +151,11 @@ check_groups:
         fail_when_measurement_above:
           replication_lag_seconds: 30
         alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres replica lag
+          title_when_failing: Database replica is more than 30 seconds behind
+          title_when_ok_again: Database replica is caught up
+          explanation: The replica is falling behind the primary. The primary still serves traffic, but failover would wait or lose recent writes.
         no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
 {{- end }}
 {{- if .inputs.pgbouncer_runs_in_front_of_postgres }}
@@ -150,6 +180,11 @@ check_groups:
           systemd_unit: pgbouncer.service
           fail_when: the_unit_is_not_active
         alert_severity: warn
+        alert_text:
+          what_is_checked: PgBouncer service
+          title_when_failing: PgBouncer is not running
+          title_when_ok_again: PgBouncer is running again
+          explanation: PgBouncer stopped and did not stay running after systemd tried to restart it.
       # A PgBouncer that runs but hangs doesn't answer its admin console,
       # which the account postgres reaches through the local socket.
       pgbouncer_answers:
@@ -158,6 +193,11 @@ check_groups:
           run_as_user_account: postgres
           env: {PGCONNECT_TIMEOUT: "5"}
         alert_severity: warn
+        alert_text:
+          what_is_checked: PgBouncer response
+          title_when_failing: PgBouncer is not responding
+          title_when_ok_again: PgBouncer is responding again
+          explanation: PgBouncer is running, but it did not answer its local admin socket.
         no_alerts_or_recovery_actions_while_these_checks_fail: [pgbouncer/pgbouncer_runs]
       # After a failover, PgBouncer must restart so clients learn Postgres's
       # current role. A systemd path unit watches Postgres's data directory
@@ -168,6 +208,11 @@ check_groups:
           systemd_unit: refresh_pgbouncer_when_postgres_starts_or_changes_role.path
           fail_when: the_unit_is_not_active
         alert_severity: warn
+        alert_text:
+          what_is_checked: PgBouncer failover watcher
+          title_when_failing: PgBouncer failover watcher is stopped
+          title_when_ok_again: PgBouncer failover watcher is running again
+          explanation: The systemd watcher that refreshes PgBouncer when Postgres changes role is inactive.
 {{- end }}
 {{- if not $staging }}
 
@@ -187,6 +232,11 @@ check_groups:
         fail_when_measurement_above:
           wal_archive_lag_seconds: 300
         alert_severity: warn
+        alert_text:
+          what_is_checked: Database backup streaming
+          title_when_failing: Database backup streaming is over 5 minutes behind
+          title_when_ok_again: Database backup streaming is caught up
+          explanation: Postgres write-ahead log archiving is stuck. Every minute behind is data a restore cannot recover yet.
         no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
 
   # What to do: rerun the backup. pgBackRest takes a daily backup, and the check
@@ -205,6 +255,11 @@ check_groups:
         fail_when_measurement_above:
           latest_backup_age_hours: 26
         alert_severity: warn
+        alert_text:
+          what_is_checked: Daily database backup
+          title_when_failing: Daily database backup is overdue
+          title_when_ok_again: Daily database backup succeeded
+          explanation: No fresh pgBackRest backup completed in the last 26 hours, or pgBackRest reported an error. Earlier backups still restore.
 
   # A database server never restarts a service by itself after an update:
   # needrestart only lists the services that still use a library an update
@@ -241,4 +296,9 @@ check_groups:
             exit 1
           run_as_user_account: root
         alert_severity: warn
+        alert_text:
+          what_is_checked: Services waiting for a restart after updates
+          title_when_failing: Database services need a restart after library updates
+          title_when_ok_again: All database services are using updated libraries
+          explanation: Security updates replaced libraries still held open by Postgres or PgBouncer. Run the database update procedure during a maintenance window.
 {{- end }}

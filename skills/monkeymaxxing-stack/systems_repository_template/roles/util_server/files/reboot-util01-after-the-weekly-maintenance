@@ -122,7 +122,7 @@ if [ "$incidents" -ne 0 ]; then
   say "MMHotline has $incidents SOS incident(s) not resolved; util01's reboot waits for next week's maintenance"
   exit 0
 fi
-if ! /usr/local/bin/util01-alert-pause start --for 5m --reason "weekly_maintenance" --without-maintenance-on-and-off-alerts; then
+if ! /usr/local/bin/util01-alert-pause start --for 5m --reason "weekly_maintenance" --without-maintenance-on-and-off-alerts --without-reboot-alert; then
   /usr/local/bin/util01-alert-pause end || true
   say "util01's alert pause did not start, so util01 does not reboot"
   exit 1

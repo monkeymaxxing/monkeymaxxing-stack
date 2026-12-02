@@ -270,6 +270,32 @@ the version's commit passed, do each entry's one-time step, as step 6 of
 Apply each configuration change as [Making a change](../AGENTS.md#making-a-change)
 says: a push alone changes no server, so run `every_server` or the playbook the step names.
 
+### 0.8.0: quieter alerts, plain-English messages, and an activity log
+
+Before the push, tell the person what the upgrade run changes, in these
+words or close to them:
+
+- **Routine `Info` alerts move to the MMHotline activity log by default.**
+  Every new personal or shared contact method subscribes to `SOS` and
+  `Warn` only (`Info` stays in `/alerts?view=activity` and the dashboard's
+  Recent activity preview). Outgoing webhooks keep all three severities.
+  Existing contact methods keep their current subscriptions; if a person
+  wants `Info` off an existing email or chat method, they can uncheck
+  `Info` on the Contact methods page in MMHotline.
+- **Plain-English alert text and fewer false alarms.** MMWatchdog 0.5.0
+  adds `alert_text` on every Stack check, holds transient `cannot_check`
+  blips for 5 minutes before alerting, sends one-shot notices for log-line
+  and out-of-memory events instead of firing a noisy recovery on the next
+  minute, and keeps planned weekly `util01` reboots quiet.
+- **Cleaner MMHotline messages and dashboard.** Email and chat notices lead
+  with plain English, show times in the team's time zone, and omit
+  boilerplate labels.
+
+After the runs, ask the person to run `ssh desk01-update` once on each
+desk: the version updates the desk's MMWatchdog binary to 0.5.0 and
+applies the desk's updated `mmwatchdog_checks/systems_desk.yml` wording
+and quiet defaults.
+
 ### 0.7.0: a quiet system that maintains itself
 
 Before the push, tell the person what the upgrade run changes, in these

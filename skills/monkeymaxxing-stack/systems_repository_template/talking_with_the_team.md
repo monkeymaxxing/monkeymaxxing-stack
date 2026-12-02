@@ -407,7 +407,10 @@ say what it reaches ("`ssh desk01-lock` logs in to your systems desk").
 | Fleet hub | MMWatchdog on `util01`, which receives reports from every server and detects silent servers. |
 | Hub-outage alerters | An app server and a database server that watch `util01` and alert phones directly through Pushover if `util01` goes silent. |
 | MMHotline | The program on `util01` that receives alerts, runs the triage agent, pages the person on call, and serves the dashboard. |
-| SOS | The urgent alert that wakes the person on call and repeats until claimed. `warn` and `info` wake nobody. |
+| SOS | The urgent alert that wakes the person on call and repeats until claimed. Warning and Info wake nobody. |
+| Warning | An alert for something that needs attention during the day without waking anyone. |
+| Info | A routine event recorded quietly in MMHotline's Alerts & Activity log (`/alerts?view=activity`). Info alerts do not ping phones or team chats unless someone opts in on a contact method. |
+| Alerts & Activity | MMHotline's page (`/alerts`) listing all alerts and informational activity, with quick filters for Actionable (SOS & Warnings) and Activity (Info). |
 | Claim | Pressing "Claim: I'm handling the incident" in MMHotline or acknowledging in Pushover to stop repeats; claiming does not fix the fault. |
 | Person on call | The person MMHotline wakes for an SOS according to the on-call schedule. |
 | Triage agent | The AI coding agent MMHotline runs on `util01` for alerts and optional reviews ([Triage agent rules](triage_agent_rules.md)). |

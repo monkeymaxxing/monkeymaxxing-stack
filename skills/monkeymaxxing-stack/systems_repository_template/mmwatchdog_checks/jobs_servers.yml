@@ -29,6 +29,11 @@ check_groups:
         fail_when_measurement_above:
           cpu_used_percent: 70
         alert_severity: warn
+        alert_text:
+          what_is_checked: "jobs server CPU"
+          title_when_failing: "Jobs server CPU is over 70%"
+          title_when_ok_again: "Jobs server CPU is below 70% again"
+          explanation: "Background jobs are saturating CPU. Consider adding another jobs server."
       # Operating procedure: add a jobs server, or bigger jobs servers.
       # Reason for 75%: leaves room for a restart of the job containers. Reason for warn: jobs wait, users do not.
       memory_is_below_75_percent:
@@ -36,6 +41,11 @@ check_groups:
         fail_when_measurement_above:
           memory_used_percent: 75
         alert_severity: warn
+        alert_text:
+          what_is_checked: "jobs server memory"
+          title_when_failing: "Jobs server memory is over 75%"
+          title_when_ok_again: "Jobs server memory is below 75% again"
+          explanation: "Background jobs are using over 75% of RAM. Add a jobs server or upgrade to more RAM."
 {{- /* An app whose jobs_command is "" has no job container, so it has no job check. */ -}}
 {{- $some_app_has_jobs := false -}}
 {{- range $app_name, $app := .inputs.apps }}{{ if ne $app.jobs_command "" }}{{ $some_app_has_jobs = true }}{{ end }}{{ end }}

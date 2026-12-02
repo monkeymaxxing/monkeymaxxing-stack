@@ -151,11 +151,12 @@ class MMHotlineRulesFollowTheTeamsAnswer(unittest.TestCase):
         and defaults personal contact methods to SOS and Warning only, honors /etc/mmhotline/everyone-locked-out directly,
         and requires --about-alert-id for info reports to take over held warnings (since 0.8.0); leads alerts and
         resolved notifications with plain-English triage summaries and severity-honest server cards (since 0.8.1);
-        and hardens actionkinds timing, trusted checkouts, Pushover claims, and SOS queue isolation (since 0.8.2).
+        and hardens actionkinds timing, trusted checkouts, Pushover claims, and SOS queue isolation (since 0.8.2);
+        and moves routine info notices to the activity log by default with quieter, plain-English alerts (since 0.9.0).
         The pin names the release that does all of this."""
         settings = (T/'mmx_project_settings.yml').read_text()
         version = re.search(r'(?m)^    mmhotline:\n      version: "(.*?)"', settings)[1]
-        self.assertEqual(version, '0.8.2')
+        self.assertEqual(version, '0.9.0')
 
     def test_the_held_warn_wait_comes_from_the_stack_setting_for_every_answer(self):
         settings = (T/'mmx_project_settings.yml').read_text()

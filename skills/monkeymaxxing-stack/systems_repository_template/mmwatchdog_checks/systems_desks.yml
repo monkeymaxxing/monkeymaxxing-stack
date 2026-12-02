@@ -18,8 +18,8 @@ check_groups:
     check_every: 5s
     time_limit_per_run: 4s
     alert_after_failing_for: 0s
-    # log_lines opens immediately. A burst ends after one minute of health
-    # from the first reading with no matching line.
+    # log_lines is a one-shot event check: it alerts once at the start of a
+    # burst, suppresses repeats during the cooldown, and resets quietly.
     recovered_after_healthy_for: 1m
     checks:
       no_failed_phone_code_logins:
@@ -31,8 +31,10 @@ check_groups:
         # One wrong code is usually a typo, so it is only an info alert.
         # A lockout has its own alert, below.
         alert_severity: info
-        # The incident keeps the opening reading's count and source lines.
-        # Later failures keep that incident open, without another alert.
+        alert_text:
+          what_is_checked: "phone-code logins on the systems desk"
+          title_when_failing: "Wrong phone code typed at desk login"
+          explanation: "One wrong code is usually a typo. Repeated wrong codes trigger a lockout."
 
   # fail2ban logs one "Ban" line when the wrong codes reach
   # wrong_codes_before_lockout. That line is the lockout alert, with the
@@ -49,17 +51,26 @@ check_groups:
           log_file_path: /var/log/fail2ban.log
           fail_when_a_new_line_matches_regex: '\[systems-desk-phone-code\] Ban [^ ]+\s*$'
         alert_severity: {{ $lockout_severity }}
+        alert_text:
+          what_is_checked: "desk login lockouts"
+          title_when_failing: "A laptop was locked out of the systems desk"
+          explanation: "Too many wrong phone codes triggered a temporary login ban from that IP address."
 
   phone_code_file:
     check_every: 10s
     time_limit_per_run: 5s
-    alert_after_failing_for: 0s
+    alert_after_failing_for: 30s
     recovered_after_healthy_for: 0s
     checks:
       phone_code_file_exists:
         file:
           path: /etc/systems-desk/phone-code
         alert_severity: warn
+        alert_text:
+          what_is_checked: "the desk phone-code file"
+          title_when_failing: "Systems desk phone-code file is missing"
+          title_when_ok_again: "Systems desk phone-code file is present again"
+          explanation: "Phone-code two-factor authentication on the systems desk requires /etc/systems-desk/phone-code."
 
   # The lock: the desk playbook's lock stage writes /etc/systems-desk/locked
   # and deletes the file that lets root in from a laptop with the laptop key
@@ -69,15 +80,25 @@ check_groups:
   desk_lock:
     check_every: 10s
     time_limit_per_run: 5s
-    alert_after_failing_for: 0s
+    alert_after_failing_for: 30s
     recovered_after_healthy_for: 0s
     checks:
       the_desk_is_locked:
         file:
           path: /etc/systems-desk/locked
         alert_severity: warn
+        alert_text:
+          what_is_checked: "the systems desk lock"
+          title_when_failing: "Systems desk is not locked yet"
+          title_when_ok_again: "Systems desk is locked"
+          explanation: "Finish the lock stage so root login from laptops stays closed."
       root_login_from_a_laptop_is_closed:
         file:
           path: /etc/ssh/sshd_config.d/00-systems-desk-root-login-before-the-lock.conf
           must_not_exist: true
         alert_severity: warn
+        alert_text:
+          what_is_checked: "root SSH login from laptops"
+          title_when_failing: "Direct root SSH login from laptops is still open"
+          title_when_ok_again: "Direct root SSH login from laptops is closed"
+          explanation: "Remove the temporary setup SSH rule so logins require a phone code."

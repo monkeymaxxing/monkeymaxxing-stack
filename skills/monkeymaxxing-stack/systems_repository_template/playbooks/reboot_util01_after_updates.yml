@@ -19,9 +19,8 @@
 #      runs fail on util01 as busy.
 #   2. util01's MMWatchdog holds util01's own alerts, except the public site
 #      checks, which never pause, and the hub's alerts for servers that stop
-#      reporting. util01's reboot notice (warn) still goes out: only a
-#      window on every check group would hold it, and that window would
-#      pause the public site checks too.
+#      reporting. --without-reboot-alert also suppresses util01's planned
+#      reboot notice without pausing the public site checks.
 #   3. util01 reboots, and MMX waits until util01 is back.
 #   4. MMHotline and MMWatchdog run again, and util01's alerts go out again.
 # While util01 reboots, about a minute, MMHotline and MMWatchdog's fleet
@@ -89,7 +88,7 @@ fleet_stages:
           changes:
             - id: hold_the_alerts_of_util01
               shell:
-                script: /usr/local/bin/util01-alert-pause start --for "$(( ${COME_BACK_WAIT%m} + 7 ))m" --reason "reboot_util01_after_updates" --without-maintenance-on-and-off-alerts
+                script: /usr/local/bin/util01-alert-pause start --for "$(( ${COME_BACK_WAIT%m} + 7 ))m" --reason "reboot_util01_after_updates" --without-maintenance-on-and-off-alerts --without-reboot-alert
                 env:
                   COME_BACK_WAIT: "{{ .vars.come_back_wait_after_a_reboot }}"
           on_failure:

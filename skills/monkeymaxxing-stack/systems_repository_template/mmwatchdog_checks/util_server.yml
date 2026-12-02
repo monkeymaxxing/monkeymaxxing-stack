@@ -36,17 +36,32 @@ check_groups:
         fail_when_measurement_above:
           cpu_used_percent: 70
         alert_severity: warn
+        alert_text:
+          what_is_checked: Utility server CPU usage
+          title_when_failing: Utility server CPU is over 70%
+          title_when_ok_again: Utility server CPU is back below 70%
+          explanation: util01 runs monitoring, MMHotline, and the restore drill. Sustained high CPU means util01 needs a bigger server.
       memory_is_below_70_percent:
         node_resource: memory
         fail_when_measurement_above:
           memory_used_percent: 70
         alert_severity: warn
+        alert_text:
+          what_is_checked: Utility server memory usage
+          title_when_failing: Utility server memory is over 70%
+          title_when_ok_again: Utility server memory is back below 70%
+          explanation: util01 is running low on memory headroom. Plan to rebuild util01 as a bigger server.
       disks_are_below_70_percent_full:
         every_disk_and_network_filesystem:
           filesystems_to_ignore: []
         fail_when_measurement_above:
           space_used_percent: 70
         alert_severity: warn
+        alert_text:
+          what_is_checked: Utility server disk health and space
+          title_when_failing: Utility server disk needs attention (70% or mount)
+          title_when_ok_again: Utility server disk is healthy again
+          explanation: A filesystem on util01 is over 70% full, read-only, or inaccessible. Check the details below.
 
   # MMWatchdog's public_sites checks request each app's health URL as users
   # do: through the app's public host name, DNS, Cloudflare, and the tunnel.
@@ -87,6 +102,11 @@ check_groups:
         http:
           url: https://{{ index $.inputs.public_host_names.production $app_name }}{{ $app.health_url_path }}
         alert_severity: sos
+        alert_text:
+          what_is_checked: "Public site {{ $app_name }}"
+          title_when_failing: "{{ $app_name }} is not answering at its public address"
+          title_when_ok_again: "{{ $app_name }} is answering at its public address again"
+          explanation: "Users cannot reach {{ $app_name }} through DNS, Cloudflare, and the tunnel."
 {{- end }}
 {{- end }}
 
@@ -115,6 +135,11 @@ check_groups:
         fail_when_measurement_above:
           file_age_days: 8
         alert_severity: warn
+        alert_text:
+          what_is_checked: Weekly backup restore drill
+          title_when_failing: Weekly backup restore drill has not passed in 8 days
+          title_when_ok_again: Weekly backup restore drill passed
+          explanation: Your backups may still be fine, but no automated restore test passed this week. Check the restore drill logs on util01.
 
   # Stack releases that fix a flaw attackers exploit now. A stable system
   # upgrades only for a reason, so a routine release of the Stack or of a
@@ -179,6 +204,11 @@ check_groups:
           installed_stack_version: {{ $stack_release.version | squote }}
         alert_after_failing_for: 11h
         alert_severity: warn
+        alert_text:
+          what_is_checked: Stack security releases
+          title_when_failing: Stack security fix available
+          title_when_ok_again: Stack security fix applied
+          explanation: A newer Monkeymaxxing Stack release fixes an actively exploited flaw in a bundled tool. Check whether this system is affected and plan an upgrade.
 {{- end }}
 
   # MMHotline's own database holds the on-call settings, changes to who is
@@ -210,6 +240,11 @@ check_groups:
           systemd_unit: mmhotline-backup.service
           fail_when: the_unit_is_not_active
         alert_severity: warn
+        alert_text:
+          what_is_checked: MMHotline backup service
+          title_when_failing: MMHotline backup service stopped
+          title_when_ok_again: MMHotline backup service is running again
+          explanation: MMHotline still works, but Litestream is not copying its database changes to Backblaze B2.
       # Exit 1: a change captured more than 5 minutes ago isn't in the
       # bucket; exit 3: the bucket can't be read. What to do: the triage agent
       # reads why in journalctl -u mmhotline-backup on util01.
@@ -220,6 +255,11 @@ check_groups:
           script: /usr/local/bin/mmhotline backup check-uploads
           run_as_user_account: root
         alert_severity: warn
+        alert_text:
+          what_is_checked: MMHotline backup uploads
+          title_when_failing: MMHotline backups are not reaching Backblaze B2
+          title_when_ok_again: MMHotline backups are reaching Backblaze B2 again
+          explanation: Recent MMHotline database changes are missing from the backup bucket. Check journalctl -u mmhotline-backup on util01.
         no_alerts_or_recovery_actions_while_these_checks_fail: [mmhotline_backup/mmhotline_backup_runs]
 {{- if .inputs.backups.uploads_backup_runs_on }}
 
@@ -256,6 +296,11 @@ check_groups:
         fail_when_measurement_above:
           file_age_hours: {{ add .inputs.backups.uploads_copy_every_hours 2 }}
         alert_severity: warn
+        alert_text:
+          what_is_checked: App uploads backup copy
+          title_when_failing: App uploads backup copy is overdue
+          title_when_ok_again: App uploads backup copy succeeded
+          explanation: The scheduled copy of app uploads from Cloudflare R2 to Backblaze B2 has not passed on time. Check journalctl -u copy_uploads_to_the_backup_bucket on util01.
       # Without a full copy for more than 8 days, a file unchanged since the
       # last full copy can outlast the bucket's lock
       # (backups.lock_backups_against_deletion_for_days, at least 8).
@@ -269,6 +314,11 @@ check_groups:
         fail_when_measurement_above:
           file_age_days: 8
         alert_severity: warn
+        alert_text:
+          what_is_checked: Weekly full copy of app uploads
+          title_when_failing: Weekly full backup of app uploads is overdue
+          title_when_ok_again: Weekly full backup of app uploads succeeded
+          explanation: Without a full copy within 8 days, older uploaded files can outlast Backblaze B2's deletion lock. Check journalctl -u copy_uploads_to_the_backup_bucket on util01.
       # Each copy writes a line for each app whose copy hid more than
       # backups.warn_when_one_uploads_copy_hides_more_than_percent_of_an_apps_files
       # of the files in the app's folder, once the folder held at least
@@ -291,6 +341,11 @@ check_groups:
             if [ -s "$file" ]; then cat "$file"; exit 1; fi
         alert_after_failing_for: 0s
         alert_severity: warn
+        alert_text:
+          what_is_checked: Unusual deletions in app uploads
+          title_when_failing: Unusual drop in uploaded files detected
+          title_when_ok_again: Uploaded file count looks normal again
+          explanation: The latest uploads backup saw an unusually large share of files removed. Check whether this was intended; previous versions stay restorable in Backblaze B2.
 {{- end }}
 {{- $load := .inputs.app_pool_load_settings }}
 {{- if eq ($load.what_the_triage_agent_may_do_without_a_person | default "") "routine_fixes_and_server_work" }}
@@ -342,6 +397,11 @@ check_groups:
             printf '%s\n' "$why"
             case $status in 0|2) exit 1 ;; 1) exit 0 ;; *) exit "$status" ;; esac
         alert_severity: warn
+        alert_text:
+          what_is_checked: App server scaling up
+          title_when_failing: App servers need more capacity
+          title_when_ok_again: App server capacity is sufficient again
+          explanation: Sustained load crossed the threshold to add an app server, or the pool reached its largest allowed size.
   app_servers_to_remove_for_the_load:
     check_every: 1h
     time_limit_per_run: 5m
@@ -357,4 +417,9 @@ check_groups:
             printf '%s\n' "$why"
             case $status in 0) exit 1 ;; 1|2) exit 0 ;; *) exit "$status" ;; esac
         alert_severity: warn
+        alert_text:
+          what_is_checked: App server scaling down
+          title_when_failing: An extra app server can be removed
+          title_when_ok_again: App server count matches current load
+          explanation: Load stayed low long enough that a smaller app pool can carry the traffic with room to spare.
 {{- end }}

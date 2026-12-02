@@ -3,7 +3,7 @@
 This repository holds the server settings for `shop.example.com`.
 Your coding agent uses the server settings in this repository to operate
 the system.
-The system follows Monkeymaxxing Stack version 0.7.2.
+The system follows Monkeymaxxing Stack version 0.8.0.
 
 **Setup status: incomplete.** The links below contain example values.
 At the end of the setup, your coding agent replaces the example values with
@@ -197,12 +197,15 @@ MMHotline runs on `util01` for each alert.
    most checks run every minute. Every server reports to MMWatchdog's fleet
    hub on `util01`, so the fleet hub notices a server that goes silent.
 2. **MMHotline alerts the person on call.** MMHotline's on-call schedule
-   says who is on call. An SOS wakes the person on call, even at night, and
-   repeats until someone claims the SOS. Claiming an SOS means "I am
-   handling the problem". A warn alert reaches your phone once. By default,
-   personal contact methods (Pushover, email, and private Telegram chats)
-   receive SOS and warn alerts only; info alerts stay on MMHotline's
-   dashboard unless a person turns them on.
+   says who is on call. Alerts come in three levels. An **SOS** wakes the
+   person on call, even at night, and repeats until someone claims the SOS.
+   Claiming an SOS means "I am handling the problem". A **Warning** sends one
+   normal notification when something needs attention during the day. **Info**
+   records routine events quietly in MMHotline's Alerts & Activity log
+   (`/alerts?view=activity`) and in Recent activity on MMHotline's dashboard.
+   By default, both personal contact methods and shared team chats receive
+   SOS and Warning alerts only, and Info stays in MMHotline unless someone
+   turns Info on for a contact method.
    MMHotline's dashboard shows every open incident. Cloudflare Access, a
    sign-in for your team using Passkeys or an emailed one-time PIN (30-day
    sessions), protects the dashboard.

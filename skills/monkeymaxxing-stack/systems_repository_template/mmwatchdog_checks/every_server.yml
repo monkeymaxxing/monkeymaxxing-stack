@@ -57,6 +57,11 @@ check_groups:
           fail_when: a_systemd_unit_has_failed
           systemd_units_to_ignore: []
         alert_severity: warn
+        alert_text:
+          what_is_checked: "background services"
+          title_when_failing: "Service failed"
+          title_when_ok_again: "Service is no longer failed"
+          explanation: "A systemd unit on this server entered a failed state."
 
   disks:
     check_every: 1m
@@ -73,6 +78,11 @@ check_groups:
           space_used_percent: 85
           inodes_used_percent: 85
         alert_severity: warn
+        alert_text:
+          what_is_checked: "disk health and space (85% limit)"
+          title_when_failing: "Disk needs attention (85% or mount)"
+          title_when_ok_again: "Disk is healthy again"
+          explanation: "A filesystem is over 85% full, out of inodes, read-only, or inaccessible. Check the details below."
       # A full disk stops the server's services.
       # Reason for sos (warn on staging01, whose alerts never wake anyone): services stop soon.
       every_filesystem_is_below_95_percent_full:
@@ -82,6 +92,11 @@ check_groups:
           space_used_percent: 95
           inodes_used_percent: 95
         alert_severity: {{ $sos }}
+        alert_text:
+          what_is_checked: "disk health and space (95% limit)"
+          title_when_failing: "Disk urgent (95% or mount failed)"
+          title_when_ok_again: "Disk is healthy again"
+          explanation: "A filesystem is over 95% full, out of inodes, read-only, or inaccessible. Services stop if the disk cannot be written."
 {{- if $raid_arrays }}
 
   # A dedicated server mirrors its drives with Linux software RAID. A mirror
@@ -96,6 +111,11 @@ check_groups:
       {{ .name }}_has_every_drive:
         mdadm_array: {{ .path }}
         alert_severity: warn
+        alert_text:
+          what_is_checked: "RAID mirror {{ .name }}"
+          title_when_failing: "RAID mirror {{ .name }} lost a drive"
+          title_when_ok_again: "RAID mirror {{ .name }} has every drive again"
+          explanation: "The server still runs on the remaining drive, but replace the server before another drive fails."
 {{- end }}
 {{- end }}
 
@@ -115,6 +135,11 @@ check_groups:
         apt_security_updates:
           fail_when: a_security_update_waits_to_be_installed
         alert_severity: warn
+        alert_text:
+          what_is_checked: "security updates"
+          title_when_failing: "Security updates are waiting to install"
+          title_when_ok_again: "Security updates are up to date"
+          explanation: "Automatic security updates did not install in time and may need attention."
       # No server reboots at an hour nobody chose. On Debian,
       # unattended-upgrades' kernel hook writes /var/run/reboot-required
       # for a new kernel; library and service restarts are needrestart's
@@ -139,6 +164,11 @@ check_groups:
           fail_when: the_node_must_reboot_to_use_installed_updates
         alert_severity: warn
         alert_after_failing_for: {{ $restart_may_wait_for }}
+        alert_text:
+          what_is_checked: "pending server reboot"
+          title_when_failing: "Server needs a reboot for updates"
+          title_when_ok_again: "Server rebooted and updates are active"
+          explanation: "Installed kernel updates only take effect after the server reboots in a maintenance window."
       # The Stack supports a Debian release only while Debian's security
       # team gives the release regular security support, which ends about
       # one year after the next Debian release. The warning comes 180 days
@@ -150,6 +180,11 @@ check_groups:
           security_support: regular
           fail_when_security_support_ends_within: 180d
         alert_severity: warn
+        alert_text:
+          what_is_checked: "Debian security support"
+          title_when_failing: "Debian security support ends within 6 months"
+          title_when_ok_again: "Debian security support is healthy"
+          explanation: "Plan to move servers to the next supported Debian release before regular security updates end."
 
   installed_packages:
     # MMWatchdog checks installed packages by downloading CISA's list of
@@ -171,6 +206,11 @@ check_groups:
         known_exploited_vulnerabilities_in_installed_packages:
           fail_when: an_installed_package_is_affected
         alert_severity: warn
+        alert_text:
+          what_is_checked: "exploited security flaws in installed packages"
+          title_when_failing: "Exploited security flaw found"
+          title_when_ok_again: "Exploited security flaw fixed"
+          explanation: "A package on this server matches a vulnerability on CISA's Known Exploited Vulnerabilities list."
 
   # Reason for warn and 10 minutes: a clock that drifts breaks logs, TLS, and phone codes,
   # but only after a long drift; 10 minutes ignores the resync after a restart.
@@ -182,6 +222,11 @@ check_groups:
     node_clock:
       fail_when: the_clock_is_not_synchronized
     alert_severity: warn
+    alert_text:
+      what_is_checked: "server clock sync"
+      title_when_failing: "Server clock is out of sync"
+      title_when_ok_again: "Server clock is in sync again"
+      explanation: "Clock drift can break HTTPS certificates, logs, and phone-code logins."
 
   # Reason for warn: the kernel killed a process and the server runs on, so the server needs more memory,
   # not an urgent repair.
@@ -192,3 +237,7 @@ check_groups:
     out_of_memory_kills:
       fail_when: the_kernel_kills_a_process_for_lack_of_memory
     alert_severity: warn
+    alert_text:
+      what_is_checked: "out-of-memory process kills"
+      title_when_failing: "Linux killed a process because memory ran out"
+      explanation: "The server ran out of memory and the kernel terminated a process. Check whether this server needs more RAM."

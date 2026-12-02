@@ -307,7 +307,7 @@ class Util01sPublicSiteChecksAreNeverPaused(unittest.TestCase):
     def test_start_names_every_check_group_but_public_sites(self):
         result, log = self.run_pause('start', '--for', '10m', '--reason', 'reboot_util01_after_updates')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(log[1], 'maintenance on clock node_reports restore_drill util_server_capacity --for 10m --reason reboot_util01_after_updates')
+        self.assertEqual(log[1], 'maintenance on clock node_reports restore_drill util_server_capacity --for 10m --reason reboot_util01_after_updates --without-maintenance-on-and-off-alerts')
 
     def test_end_ends_the_same_check_groups(self):
         result, log = self.run_pause('end', status_exit=0)
