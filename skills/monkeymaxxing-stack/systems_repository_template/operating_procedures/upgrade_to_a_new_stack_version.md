@@ -281,6 +281,32 @@ the version's commit passed, do each entry's one-time step, as step 6 of
 Apply each configuration change as [Making a change](../AGENTS.md#making-a-change)
 says: a push alone changes no server, so run `every_server` or the playbook the step names.
 
+### 0.9.0: post-quantum WireGuard preshared keys, `cloudflared --post-quantum`, and 8-word recovery passphrases
+
+Before the push, tell the person what the upgrade run changes, in these
+words or close to them:
+
+- **WireGuard preshared keys across the fleet and laptops.** Every
+  server-to-server WireGuard peer uses a 256-bit shared fleet
+  `PresharedKey` (`wireguard_preshared_key`), each laptop gets its own
+  independent `PresharedKey` (`systems_desk_laptop_wireguard_preshared_keys`),
+  and database moves use a separate vault-backed migration PSK. Adding a
+  `PresharedKey` to an existing live `wg0` fleet cannot happen in one
+  ordinary `every_server` pass because MMX's 2-minute safety rollback
+  reverts if the controller cannot confirm over `wg0`; apply live
+  cutovers with a synchronized reload after confirming provider console
+  access.
+- **Post-quantum Cloudflare Tunnels and TLS 1.3 fleet monitoring.**
+  `cloudflared` runs with `--post-quantum` while keeping default
+  `protocol: auto` (preserving HTTP/2 fallback), and MMWatchdog 0.5.3
+  requires TLS 1.3 between the fleet hub and joined nodes.
+- **Longer recovery passphrases for new bundles.** `set-up-outside-services`
+  0.9.0 generates 8-word recovery passphrases (88 bits) for new recovery
+  bundles; existing 6-word bundles keep working unchanged.
+
+Update `~/.local/bin/doubleshell` to 0.2.0 on every laptop before adding
+`PresharedKey` lines to `~/.config/doubleshell/desk01.conf`.
+
 ### 0.8.2: reliable idle-DB restore drills, smoother desk logins, and triage/UI polish
 
 Before the push, tell the person what the upgrade run changes, in these
