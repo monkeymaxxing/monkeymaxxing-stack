@@ -139,7 +139,30 @@ the laptop at `10.20.10.2`. An existing member, `alex`, works on `desk01`.
     chapter 4's step 10 says.
     **Check:** `ssh root@desk02 true` is refused, and
     `ssh desk02-agent true` works.
-12. **Blair joins monitoring:** `ssh desk02-update` and a phone code.
+12. **Blair saves their laptop's preshared key in the vault and joins monitoring.**
+    On `desk02` (`ssh desk02`), Blair merges their laptop's preshared key
+    (seeded into `/etc/systems-desk/wireguard-laptop-psks.json` during bootstrap)
+    into `systems_desk_laptop_wireguard_preshared_keys` in `secrets_vault.age`
+    without printing any secret:
+
+    ```sh
+    # On desk02, as Blair (works on copies in a private folder; never runs mmx as root):
+    work=$(mktemp -d) && (
+      set -euo pipefail
+      umask 077
+      cd "$work"
+      cp /home/coding-agent/systems_repository/secrets_vault.age .
+      sudo install -o "$USER" -m 0600 /etc/systems-desk/vault-passphrase "$work/vault-passphrase"
+      sudo install -o "$USER" -m 0600 /etc/systems-desk/wireguard-laptop-psks.json "$work/laptop-psks.json"
+      MMX_VAULT_PASSWORD_FILE="$work/vault-passphrase" mmx secrets pipe-to --vault secrets_vault.age systems_desk_laptop_wireguard_preshared_keys -- sh -c 'cat > "$1"' _ "$work/vault.json"
+      jq -s '.[0] * .[1]' "$work/vault.json" "$work/laptop-psks.json" > "$work/merged.json"
+      MMX_VAULT_PASSWORD_FILE="$work/vault-passphrase" mmx secrets set --vault secrets_vault.age --replace systems_desk_laptop_wireguard_preshared_keys < "$work/merged.json"
+      sudo install -o coding-agent -g coding-agent -m 0644 secrets_vault.age /home/coding-agent/systems_repository/
+    ) && rm -rf "$work"
+    ```
+
+    Blair's coding agent commits and publishes `secrets_vault.age`, then Blair
+    runs `ssh desk02-update` with a phone code.
     **Verify:** a fresh phone-code login; production SSH through
     `ssh desk02-agent`; the provider list script through the API proxy;
     `desk02` in the MMWatchdog fleet; and every production server has the
@@ -222,7 +245,7 @@ a new passphrase too.
    **Check:** the block prints no error.
 2. **The recovery bundle gets the new vault passphrase and a new recovery
    passphrase.** The departing person knew the old recovery passphrase.
-   Alex first saves a new six-word passphrase in the team's password
+   Alex first saves a new eight-word passphrase in the team's password
    manager, in place of the old one. Then, in the same folder:
 
    ```sh

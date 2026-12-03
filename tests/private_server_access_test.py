@@ -188,6 +188,89 @@ class FirstBoot(unittest.TestCase):
             self.assertEqual(result.stdout, '')
             self.assertIn('input', result.stderr)
 
+    def test_preshared_key_renders_and_invalid_or_zero_preshared_key_is_refused(self):
+        psk = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE='
+        result = self.render(peers=[dict(public_key=PUBLIC_KEY, preshared_key=psk,
+                                         allowed_ips=['10.20.0.1/32'], endpoint='203.0.113.1:51820',
+                                         persistent_keepalive=25)])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = base64.b64decode(re.search(r'    content: ([A-Za-z0-9+/=]+)', result.stdout)[1]).decode()
+        self.assertIn('[Peer]\nPublicKey = %s\nPresharedKey = %s\nAllowedIPs = 10.20.0.1/32\nEndpoint = 203.0.113.1:51820\nPersistentKeepalive = 25\n'
+                      % (PUBLIC_KEY, psk), config)
+        for bad_psk in ('bad-psk', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', psk + '\nPreUp = evil', '', None):
+            with self.subTest(bad_psk=bad_psk):
+                result = self.render(peers=[dict(public_key=PUBLIC_KEY, preshared_key=bad_psk,
+                                                 allowed_ips=['10.20.0.1/32'])])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('peers[0].preshared_key', result.stderr)
+                self.assertNotIn(PRIVATE_KEY, result.stderr)
+                if isinstance(bad_psk, str) and bad_psk:
+                    self.assertNotIn(bad_psk, result.stderr)
+
+    def test_desk_first_boot_helper_injects_server_psk_and_refuses_bad_calls(self):
+        import contextlib, importlib.machinery, importlib.util, io
+        from unittest.mock import patch
+        helper_path = TEMPLATE / 'roles/systems_desk/files/render-server-first-boot-with-server-psk'
+        loader = importlib.machinery.SourceFileLoader('desk_first_boot', str(helper_path))
+        helper = importlib.util.module_from_spec(importlib.util.spec_from_loader('desk_first_boot', loader))
+        loader.exec_module(helper)
+
+        server_psk = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI='
+        payload = json.dumps(dict(
+            private_key=PRIVATE_KEY, private_ip='10.20.0.1',
+            peers=[dict(public_key=PUBLIC_KEY, allowed_ips=['10.20.9.1/32'],
+                        endpoint='203.0.113.91:51820', persistent_keepalive=25)]))
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as temporary:
+            root = Path(temporary)
+            psk_file = root / 'wireguard-server-psk'
+            port_file = root / 'wireguard-listen-port'
+            psk_file.write_text(server_psk + '\n')
+            port_file.write_text('51820\n')
+            template_file = TEMPLATE / 'server_management_scripts/server_first_boot.cloud-config.yml'
+
+            def run_helper(args, raw_stdin, euid=0):
+                out = io.StringIO()
+                with patch.object(helper, 'SERVER_PSK', psk_file), \
+                        patch.object(helper, 'LISTEN_PORT_FILE', port_file), \
+                        patch.object(helper, 'CLOUD_CONFIG_TEMPLATE', template_file), \
+                        patch.object(helper.os, 'geteuid', lambda: euid), \
+                        patch.object(helper.sys, 'stdin', io.StringIO(raw_stdin)), \
+                        contextlib.redirect_stdout(out):
+                    helper.main(args)
+                return out.getvalue()
+
+            rendered = run_helper([], payload)
+            self.assertNotIn('@@WIREGUARD_', rendered)
+            config = base64.b64decode(re.search(r'    content: ([A-Za-z0-9+/=]+)', rendered)[1]).decode()
+            self.assertIn('PrivateKey = ' + PRIVATE_KEY + '\n', config)
+            self.assertIn('PresharedKey = ' + server_psk + '\n', config)
+            self.assertIn('ListenPort = 51820\n', config)
+
+            # Arguments and non-root callers are refused.
+            with self.assertRaises(helper.Stop):
+                run_helper(['--extra'], payload)
+            with self.assertRaises(helper.Stop):
+                run_helper([], payload, euid=1000)
+
+            # Caller-supplied preshared_key is refused (only the desk's root-owned file supplies it).
+            caller_psk_payload = json.dumps(dict(
+                private_key=PRIVATE_KEY, private_ip='10.20.0.1',
+                peers=[dict(public_key=PUBLIC_KEY, preshared_key=server_psk, allowed_ips=['10.20.9.1/32'])]))
+            with self.assertRaises(helper.Stop) as stopped:
+                run_helper([], caller_psk_payload)
+            self.assertIn('preshared_key', str(stopped.exception))
+            self.assertNotIn(PRIVATE_KEY, str(stopped.exception))
+            self.assertNotIn(server_psk, str(stopped.exception))
+
+            # All-zero or missing server PSK is refused.
+            psk_file.write_text('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n')
+            with self.assertRaises(helper.Stop):
+                run_helper([], payload)
+            psk_file.unlink()
+            with self.assertRaises(helper.Stop):
+                run_helper([], payload)
+
     def test_boot_closes_public_ssh_before_packages_and_keeps_key_for_mmx(self):
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as temporary:
             root = Path(temporary)

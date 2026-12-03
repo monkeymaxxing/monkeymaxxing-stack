@@ -90,6 +90,9 @@ import tempfile
 
 INSTALLED_PATH = '/usr/local/bin/update-this-desks-wireguard-peers'
 SERVER_PEERS = Path('/etc/systems-desk/wireguard-server-peers.conf')
+SERVER_PSK = Path('/etc/systems-desk/wireguard-server-psk')
+DESK_LOCKED = Path('/etc/systems-desk/locked')
+ZERO_KEY = base64.b64encode(b'\x00' * 32).decode()
 WG0_CONF = Path('/etc/wireguard/wg0.conf')
 NOTRACK_ADDRESSES = Path('/etc/systems-desk/wireguard-notrack-addresses.nft')
 # The line in WG0_CONF, from roles/systems_desk/files/wireguard_wg0.conf,
@@ -287,13 +290,29 @@ def this_desks_other_peers():
     return keys, {**allowed_ips_of_peers(reviewed), **own_address(text)}
 
 
+def read_server_psk(required=True):
+    """The shared 256-bit WireGuard preshared key for server/desk peers, from
+    SERVER_PSK (0600, root-only). Returns None when missing and not required
+    (initial desk bootstrap before any server peers exist)."""
+    if not SERVER_PSK.exists():
+        if not required:
+            return None
+        raise Stop('%s is missing. Ask the person to run review-and-apply-the-systems-desk-settings once, which installs '
+                   'the server WireGuard preshared key from the vault. Nothing changed.' % SERVER_PSK)
+    psk = SERVER_PSK.read_text().strip()
+    if not canonical_key(psk) or psk == ZERO_KEY:
+        raise Stop('%s does not hold a valid WireGuard preshared key (32 random bytes in base64, non-zero). '
+                   'Nothing changed.' % SERVER_PSK)
+    return psk
+
+
 def running_peers():
-    """The running wg0's peers: {key: (endpoint, allowed IPs)}."""
+    """The running wg0's peers: {key: (preshared key or '(none)', endpoint, allowed IPs)}."""
     dump = subprocess.run([WG, 'show', 'wg0', 'dump'], text=True, capture_output=True, check=True).stdout.splitlines()
     peers = {}
     for line in dump[1:]:
         fields = line.split('\t')
-        peers[fields[0]] = (fields[2], fields[3])
+        peers[fields[0]] = (fields[1], fields[2], fields[3])
     return peers
 
 
@@ -306,11 +325,14 @@ def listen_port(inventory):
     return port
 
 
-def server_peers_file(commit, peers, port):
+def server_peers_file(commit, peers, port, psk=None):
     lines = ['# Written by %s from %s at pushed main commit %s.' % (INSTALLED_PATH, INVENTORY, commit),
              '# Change the servers in the inventory, never this file.']
+    if peers and not psk:
+        raise Stop('%s is missing. Nothing changed.' % SERVER_PSK)
     for key, (name, private_ip, public) in sorted(peers.items(), key=lambda item: item[1][0]):
-        lines += ['', '[Peer]', '# ' + name, 'PublicKey = ' + key, 'Endpoint = %s:%d' % (public, port), 'AllowedIPs = %s/32' % private_ip]
+        lines += ['', '[Peer]', '# ' + name, 'PublicKey = ' + key, 'PresharedKey = ' + psk,
+                  'Endpoint = %s:%d' % (public, port), 'AllowedIPs = %s/32' % private_ip]
     return '\n'.join(lines) + '\n'
 
 
@@ -326,8 +348,10 @@ def notrack_addresses_file(commit, peers):
 
 def write_atomically(path, text):
     with tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False) as out:
+        os.chmod(out.name, 0o600)
+        if os.getuid() == 0:
+            os.chown(out.name, 0, 0)
         out.write(text)
-    os.chmod(out.name, 0o600)
     os.replace(out.name, path)
 
 
@@ -365,7 +389,13 @@ def only_write_the_server_peers_file(allowed_laptops_json):
         return 0
     inventory = parse_inventory(text)
     wanted = server_peers(inventory, others, addresses)
-    new = server_peers_file(commit, wanted, listen_port(inventory))
+    if wanted and not SERVER_PSK.exists() and not DESK_LOCKED.exists():
+        print('%s stays as it is: %s is not installed yet on this unlocked systems desk. Once start-the-systems-repository '
+              'restores it from the vault, sudo -n update-this-desks-wireguard-peers adds the server peers.'
+              % (SERVER_PEERS, SERVER_PSK), flush=True)
+        return 0
+    psk = read_server_psk(required=bool(wanted))
+    new = server_peers_file(commit, wanted, listen_port(inventory), psk)
     new_addresses = notrack_addresses_file(commit, wanted)
     names = ', '.join(name for name, _, _ in sorted(wanted.values())) or 'none yet'
     if SERVER_PEERS.exists() and SERVER_PEERS.read_text() == new and NOTRACK_ADDRESSES.exists() and NOTRACK_ADDRESSES.read_text() == new_addresses:
@@ -390,21 +420,36 @@ def main(arguments):
     others, addresses = this_desks_other_peers()
     wanted = server_peers(inventory, others, addresses)
     port = listen_port(inventory)
+    psk = read_server_psk(required=bool(wanted))
     before = {key: name for key, name in peer_sections(SERVER_PEERS.read_text())} if SERVER_PEERS.exists() else {}
     before.update({key: name for key, name in peer_sections(WG0_CONF.read_text().split(SERVER_PEERS_LINE, 1)[1])})
-    write_atomically(SERVER_PEERS, server_peers_file(commit, wanted, port))
+    write_atomically(SERVER_PEERS, server_peers_file(commit, wanted, port, psk))
     write_atomically(NOTRACK_ADDRESSES, notrack_addresses_file(commit, wanted))
     running = running_peers()
     report = []
     for key in sorted(set(running) - set(wanted) - set(others), key=lambda key: before.get(key, key)):
         subprocess.run([WG, 'set', 'wg0', 'peer', key, 'remove'], check=True)
-        report.append('Removed: %s (%s).' % (before.get(key, key), running[key][1]))
+        report.append('Removed: %s (%s).' % (before.get(key, key), running[key][2]))
+    to_set = []
     for key, (name, private_ip, public) in sorted(wanted.items(), key=lambda item: item[1][0]):
         endpoint, allowed = '%s:%d' % (public, port), '%s/32' % private_ip
-        if running.get(key) == (endpoint, allowed):
+        if running.get(key) == (psk, endpoint, allowed):
             continue
-        subprocess.run([WG, 'set', 'wg0', 'peer', key, 'endpoint', endpoint, 'allowed-ips', allowed], check=True)
-        report.append('%s: %s (%s).' % ('Changed' if key in running else 'Added', name, private_ip))
+        to_set.append((key, name, private_ip, endpoint, allowed))
+    if to_set:
+        psk_path = None
+        try:
+            with tempfile.NamedTemporaryFile('w', dir=SERVER_PEERS.parent, prefix='.wireguard-psk-', delete=False) as tmp:
+                os.chmod(tmp.name, 0o600)
+                tmp.write(psk + '\n')
+                psk_path = tmp.name
+            for key, name, private_ip, endpoint, allowed in to_set:
+                subprocess.run([WG, 'set', 'wg0', 'peer', key, 'preshared-key', psk_path,
+                                'endpoint', endpoint, 'allowed-ips', allowed], check=True)
+                report.append('%s: %s (%s).' % ('Changed' if key in running else 'Added', name, private_ip))
+        finally:
+            if psk_path and os.path.exists(psk_path):
+                os.unlink(psk_path)
     # Not fatal: a desk from an earlier version has no such table until its next desk review writes it.
     if wanted:
         subprocess.run([NFT, 'add', 'element', *NOTRACK_TABLE, '{ %s }' % ', '.join(sorted({public for _, _, public in wanted.values()}))],

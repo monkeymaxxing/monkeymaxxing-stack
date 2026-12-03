@@ -40,7 +40,9 @@ command_line_vars:
     type: string
 
 fleet_stages:
-  - id: systems_desk
+  # Check that desk_name is a real systems desk and every pinned program has
+  # a real release SHA-256 before any task writes a file or installs anything.
+  - id: refuse_programs_pinned_without_a_release
     nodes: "{{ .vars.desk_name }}"
     on_node_failure: stop_run
     node_tasks:
@@ -72,6 +74,57 @@ fleet_stages:
             fits the pin. Copy stack_software from the template of a released
             Stack version, a tag such as v0.1.0, whose pins hold each
             program's real release. Nothing changed.
+
+  # Installs the fleet WireGuard preshared key and per-laptop preshared keys
+  # from secrets_vault.age before the systems_desk stage updates WireGuard
+  # peers. Skipped during initial laptop bootstrap (--only-fleet-stages
+  # systems_desk), before secrets_vault.age exists on the laptop; on that
+  # first run, roles/systems_desk preserves the laptop preshared key from
+  # first-boot wg0.conf and start-the-systems-repository saves both keys into
+  # secrets_vault.age.
+  - id: desk_wireguard_preshared_keys
+    nodes: "{{ .vars.desk_name }}"
+    on_node_failure: stop_run
+    node_tasks:
+      - id: refuse_a_node_outside_systems_desks
+        assert:
+          that:
+            all:
+              - equals: ["{{ .node.name }}", "{{ .vars.desk_name }}"]
+              - "{{ .vars.is_systems_desk }}"
+          message: >-
+            {{ .vars.desk_name }} is not in systems_desks in inventories/servers.yml.
+            Name this desk with --var desk_name=<desk name>. Nothing changed.
+      - id: create_the_systems_desk_directory_for_wireguard_keys
+        directory: {path: /etc/systems-desk, owner: root, group: root, permissions_mode: "0755"}
+      - id: install_the_wireguard_server_psk
+        file:
+          path: /etc/systems-desk/wireguard-server-psk
+          content: "{{ .secrets.wireguard_preshared_key }}\n"
+          owner: root
+          group: root
+          permissions_mode: "0600"
+      - id: install_the_laptop_wireguard_preshared_keys
+        file:
+          path: /etc/systems-desk/wireguard-laptop-psks.json
+          content: "{{ .secrets.systems_desk_laptop_wireguard_preshared_keys }}\n"
+          owner: root
+          group: root
+          permissions_mode: "0600"
+
+  - id: systems_desk
+    nodes: "{{ .vars.desk_name }}"
+    on_node_failure: stop_run
+    node_tasks:
+      - id: refuse_a_node_outside_systems_desks
+        assert:
+          that:
+            all:
+              - equals: ["{{ .node.name }}", "{{ .vars.desk_name }}"]
+              - "{{ .vars.is_systems_desk }}"
+          message: >-
+            {{ .vars.desk_name }} is not in systems_desks in inventories/servers.yml.
+            Name this desk with --var desk_name=<desk name>. Nothing changed.
       # This desk's values that only the setup can know. The template leaves
       # each one empty, with a comment that names the setup step that fills
       # it; while one is empty, the run stops before any change and names it

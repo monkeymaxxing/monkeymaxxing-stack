@@ -158,7 +158,7 @@ The contracts below state the required outcomes for changes to the stack.
   laptop pushes with the person's own login; nothing reads from it, and a refused backup push is shown to the
   person.
 - **One recovery passphrase:** the recovery bundle, `recovery_bundle.age`, holds every item a lost desk needs,
-  for the desk that made it, which the bundle names, encrypted with one six-word passphrase that the person saves in the password manager. A copy sits in the locked
+  for the desk that made it, which the bundle names, encrypted with one eight-word passphrase that the person saves in the password manager. A copy sits in the locked
   backup bucket. Rebuilding a lost desk, a lost phone and a new team member's desk each start from it.
 - **A practiced break-in response:** only a person starts or undoes a lock-out. The coding agent prepares and
   publishes the one-line inventory commit, `everyone_locked_out_except_desk`, and the person runs one command,

@@ -148,9 +148,13 @@ elif name == 'shuf':
 elif name == 'timeout':
     os.execvp(args[2], args[2:])
 elif name == 'ssh':
-    sys.stdin.read()  # Like real ssh, send standard input to the remote command.
+    piped = sys.stdin.read()  # Like real ssh, send standard input to the remote command.
     if 'wg' in args:
         assert args[:4] == ['-F','ssh/config','root@10.20.0.1','wg'], args
+        if args[-1] != 'remove':
+            assert 'preshared-key' in args and '/dev/stdin' in args, args
+            assert piped.strip() == os.environ['WIREGUARD_PRESHARED_KEY']
+            assert os.environ['WIREGUARD_PRESHARED_KEY'] not in args
         sys.exit(int(os.environ.get('PEER_REMOVE_EXIT' if args[-1]=='remove' else 'PEER_ADD_EXIT','0')))
     assert args[-2] == 'root@' + os.environ['RESTORE01_PRIVATE_IP'], args
     with open('ssh/known_hosts','a') as file: file.write(os.environ['RESTORE01_PRIVATE_IP'] + ' ssh-ed25519 test-key\n')
@@ -198,6 +202,7 @@ class RestoreDrill(unittest.TestCase):
                    'UTIL01_SSH_KEY_NAME':'utility key','APPS':json.dumps({'shop':{'production_uploads_r2_bucket':'shop-uploads'}}),
                    'UPLOADS_BUCKET':'backup-bucket', 'UTIL01_WIREGUARD_PUBLIC_KEY':'urzzcMKwVZ9bM84MmgWUjMRxOTNn2PDtEF5it/uZFQ4=',
                    'RESTORE01_PRIVATE_IP':'10.20.8.1', 'UTIL01_PRIVATE_IP':'10.20.0.1', 'UTIL01_PUBLIC_IPV4_ADDRESS':'203.0.113.1',
+                   'WIREGUARD_PRESHARED_KEY':'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=',
                    'FLAGS':str(flags), 'MARKER':marker or '', **settings}
             # The script's /var/lib/mmhotline/systems_repository.lock.waiting.
             waiting_marker = Path(str(repo) + '.lock.waiting')

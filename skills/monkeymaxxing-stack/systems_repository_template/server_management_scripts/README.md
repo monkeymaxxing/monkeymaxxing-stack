@@ -249,15 +249,28 @@ The setup machine is normally `util01`. Initial setup and a rebuild of
    `files_used_by_several_roles/wireguard_notrack_between_servers_and_desks.nft` says why).
    A new `util01` needs only systems desk peers. `restore01` needs only the
    `util01` peer.
-3. Send JSON on stdin to `server_management_scripts/render_server_first_boot`:
-   `private_key` is the new base64 key, `private_ip` is the WireGuard IPv4
-   address inside `10.0.0.0/8`, `172.16.0.0/12`, or `192.168.0.0/16`.
-   Each number must be at most 255. Use an address inside the inventory's `wireguard_network`.
-   `peers` is the nonempty list from step 2. Every peer's `public_key`
-   must be a WireGuard base64 key. `allowed_ips` must be a nonempty list of IPv4 or IPv6 prefixes. The optional `endpoint` accepts only `IPv4:port`
-   or `[IPv6]:port`, with a port from 1 to 65535. The optional
-   `persistent_keepalive` accepts a whole number of seconds from 0 to
-   65535, WireGuard's supported range. Unknown fields are refused.
+3. Render the cloud-config on stdin without putting any private key or
+   preshared key in process `argv` (never `jq --arg` or `--argjson` for
+   secrets):
+   - On `util01` (or on a laptop creating a systems desk with a per-laptop
+     preshared key), send JSON on stdin to
+     `server_management_scripts/render_server_first_boot`:
+     `private_key` is the new base64 key, `private_ip` is the WireGuard IPv4
+     address inside `10.0.0.0/8`, `172.16.0.0/12`, or `192.168.0.0/16`.
+     Each number must be at most 255. Use an address inside the inventory's `wireguard_network`.
+     `peers` is the nonempty list from step 2. Every peer's `public_key`
+     must be a WireGuard base64 key. The optional `preshared_key` must be a
+     non-zero WireGuard base64 key (`wg genpsk` or `doubleshell create-preshared-key`).
+     `allowed_ips` must be a nonempty list of IPv4 or IPv6 prefixes. The optional `endpoint` accepts only `IPv4:port`
+     or `[IPv6]:port`, with a port from 1 to 65535. The optional
+     `persistent_keepalive` accepts a whole number of seconds from 0 to
+     65535, WireGuard's supported range. Unknown fields are refused.
+   - On a systems desk creating a server (`util01`, `app001`, `db01`, or a
+     manually added server), omit `preshared_key` from the peer objects and
+     pipe the JSON to `sudo -n /usr/local/bin/render-server-first-boot-with-server-psk`.
+     That root-owned helper reads `/etc/systems-desk/wireguard-server-psk`,
+     injects the fleet preshared key into every peer, and prints the
+     validated cloud-config so `coding-agent` never reads the preshared key.
 
    For example, the `peers` value for `restore01` is:
 
@@ -303,9 +316,9 @@ The setup machine is normally `util01`. Initial setup and a rebuild of
    key. Pre-generated SSH host keys add no protection and are omitted.
 
 The temporary restore drill, and the row recovery the same way, adds `restore01` as a runtime peer on `util01`
-using the inventory's `restore01_private_ip`, for example:
-`ssh -F ssh/config root@10.20.0.1 wg set wg0 peer PUBLIC_KEY
-allowed-ips 10.20.8.1/32`. Cleanup uses root SSH to remove the runtime peer
+using the inventory's `restore01_private_ip` and piping `WIREGUARD_PRESHARED_KEY` over stdin, for example:
+`printf '%s\n' "$WIREGUARD_PRESHARED_KEY" | ssh -F ssh/config root@10.20.0.1 wg set wg0 peer PUBLIC_KEY
+preshared-key /dev/stdin allowed-ips 10.20.8.1/32`. Cleanup uses root SSH to remove the runtime peer
 after stopping restore work. The drill holds the shared lock throughout
 enrollment and removal. The permanent inventory and systems desk copies never
 gain `restore01`.

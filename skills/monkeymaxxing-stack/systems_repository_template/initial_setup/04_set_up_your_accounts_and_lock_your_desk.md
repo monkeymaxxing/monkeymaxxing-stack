@@ -748,7 +748,7 @@ Then read the results file, and carry on as after way A.
 
    It logs in to your systems desk and shows three things, one at a time:
      1. A password for your servers' consoles.  Save it in 1Password, then type it back.
-     2. Your recovery passphrase, six words.  Save it in 1Password, then type it back.
+     2. Your recovery passphrase, eight words.  Save it in 1Password, then type it back.
      3. A QR code.  Scan it with the authenticator app on your phone, then type the 6 digits it shows.
 
    I see by myself when it is done.  Ask me here at any time if a step is unclear.
@@ -802,7 +802,7 @@ Then read the results file, and carry on as after way A.
 
      SAVE IT NOW.  IT IS SHOWN ONLY ONCE.
 
-       maple orbit candle river stone pilot
+       maple orbit candle river stone pilot amber cedar
 
    Do this now:
      1. Save it in 1Password as  "Example recovery passphrase".

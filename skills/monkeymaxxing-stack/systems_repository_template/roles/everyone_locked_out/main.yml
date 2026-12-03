@@ -10,6 +10,7 @@ inputs:
   everyone_locked_out_except_desk: {type: string, default: ""}
   inventory_nodes: {type: mapping, required: true}
   wireguard_listen_port: {type: integer, required: true}   # the wg0 template reads it
+  wireguard_preshared_key: {type: string, secret: true, required: true}   # the wg0 template reads it
   inventory_groups: {type: mapping, required: true}
   root_ssh_public_keys: {type: list, required: true}
   triage_ssh_public_key: {type: string, required: true}

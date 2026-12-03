@@ -79,6 +79,7 @@ CODING_AGENT_GIT_ENVIRONMENT = {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': 
 # The person's private agent socket: root may use it, and the desk playbook
 # reads util01's join code through it.
 PRIVATE_AGENT_SOCKET = '/run/desk-ssh-agent/private.sock'
+VAULT_PASSPHRASE = '/etc/systems-desk/vault-passphrase'
 # Root-only, so the coding agent can neither read nor change what the
 # person reviewed.
 RECORD_DIRECTORY = Path('/var/lib/systems-desk/reviewed-desk-refresh')
@@ -606,7 +607,8 @@ def main(arguments):
     only, skipped = stages_to_run(only, util01_exists())
     if skipped:
         print(skipped, flush=True)
-    command = [MMX, 'run', PLAYBOOK, '--var', 'desk_name=' + socket.gethostname(), *only, '--connection', 'ssh_only']
+    command = [MMX, 'run', PLAYBOOK, '--var', 'desk_name=' + socket.gethostname(), *only,
+               '--connection', 'ssh_only', '--vault-password-file', VAULT_PASSPHRASE]
     print(' '.join(command), flush=True)
     return run_and_explain_a_failure(command, repository)
 
@@ -623,7 +625,7 @@ def stages_to_run(only, util01_exists):
     own --only-fleet-stages stays as given."""
     if util01_exists or only:
         return only, None
-    return ['--only-fleet-stages', 'systems_desk,lock'], (
+    return ['--only-fleet-stages', 'refuse_programs_pinned_without_a_release,desk_wireguard_preshared_keys,systems_desk,lock'], (
         'util01 does not exist yet, so this update skips joining the systems desk to monitoring. '
         'The first update after util01 exists does it.')
 

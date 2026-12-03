@@ -475,7 +475,8 @@ class MainFlow(unittest.TestCase):
         self.assertEqual((self.record/'lock_out_button_keys_view').read_text().split('\n'), self.keys_view)
         self.assertEqual(len(self.ran_commands), 1)
         self.assertEqual(self.ran_commands[0][0],
-                         [DESK_REVIEW.MMX, 'run', 'systems_desk', '--var', 'desk_name=desk01', '--connection', 'ssh_only'])
+                         [DESK_REVIEW.MMX, 'run', 'systems_desk', '--var', 'desk_name=desk01', '--connection', 'ssh_only',
+                          '--vault-password-file', DESK_REVIEW.VAULT_PASSPHRASE])
 
     def test_default_applies_unchanged_playbook_with_no_changes_summary(self):
         self.seed_record(self.old_view, 'abc1234')
@@ -526,7 +527,8 @@ class MainFlow(unittest.TestCase):
                 self.assertIn('+   shell.script: "echo updated"', output)
                 self.assertEqual(self.ran_commands[0][0],
                                  [DESK_REVIEW.MMX, 'run', 'systems_desk', '--var', 'desk_name=desk01',
-                                  '--only-fleet-stages', 'systems_desk', '--connection', 'ssh_only'])
+                                  '--only-fleet-stages', 'systems_desk', '--connection', 'ssh_only',
+                                  '--vault-password-file', DESK_REVIEW.VAULT_PASSPHRASE])
 
     def test_unknown_or_duplicate_arguments_are_refused(self):
         bad = [
@@ -557,7 +559,7 @@ class MainFlow(unittest.TestCase):
 class StagesAndFailure(unittest.TestCase):
     def test_before_util01_exists_the_update_runs_the_desks_own_stages_and_says_so(self):
         only, line = DESK_REVIEW.stages_to_run([], util01_exists=False)
-        self.assertEqual(only, ['--only-fleet-stages', 'systems_desk,lock'])
+        self.assertEqual(only, ['--only-fleet-stages', 'refuse_programs_pinned_without_a_release,desk_wireguard_preshared_keys,systems_desk,lock'])
         self.assertEqual(line, 'util01 does not exist yet, so this update skips joining the systems desk to monitoring. '
                                'The first update after util01 exists does it.')
 

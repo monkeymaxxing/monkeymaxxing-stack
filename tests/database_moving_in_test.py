@@ -151,10 +151,18 @@ class SwitchPlaybook(unittest.TestCase):
     def test_a_self_hosted_move_needs_no_relay_password(self):
         needed = self.needed(self.secrets_usage(dict(MOVING, through_relay=False)))
         self.assertIn('database_moving_in_replication_password', needed)
+        self.assertIn('database_moving_in_wireguard_preshared_key', needed)
         self.assertNotIn(self.RELAY_KEY, needed)
 
     def test_a_relay_move_needs_the_relay_password(self):
-        self.assertIn(self.RELAY_KEY, self.needed(self.secrets_usage(dict(MOVING, through_relay=True))))
+        needed = self.needed(self.secrets_usage(dict(MOVING, through_relay=True)))
+        self.assertIn(self.RELAY_KEY, needed)
+        self.assertIn('database_moving_in_wireguard_preshared_key', needed)
+
+    def test_without_database_moving_in_the_migration_psk_is_not_required(self):
+        needed = self.needed(self.secrets_usage({}))
+        self.assertNotIn('database_moving_in_wireguard_preshared_key', needed)
+        self.assertIn('wireguard_preshared_key', needed)
 
 
 class AppRole(unittest.TestCase):

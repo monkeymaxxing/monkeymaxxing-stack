@@ -73,6 +73,10 @@ elif name == 'ssh':
     target = next(a for a in args if a.startswith('root@'))[5:]
     remote = args[-1]
     if args[-3:-1] == ['wg', 'set'] or args[args.index('root@' + target) + 1:][:1] == ['wg']:
+        if 'allowed-ips' in args:
+            assert 'preshared-key' in args and '/dev/stdin' in args, args
+            assert sys.stdin.read().strip() == os.environ['WIREGUARD_PRESHARED_KEY']
+            assert os.environ['WIREGUARD_PRESHARED_KEY'] not in args
         sys.exit(int(os.environ.get('PEER_ADD_EXIT', '0')) if 'allowed-ips' in args else 0)
     if remote == 'true':
         with open('ssh/known_hosts', 'a') as file:
@@ -120,8 +124,12 @@ def explain_env(mmx, **values):
     env = {}
     for item in task['arguments']:
         if item['field'].startswith('shell.env.'):
+            name = item['field'][10:]
             value = item['value']
-            env[item['field'][10:]] = value if isinstance(value, str) else json.dumps(value) if value is not None else 'stand-in token'
+            if value is None:
+                env[name] = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=' if name == 'WIREGUARD_PRESHARED_KEY' else 'stand-in token'
+            else:
+                env[name] = value if isinstance(value, str) else json.dumps(value)
     return env
 
 

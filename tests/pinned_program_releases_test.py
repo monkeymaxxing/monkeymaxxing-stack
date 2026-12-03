@@ -34,7 +34,7 @@ class PinsWithoutARelease(unittest.TestCase):
         pins = sorted(re.findall(r'^    ([a-z0-9_]+):$', settings.split('\n\n', 1)[0], re.M))
         self.assertIn('set_up_outside_services', pins)
         for playbook, extra, first in (('every_server', [], 'util01 / refuse_programs_pinned_without_a_release/'),
-                                       ('systems_desk', ['--var', 'desk_name=desk01'], 'desk01 / systems_desk/refuse_a_node_outside_systems_desks')):
+                                       ('systems_desk', ['--var', 'desk_name=desk01'], 'desk01 / refuse_programs_pinned_without_a_release/')):
             with self.subTest(playbook=playbook):
                 result = subprocess.run([self.mmx, 'explain', playbook, *extra], cwd=template_values.filled_copy(), text=True, capture_output=True)
                 self.assertEqual(result.returncode, 0, result.stderr)

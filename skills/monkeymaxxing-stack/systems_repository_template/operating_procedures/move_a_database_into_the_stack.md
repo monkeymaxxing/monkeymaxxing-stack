@@ -130,54 +130,64 @@ still decides this); how the real app behaves; and anything about
    The copy command refuses a Stack database that already contains app tables, views, or sequences.
    **Check:** each unsupported extension, unlogged table, materialized
    view and foreign table has a resolution before the move starts.
-3. **Make the old server's WireGuard key.**
+3. **Make the old server's WireGuard key and a separate migration preshared key.**
    Run these commands on the old server as root, with `wireguard-tools` installed:
 
    ```sh
    install -d -m 700 /etc/wireguard
    umask 077
    wg genkey > /etc/wireguard/database_moving_in.private_key
+   wg genpsk > /etc/wireguard/database_moving_in.preshared_key
    wg pubkey < /etc/wireguard/database_moving_in.private_key
    ```
 
    Save the printed public key in the inventory block, in step 3 of
    [Prepare the Stack and move the app](#prepare-the-stack-and-move-the-app).
-   Keep the private key on the old server.
+   Keep the private key on the old server, and save the separate migration
+   preshared key in `secrets_vault.age` as
+   `database_moving_in_wireguard_preshared_key` in step 2 of that section
+   (never reuse the Stack's server-fleet `wireguard_preshared_key`, and
+   never put the preshared key in `inventories/servers.yml`).
    No check here: step 5 checks WireGuard.
 4. **Write the old server's WireGuard settings.**
    If `wg0` already exists, merge the following address and peers into its configuration instead of replacing the existing configuration.
    In the example file, replace each `..._WIREGUARD_PUBLIC_KEY` with that server's `wireguard_public_key` in `inventories/servers.yml`, and each address with the server's `public_ipv4_address`.
    Add a peer for every additional app, jobs, and database server that needs the old database.
-   Each peer's `AllowedIPs` is that Stack server's private address followed by `/32`.
+   Each peer's `AllowedIPs` is that Stack server's private address followed by `/32`, and every `[Peer]` gets `PresharedKey` from `/etc/wireguard/database_moving_in.preshared_key`.
 
    Create `/etc/wireguard/wg0.conf`:
 
    ```sh
    umask 077
+   psk=$(tr -d '[:space:]' < /etc/wireguard/database_moving_in.preshared_key)
    {
      printf '[Interface]\nAddress = 10.20.11.1/16\nListenPort = 51820\nPrivateKey = '
      cat /etc/wireguard/database_moving_in.private_key
-     cat <<'WIREGUARD'
+     cat <<WIREGUARD
 
    [Peer]
    # app001
    PublicKey = APP001_WIREGUARD_PUBLIC_KEY
+   PresharedKey = $psk
    Endpoint = 203.0.113.11:443
    AllowedIPs = 10.20.1.1/32
 
    [Peer]
    # db01
    PublicKey = DB01_WIREGUARD_PUBLIC_KEY
+   PresharedKey = $psk
    Endpoint = 203.0.113.21:443
    AllowedIPs = 10.20.2.1/32
 
    [Peer]
    # db02
    PublicKey = DB02_WIREGUARD_PUBLIC_KEY
+   PresharedKey = $psk
    Endpoint = 203.0.113.22:443
    AllowedIPs = 10.20.2.2/32
    WIREGUARD
    } > /etc/wireguard/wg0.conf
+   unset psk
    ```
 
    No check here: step 5 checks the peers.
@@ -390,7 +400,9 @@ Separate copy entries keep replication and administrator reads reachable during 
    older PgBouncer stops the commands.
 5. **Connect the relay to the Stack and to the managed database.**
    Give the relay the inventory's `database_moving_in` public endpoint and WireGuard key.
-   On the relay, create `/etc/wireguard/database_moving_in.private_key` and `/etc/wireguard/wg0.conf` with the exact commands and peers above.
+   On the relay, create `/etc/wireguard/database_moving_in.private_key`,
+   `/etc/wireguard/database_moving_in.preshared_key`, and `/etc/wireguard/wg0.conf`
+   with the exact commands and peers above.
    Apply the WireGuard and `wg0` Postgres firewall rules above to the relay.
    The provider firewall must allow TCP 5432 from the relay's private address or security group to the managed database only.
    For example, allow `10.0.1.10/32` to the database's private listener on TCP 5432.
@@ -525,13 +537,15 @@ Separate copy entries keep replication and administrator reads reachable during 
    server that isn't in the inventory, until the move ends and the old server is retired: that is expected, so say so when you
    report it.
    **Check:** the checks of the setup chapters pass, and the old server is in no inventory group.
-2. **The person saves the old Postgres passwords,** as
+2. **The person saves the old Postgres passwords and migration preshared key,** as
    [Change the vault by hand](rotate_a_secret.md#change-the-vault-by-hand) says, with
-   `mmx secrets set --vault secrets_vault.age database_moving_in_replication_password` and
-   `mmx secrets set --vault secrets_vault.age database_moving_in_superuser_password`. You publish `secrets_vault.age`.
+   `mmx secrets set --vault secrets_vault.age database_moving_in_replication_password`,
+   `mmx secrets set --vault secrets_vault.age database_moving_in_superuser_password`, and
+   `mmx secrets set --vault secrets_vault.age database_moving_in_wireguard_preshared_key`
+   (piping the migration preshared key on stdin, never in `argv`). You publish `secrets_vault.age`.
 
    **Check:** after the publish, `ssh desk01-agent sudo -n -u servers-mmx run-mmx-on-the-servers secrets usage`
-   no longer shows either key as `not defined`.
+   no longer shows any of the three keys as `not defined`.
 3. **Add this block under `vars` in `inventories/servers.yml`:**
 
    ```yaml

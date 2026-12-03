@@ -14,7 +14,7 @@ import (
 
 // The recovery bundle holds every secret a lost desk cannot be rebuilt
 // without, in one MMX vault file of its own, recovery_bundle.age in the
-// systems repository, encrypted with a six-word recovery passphrase that
+// systems repository, encrypted with an eight-word recovery passphrase that
 // only the person's password manager keeps. A copy goes into the locked
 // backup bucket at Backblaze, so the bundle outlives the Git host too. The
 // phone code's secret stays out: the emergency codes replace a lost phone.
@@ -99,12 +99,11 @@ func (e *environment) productionKeyFile() string {
 	return filepath.Join(e.home, ".ssh", "production_key")
 }
 
-// recoveryPassphraseWords is how many words the passphrase has. Six words
-// of the 2048 give 66 bits, and MMX's vault (age with scrypt) makes each
+// recoveryPassphraseWords is how many words the passphrase has. Eight words
+// of the 2048 give 88 bits, and MMX's vault (age with scrypt) makes each
 // guess cost a fixed amount of memory and time, so a copy of the bundle at
-// the Git host or Backblaze cannot be opened by guessing. More words would
-// cost the person typing at every recovery for no practical gain.
-const recoveryPassphraseWords = 6
+// the Git host or Backblaze cannot be opened by guessing.
+const recoveryPassphraseWords = 8
 
 func newRecoveryPassphrase() (string, error) {
 	words := make([]string, recoveryPassphraseWords)

@@ -11,7 +11,7 @@ Wants=network-online.target
 # systemd reads the tunnel's token from this root-only file, so the token is
 # on no command line; cloudflared takes it from TUNNEL_TOKEN.
 EnvironmentFile=/etc/cloudflared/tunnel_token.env
-ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --config /etc/cloudflared/config.yml run
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --post-quantum --config /etc/cloudflared/config.yml run
 # cloudflared needs no rights on util01: it runs as a user of its own that
 # systemd makes for each start, with the system read-only.
 DynamicUser=yes

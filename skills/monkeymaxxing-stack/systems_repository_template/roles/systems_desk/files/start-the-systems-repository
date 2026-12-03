@@ -39,6 +39,8 @@ import sys
 REPOSITORY = Path('/home/coding-agent/systems_repository')
 PUBLIC_KEY = Path('/etc/systems-desk/production_key.pub')
 VAULT_PASSPHRASE = Path('/etc/systems-desk/vault-passphrase')
+SERVER_PSK = Path('/etc/systems-desk/wireguard-server-psk')
+LAPTOP_PSKS = Path('/etc/systems-desk/wireguard-laptop-psks.json')
 MMX = '/usr/local/bin/mmx'
 VAULT = 'secrets_vault.age'
 # The coding agent's Git, as its SSH logins get it from sshd (sshd.conf):
@@ -125,6 +127,49 @@ def started():
     return (REPOSITORY/'.git').exists() and git('rev-parse', '--verify', '--quiet', 'HEAD', check=False).returncode == 0
 
 
+def write_root_secret(path, value):
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, 'w') as out:
+        out.write(value + '\n')
+    os.chmod(path, 0o600)
+
+
+def generate_wireguard_psk():
+    while True:
+        raw = secrets.token_bytes(32)
+        if any(raw):
+            return base64.b64encode(raw).decode()
+
+
+def set_vault_key(key, value):
+    saved = subprocess.run([MMX, 'secrets', 'set', key], cwd=REPOSITORY, text=True,
+                           input=value, capture_output=True,
+                           env={**os.environ, 'MMX_VAULT_PASSWORD_FILE': str(VAULT_PASSPHRASE)})
+    if saved.returncode:
+        raise Stop('mmx secrets set %s failed: %s' % (key, (saved.stderr or saved.stdout).strip()))
+
+
+def sync_server_psk_from_vault():
+    """On a desk joining an existing repository (rebuild or new member), once
+    the vault passphrase is installed, extract wireguard_preshared_key into
+    SERVER_PSK if missing so update-this-desks-wireguard-peers can connect."""
+    if SERVER_PSK.exists() or not (REPOSITORY/VAULT).exists():
+        return False
+    if 'wireguard_preshared_key' not in vault_keys():
+        return False
+    read = subprocess.run([MMX, 'secrets', 'pipe-to', 'wireguard_preshared_key', '--', 'cat'],
+                          cwd=REPOSITORY, text=True, capture_output=True,
+                          env={**os.environ, 'MMX_VAULT_PASSWORD_FILE': str(VAULT_PASSPHRASE)})
+    if read.returncode:
+        raise Stop('mmx secrets pipe-to wireguard_preshared_key failed: %s' % (read.stderr or read.stdout).strip())
+    psk = read.stdout.strip()
+    if psk:
+        write_root_secret(SERVER_PSK, psk)
+        say('Installed %s from %s.' % (SERVER_PSK, VAULT))
+        return True
+    return False
+
+
 def main(arguments):
     if arguments not in ([], ['--dryrun']):
         raise Stop('Usage: start-the-systems-repository [--dryrun]')
@@ -141,6 +186,8 @@ def main(arguments):
         if not VAULT_PASSPHRASE.exists():
             raise Stop('%s has commits, but %s is missing. A systems desk that joins a team\'s repository gets the team\'s vault '
                        'passphrase from the recovery bundle.' % (REPOSITORY, VAULT_PASSPHRASE))
+        if not dryrun and sync_server_psk_from_vault():
+            return 2
         return 0
     if dryrun:
         say('would start the systems repository in %s: the production key into the settings, the vault passphrase, '
@@ -164,13 +211,23 @@ def main(arguments):
     if not VAULT_PASSPHRASE.exists():
         write_the_vault_passphrase()
         say('Made the vault passphrase, %s, readable by root and the buttons only.' % VAULT_PASSPHRASE)
-    if not (REPOSITORY/VAULT).exists() or 'mmx_vault_passphrase' not in vault_keys():
-        saved = subprocess.run([MMX, 'secrets', 'set', 'mmx_vault_passphrase'], cwd=REPOSITORY, text=True,
-                               input=VAULT_PASSPHRASE.read_text().strip(), capture_output=True,
-                               env={**os.environ, 'MMX_VAULT_PASSWORD_FILE': str(VAULT_PASSPHRASE)})
-        if saved.returncode:
-            raise Stop('mmx secrets set mmx_vault_passphrase failed: %s' % (saved.stderr or saved.stdout).strip())
+    existing = set(vault_keys()) if (REPOSITORY/VAULT).exists() else set()
+    if 'mmx_vault_passphrase' not in existing:
+        set_vault_key('mmx_vault_passphrase', VAULT_PASSPHRASE.read_text().strip())
         say('Made the vault, %s, which holds its own passphrase as mmx_vault_passphrase.' % VAULT)
+    if 'wireguard_preshared_key' not in existing:
+        psk = SERVER_PSK.read_text().strip() if SERVER_PSK.exists() else generate_wireguard_psk()
+        if not SERVER_PSK.exists():
+            write_root_secret(SERVER_PSK, psk)
+        set_vault_key('wireguard_preshared_key', psk)
+        say('Made the server WireGuard preshared key, saved in %s and %s.' % (SERVER_PSK, VAULT))
+    elif not SERVER_PSK.exists():
+        sync_server_psk_from_vault()
+    if 'systems_desk_laptop_wireguard_preshared_keys' not in existing and LAPTOP_PSKS.is_file():
+        laptop_psks_text = LAPTOP_PSKS.read_text().strip()
+        if laptop_psks_text and laptop_psks_text != '{}':
+            set_vault_key('systems_desk_laptop_wireguard_preshared_keys', laptop_psks_text)
+            say('Saved this systems desk\'s laptop WireGuard preshared keys in %s.' % VAULT)
     # Root wrote the vault and the settings; the checkout stays the coding agent's.
     subprocess.run(['chown', '-R', '--no-dereference', 'coding-agent:coding-agent', '--', str(REPOSITORY)], check=True)
 

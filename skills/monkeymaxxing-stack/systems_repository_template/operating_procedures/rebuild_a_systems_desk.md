@@ -167,10 +167,17 @@ inventory's real addresses, and the next unused desk name.
    umask 077
    # LAPTOP_WIREGUARD_PUBLIC_KEY: the laptop's wireguard_public_key under the desk's allowed_laptops.
    laptop_public_key='LAPTOP_WIREGUARD_PUBLIC_KEY'
-   # jq reads the key as its first input line (`input`), so the key is never in a variable or on a command line.
+   # Reuse the surviving laptop's PresharedKey from ~/.config/doubleshell/desk01.conf,
+   # or generate a fresh one for a replacement laptop:
+   #   ~/.local/bin/doubleshell create-preshared-key > /tmp/desk02-preshared-key
+   sed -nE 's/^[[:space:]]*PresharedKey[[:space:]]*=[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' \
+     ~/.config/doubleshell/desk01.conf > /tmp/desk02-preshared-key
+   # jq reads the desk private key on stdin (`input`) and the laptop preshared key from the mode-0600 file,
+   # so neither secret appears in a variable or process argv.
    bundle_item desk_wireguard_private_key \
-     jq -Rn --arg laptop_public_key "$laptop_public_key" \
-     '{private_key:input, private_ip:"10.20.9.1", peers:[{public_key:$laptop_public_key, allowed_ips:["10.20.10.1/32"]}]}' |
+     jq -Rn --arg laptop_public_key "$laptop_public_key" --rawfile psk /tmp/desk02-preshared-key \
+     '{private_key:input, private_ip:"10.20.9.1",
+       peers:[{public_key:$laptop_public_key, preshared_key:($psk | rtrimstr("\n")), allowed_ips:["10.20.10.1/32"]}]}' |
      ./server_management_scripts/render_server_first_boot > /tmp/desk02-first-boot.yml
    ```
 
@@ -192,7 +199,9 @@ inventory's real addresses, and the next unused desk name.
     **Check:** the provider lists `desk02`, `desk02.vars.provider_server_id`
     holds its ID, and the first-boot file is empty.
 11. **Write the laptop's way in,** as chapter 3's step 3 says, with
-    `desk02` in place of `desk01` in every name: `desk02.conf`, the SSH
+    `desk02` in place of `desk01` in every name: `~/.config/doubleshell/desk02.conf`
+    (mode `0600`, reading `PresharedKey` from `/tmp/desk02-preshared-key`, then
+    clearing and deleting `/tmp/desk02-preshared-key`), the SSH
     entries `desk02`, `desk02-agent`, `desk02-lock`,
     `desk02-secrets` and `desk02-update`, and
     `~/.ssh/desk02_known_hosts`. Use the lost desk's
@@ -322,7 +331,31 @@ inventory's real addresses, and the next unused desk name.
     `util01` is down, use the desk's own button:
     `sudo -n -u servers-mmx run-mmx-on-the-servers run every_server --connection ssh_only`.
     **Check:** the run ends without failed work.
-20. **Join monitoring.** Once `util01` runs, the person types
+20. **Join monitoring.** If this rebuild used a replacement laptop with a
+    fresh laptop preshared key (such as after a lost or stolen laptop), first
+    merge `/etc/systems-desk/wireguard-laptop-psks.json` into
+    `systems_desk_laptop_wireguard_preshared_keys` in `secrets_vault.age`
+    (and remove the old laptop's public key entry) on `desk02`, then publish
+    `secrets_vault.age`:
+
+    ```sh
+    # On desk02, as the person (only when the laptop changed; never runs mmx as root).
+    # Replace OLD_LAPTOP_PUB with the lost laptop's key, or omit del(...).
+    work=$(mktemp -d) && (
+      set -euo pipefail
+      umask 077
+      cd "$work"
+      cp /home/coding-agent/systems_repository/secrets_vault.age .
+      sudo install -o "$USER" -m 0600 /etc/systems-desk/vault-passphrase "$work/vault-passphrase"
+      sudo install -o "$USER" -m 0600 /etc/systems-desk/wireguard-laptop-psks.json "$work/laptop-psks.json"
+      MMX_VAULT_PASSWORD_FILE="$work/vault-passphrase" mmx secrets pipe-to --vault secrets_vault.age systems_desk_laptop_wireguard_preshared_keys -- sh -c 'cat > "$1"' _ "$work/vault.json"
+      jq -s '(.[0] * .[1]) | del(."OLD_LAPTOP_PUB")' "$work/vault.json" "$work/laptop-psks.json" > "$work/merged.json"
+      MMX_VAULT_PASSWORD_FILE="$work/vault-passphrase" mmx secrets set --vault secrets_vault.age --replace systems_desk_laptop_wireguard_preshared_keys < "$work/merged.json"
+      sudo install -o coding-agent -g coding-agent -m 0644 secrets_vault.age /home/coding-agent/systems_repository/
+    ) && rm -rf "$work"
+    ```
+
+    Once `util01` runs (and any vault update above is published), the person types
     `ssh desk02-update` and a phone code. The update prints a one-line summary
     and applies the desk playbook, which adds the desk to MMWatchdog.
     **Check:** the desk appears in the MMWatchdog fleet.

@@ -19,7 +19,8 @@ var templateKeys = []string{
 	"pgbackrest_b2_write_key_id", "pgbackrest_repository_cipher_passphrase", "pushover_application_token",
 	"shop_R2_ACCESS_KEY_ID", "shop_SECRET_KEY_BASE", "shop_STRIPE_API_KEY", "shop_database_password",
 	"staging_shop_SECRET_KEY_BASE", "staging_shop_STRIPE_API_KEY",
-	"staging_shop_database_password", "util01_provider_api_token", "a_key_of_the_teams_own",
+	"staging_shop_database_password", "systems_desk_laptop_wireguard_preshared_keys", "util01_provider_api_token",
+	"wireguard_preshared_key", "a_key_of_the_teams_own",
 }
 
 // stripeSecret is an app secret from an outside service, as the coding agent
@@ -142,7 +143,13 @@ func TestSecretsSkipsSavedKeysMakesRandomOnesAndPushesASignedCommit(t *testing.T
 	if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(h.vault.values["mmhotline_signing_secret_of_the_fleet_hub"]) {
 		t.Errorf("the fleet hub's signing secret is not 64 hexadecimal characters")
 	}
-	for _, key := range []string{"mmx_vault_passphrase", "database_moving_in_relay_admin_password", "a_key_of_the_teams_own", "shop_R2_ACCESS_KEY_ID"} {
+	if psk := h.vault.values["wireguard_preshared_key"]; !regexp.MustCompile(`^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$`).MatchString(psk) || psk == "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" {
+		t.Errorf("wireguard_preshared_key = %q, want a 32-byte non-zero standard base64 WireGuard key", psk)
+	}
+	if copiedIntoTheBundle["wireguard_preshared_key"] {
+		t.Errorf("wireguard_preshared_key must not be duplicated into recovery_bundle.age")
+	}
+	for _, key := range []string{"mmx_vault_passphrase", "systems_desk_laptop_wireguard_preshared_keys", "database_moving_in_relay_admin_password", "a_key_of_the_teams_own", "shop_R2_ACCESS_KEY_ID"} {
 		if _, ok := h.vault.values[key]; ok {
 			t.Errorf("%s belongs to another command but was made here", key)
 		}

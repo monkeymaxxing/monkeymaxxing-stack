@@ -154,16 +154,22 @@ class DeskWireGuardFile(unittest.TestCase):
 
     def rendered(self, server_peers):
         laptops = inventory()['nodes']['desk01']['vars']['allowed_laptops']
+        laptop_psks = json.dumps({laptop['wireguard_public_key']: key('laptop-psk-' + laptop['laptop_name']) for laptop in laptops})
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as temporary:
             root = Path(temporary)
             (root/'inventories').mkdir()
             (root/'playbooks').mkdir()
             (root/'mmx_project_settings.yml').write_text(json.dumps(dict(project_name='render_test', default_inventory='servers')))
             (root/'inventories/servers.yml').write_text(json.dumps(dict(nodes={'desk01': {'address': '127.0.0.1', 'vars': dict(
-                private_ip='10.20.9.1', wireguard_listen_port=51820, allowed_laptops=laptops, server_peers=server_peers)}})))
+                private_ip='10.20.9.1', wireguard_listen_port=51820, allowed_laptops=laptops,
+                server_peers=server_peers, laptop_psks=laptop_psks)}})))
             template = (T/'roles/systems_desk/files/wireguard_wg0.conf').read_text()
             self.assertIn('.node_tasks.read_this_desks_server_peers.content', template)
-            template = template.replace('.node_tasks.read_this_desks_server_peers.content', '.vars.server_peers').replace('.inputs', '.vars')
+            self.assertIn('.node_tasks.read_this_desks_laptop_preshared_keys.content', template)
+            template = (template
+                        .replace('.node_tasks.read_this_desks_server_peers.content', '.vars.server_peers')
+                        .replace('.node_tasks.read_this_desks_laptop_preshared_keys.content', '.vars.laptop_psks')
+                        .replace('.inputs', '.vars'))
             (root/'source.template').write_text(template)
             (root/'playbooks/render.yml').write_text(json.dumps(dict(fleet_stages=[dict(id='render', nodes='all', node_tasks=[
                 dict(id='render', file=dict(path='/tmp/rendered', template='source.template', permissions_mode='0600'))])])))
@@ -173,14 +179,17 @@ class DeskWireGuardFile(unittest.TestCase):
 
     def test_the_file_keeps_the_laptops_above_the_line_and_the_server_peers_below_it(self):
         peers = PEERS.server_peers(inventory(), LAPTOP_KEYS, LAPTOP_ADDRESSES)
-        server_peers = PEERS.server_peers_file('0123abc', peers, 51820)
+        server_psk = key('fleet-psk')
+        server_peers = PEERS.server_peers_file('0123abc', peers, 51820, server_psk)
         text = self.rendered(server_peers)
         self.assertIn(PEERS.SERVER_PEERS_LINE + '\n', text)
         self.assertIn('Address = 10.20.9.1/16\nListenPort = 51820\n', text)
         above, below = text.split(PEERS.SERVER_PEERS_LINE, 1)
         self.assertEqual(PEERS.peer_sections(above), [(key('desk01-laptop'), 'desk01-laptop')])
+        self.assertIn('PresharedKey = %s\n' % key('laptop-psk-desk01-laptop'), above)
         self.assertEqual(sorted(name for _, name in PEERS.peer_sections(below)), sorted(name for name, _, _ in peers.values()))
-        self.assertIn('[Peer]\n# app001\nPublicKey = %s\nEndpoint = 203.0.113.11:51820\nAllowedIPs = 10.20.1.1/32\n' % key('app001'), below)
+        self.assertIn('[Peer]\n# app001\nPublicKey = %s\nPresharedKey = %s\nEndpoint = 203.0.113.11:51820\nAllowedIPs = 10.20.1.1/32\n'
+                      % (key('app001'), server_psk), below)
         self.assertIn('PostUp = test ! -s /etc/systems-desk/wireguard-server-peers.conf || '
                       'wg addconf %i /etc/systems-desk/wireguard-server-peers.conf\n', above)
         # A new desk, before the coding agent first runs the command.
@@ -196,14 +205,19 @@ class TheWholeCommand(unittest.TestCase):
         root = Path(self.directory.name)
         self.server_peers, self.wg0 = root/'wireguard-server-peers.conf', root/'wg0.conf'
         self.notrack_addresses = root/'wireguard-notrack-addresses.nft'
+        self.server_psk_file = root/'wireguard-server-psk'
+        self.server_psk = key('fleet-psk')
+        self.server_psk_file.write_text(self.server_psk + '\n')
+        self.server_psk_file.chmod(0o600)
         old = {'app001': ('10.20.1.1', '203.0.113.11'), 'oldapp': ('10.20.1.7', '203.0.113.17')}
-        old_peers = PEERS.server_peers_file('old', {key(n): (n, ip, public) for n, (ip, public) in old.items()}, 443)
+        old_peers = PEERS.server_peers_file('old', {key(n): (n, ip, public) for n, (ip, public) in old.items()}, 443, self.server_psk)
         self.wg0.write_text('[Interface]\nAddress = 10.20.9.1/16\n\n[Peer]\n# desk01-laptop\nPublicKey = %s\nAllowedIPs = 10.20.10.1/32\n\n%s\n%s'
                             % (key('desk01-laptop'), PEERS.SERVER_PEERS_LINE, old_peers))
-        self.running = {key('desk01-laptop'): ('(none)', '10.20.10.1/32'),
-                        key('app001'): ('203.0.113.11:443', '10.20.1.1/32'),
-                        key('oldapp'): ('203.0.113.17:443', '10.20.1.7/32')}
+        self.running = {key('desk01-laptop'): (key('laptop-psk'), '(none)', '10.20.10.1/32'),
+                        key('app001'): (self.server_psk, '203.0.113.11:443', '10.20.1.1/32'),
+                        key('oldapp'): (self.server_psk, '203.0.113.17:443', '10.20.1.7/32')}
         self.calls = []
+        self.psk_files_seen = []
         self.inventory = json.dumps(inventory())
 
     def tearDown(self):
@@ -214,9 +228,14 @@ class TheWholeCommand(unittest.TestCase):
         if arguments[1:] == ['show', 'wg0', 'public-key']:
             return subprocess.CompletedProcess(arguments, 0, key('desk01') + '\n', '')
         if arguments[1:] == ['show', 'wg0', 'dump']:
-            lines = ['private\tpublic\t443\toff'] + ['%s\t(none)\t%s\t%s\t0\t0\t0\toff' % (k, e, a) for k, (e, a) in self.running.items()]
+            lines = ['private\tpublic\t443\toff'] + ['%s\t%s\t%s\t%s\t0\t0\t0\toff' % (k, p, e, a) for k, (p, e, a) in self.running.items()]
             return subprocess.CompletedProcess(arguments, 0, '\n'.join(lines) + '\n', '')
         if arguments[1:3] == ['set', 'wg0']:
+            self.assertNotIn(self.server_psk, arguments)
+            if 'preshared-key' in arguments:
+                psk_path = Path(arguments[arguments.index('preshared-key') + 1])
+                self.assertEqual(oct(psk_path.stat().st_mode & 0o777), '0o600')
+                self.psk_files_seen.append((psk_path, psk_path.read_text().strip()))
             return subprocess.CompletedProcess(arguments, 0, '', '')
         if arguments[0] == PEERS.NFT:
             return subprocess.CompletedProcess(arguments, 0, '', '')
@@ -226,6 +245,7 @@ class TheWholeCommand(unittest.TestCase):
         out = io.StringIO()
         with patch.object(PEERS, 'SERVER_PEERS', self.server_peers), patch.object(PEERS, 'WG0_CONF', self.wg0), \
                 patch.object(PEERS, 'NOTRACK_ADDRESSES', self.notrack_addresses), \
+                patch.object(PEERS, 'SERVER_PSK', self.server_psk_file), \
                 patch.object(PEERS, 'fetch_the_pushed_inventory', lambda: ('abc123', self.inventory)), \
                 patch.object(PEERS.os, 'geteuid', lambda: 0), patch.object(PEERS.subprocess, 'run', self.wg), \
                 patch.dict(sys.modules, {'yaml': JSON_AS_YAML}), contextlib.redirect_stdout(out):
@@ -233,17 +253,25 @@ class TheWholeCommand(unittest.TestCase):
         return out.getvalue()
 
     def test_it_adds_new_servers_removes_gone_ones_and_keeps_the_laptops(self):
-        self.running[key('app001')] = ('203.0.113.11:51820', '10.20.1.1/32')  # already current
+        self.running[key('app001')] = (self.server_psk, '203.0.113.11:51820', '10.20.1.1/32')  # already current
         said = self.press()
         sets = [call for call in self.calls if call[1:3] == ['set', 'wg0']]
         self.assertIn([PEERS.WG, 'set', 'wg0', 'peer', key('oldapp'), 'remove'], sets)
-        self.assertIn([PEERS.WG, 'set', 'wg0', 'peer', key('db01'), 'endpoint', '203.0.113.21:51820', 'allowed-ips', '10.20.2.1/32'], sets)
+        db01_calls = [call for call in sets if key('db01') in call]
+        self.assertEqual(len(db01_calls), 1, db01_calls)
+        self.assertEqual(db01_calls[0][:6], [PEERS.WG, 'set', 'wg0', 'peer', key('db01'), 'preshared-key'])
+        self.assertEqual(db01_calls[0][7:], ['endpoint', '203.0.113.21:51820', 'allowed-ips', '10.20.2.1/32'])
+        self.assertTrue(self.psk_files_seen)
+        for psk_path, value in self.psk_files_seen:
+            self.assertEqual(value, self.server_psk)
+            self.assertFalse(psk_path.exists())
         self.assertFalse(any(key('desk01-laptop') in call or key('app001') in call for call in sets), sets)
         self.assertIn('Removed: oldapp (10.20.1.7/32).', said)
         self.assertIn('Added: db01 (10.20.2.1).', said)
         self.assertTrue(said.startswith('Pushed main commit abc123.\n'), said)
         written = self.server_peers.read_text()
         self.assertIn('pushed main commit abc123', written)
+        self.assertIn('PresharedKey = ' + self.server_psk, written)
         self.assertNotIn('oldapp', written)
         self.assertEqual(oct(self.server_peers.stat().st_mode & 0o777), '0o600')
 
@@ -254,7 +282,10 @@ class TheWholeCommand(unittest.TestCase):
         # at once, so the pair is untracked before the next wg0 reload.
         self.press()
         sets = [call for call in self.calls if call[1:3] == ['set', 'wg0']]
-        self.assertIn([PEERS.WG, 'set', 'wg0', 'peer', key('app001'), 'endpoint', '203.0.113.11:51820', 'allowed-ips', '10.20.1.1/32'], sets)
+        app001_calls = [call for call in sets if key('app001') in call]
+        self.assertEqual(len(app001_calls), 1, app001_calls)
+        self.assertEqual(app001_calls[0][:6], [PEERS.WG, 'set', 'wg0', 'peer', key('app001'), 'preshared-key'])
+        self.assertEqual(app001_calls[0][7:], ['endpoint', '203.0.113.11:51820', 'allowed-ips', '10.20.1.1/32'])
         self.assertNotIn(':443', self.server_peers.read_text())
         added = [call for call in self.calls if call[0] == PEERS.NFT]
         self.assertEqual(len(added), 1, added)
@@ -268,6 +299,49 @@ class TheWholeCommand(unittest.TestCase):
         self.assertIn('203.0.113.11', added[0][6])
         self.assertNotIn('203.0.113.17', added[0][6])  # oldapp is gone from the inventory
 
+    def test_adding_or_changing_psk_on_existing_peer_is_not_skipped(self):
+        # Every server peer already has the current endpoint and AllowedIPs,
+        # except app001 has (none) and db01 has an older PSK.
+        self.running = {key('desk01-laptop'): (key('laptop-psk'), '(none)', '10.20.10.1/32')}
+        for k, (name, ip, public) in PEERS.server_peers(inventory(), LAPTOP_KEYS, LAPTOP_ADDRESSES).items():
+            psk = '(none)' if name == 'app001' else (key('old-psk') if name == 'db01' else self.server_psk)
+            self.running[k] = (psk, '%s:51820' % public, '%s/32' % ip)
+        said = self.press()
+        sets = [call for call in self.calls if call[1:3] == ['set', 'wg0']]
+        updated_keys = [call[4] for call in sets]
+        self.assertEqual(sorted(updated_keys), sorted([key('app001'), key('db01')]))
+        self.assertIn('Changed: app001 (10.20.1.1).', said)
+        self.assertIn('Changed: db01 (10.20.2.1).', said)
+        for psk_path, value in self.psk_files_seen:
+            self.assertEqual(value, self.server_psk)
+            self.assertFalse(psk_path.exists())
+
+    def test_missing_server_psk_allowed_only_when_no_server_peers_exist(self):
+        self.server_psk_file.unlink()
+        with self.assertRaises(PEERS.Stop) as stopped:
+            self.press()
+        self.assertIn('is missing', str(stopped.exception))
+        self.assertFalse(self.server_peers.exists())
+        # With zero server peers (initial desk bootstrap), missing PSK succeeds.
+        desk_only = inventory()
+        desk_only['nodes'] = {'desk01': desk_only['nodes']['desk01']}
+        desk_only['groups'] = {'systems_desks': {'nodes': ['desk01']}, 'database_restore_servers': {'nodes': []}}
+        self.inventory = json.dumps(desk_only)
+        self.running = {key('desk01-laptop'): (key('laptop-psk'), '(none)', '10.20.10.1/32')}
+        self.calls = []
+        self.press()
+        self.assertTrue(self.server_peers.exists())
+        self.assertEqual(PEERS.peer_sections(self.server_peers.read_text()), [])
+
+    def test_invalid_or_all_zero_server_psk_is_refused(self):
+        for bad in ('not-a-key', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='):
+            with self.subTest(bad=bad):
+                self.server_psk_file.write_text(bad + '\n')
+                with self.assertRaises(PEERS.Stop) as stopped:
+                    self.press()
+                self.assertIn('WireGuard preshared key', str(stopped.exception))
+                self.assertFalse(self.server_peers.exists())
+
     def test_the_port_comes_from_the_inventory_and_a_missing_one_is_refused(self):
         servers = inventory()
         del servers['vars']['wireguard_listen_port']
@@ -278,9 +352,9 @@ class TheWholeCommand(unittest.TestCase):
         self.assertFalse(self.server_peers.exists())
 
     def test_a_second_run_changes_nothing_and_says_so(self):
-        self.running = {key('desk01-laptop'): ('(none)', '10.20.10.1/32')}
+        self.running = {key('desk01-laptop'): (key('laptop-psk'), '(none)', '10.20.10.1/32')}
         for k, (name, ip, public) in PEERS.server_peers(inventory(), LAPTOP_KEYS, LAPTOP_ADDRESSES).items():
-            self.running[k] = ('%s:51820' % public, '%s/32' % ip)
+            self.running[k] = (self.server_psk, '%s:51820' % public, '%s/32' % ip)
         said = self.press()
         self.assertIn('No change', said)
         self.assertFalse([call for call in self.calls if call[1:3] == ['set', 'wg0']])
@@ -331,9 +405,15 @@ class TheDeskPlaybooksForm(unittest.TestCase):
         root = Path(self.directory.name)
         self.server_peers, self.wg0 = root/'wireguard-server-peers.conf', root/'wg0.conf'
         self.notrack_addresses = root/'wireguard-notrack-addresses.nft'
+        self.server_psk_file = root/'wireguard-server-psk'
+        self.server_psk = key('fleet-psk')
+        self.server_psk_file.write_text(self.server_psk + '\n')
+        self.server_psk_file.chmod(0o600)
         # An earlier version's wg0.conf: laptop and server peers, no server-peers line.
         self.wg0.write_text('[Interface]\nAddress = 10.20.9.1/16\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.20.10.1/32\n\n'
                             '[Peer]\nPublicKey = %s\nAllowedIPs = 10.20.1.1/32\n' % (key('desk01-laptop'), key('app001')))
+        self.desk_locked = Path(self.directory.name, 'locked')
+        self.desk_locked.write_text('locked\n')
         self.wg0_before = self.wg0.read_text()
         self.calls = []
         self.inventory = json.dumps(inventory())
@@ -355,6 +435,8 @@ class TheDeskPlaybooksForm(unittest.TestCase):
         out = io.StringIO()
         with patch.object(PEERS, 'SERVER_PEERS', self.server_peers), patch.object(PEERS, 'WG0_CONF', self.wg0), \
                 patch.object(PEERS, 'NOTRACK_ADDRESSES', self.notrack_addresses), \
+                patch.object(PEERS, 'SERVER_PSK', self.server_psk_file), \
+                patch.object(PEERS, 'DESK_LOCKED', self.desk_locked), \
                 patch.object(PEERS, 'fetch_the_pushed_inventory', self.fetch), \
                 patch.object(PEERS.os, 'geteuid', lambda: 0), patch.object(PEERS.subprocess, 'run', self.wg), \
                 patch.dict(sys.modules, {'yaml': JSON_AS_YAML}), contextlib.redirect_stdout(out):
@@ -368,7 +450,8 @@ class TheDeskPlaybooksForm(unittest.TestCase):
         self.assertIn('pushed main commit abc123', written)
         expected = PEERS.server_peers(inventory(), LAPTOP_KEYS, LAPTOP_ADDRESSES)
         self.assertEqual(sorted(name for _, name in PEERS.peer_sections(written)), sorted(name for name, _, _ in expected.values()))
-        self.assertIn('[Peer]\n# app001\nPublicKey = %s\nEndpoint = 203.0.113.11:51820\nAllowedIPs = 10.20.1.1/32\n' % key('app001'), written)
+        self.assertIn('[Peer]\n# app001\nPublicKey = %s\nPresharedKey = %s\nEndpoint = 203.0.113.11:51820\nAllowedIPs = 10.20.1.1/32\n'
+                      % (key('app001'), self.server_psk), written)
         self.assertEqual(oct(self.server_peers.stat().st_mode & 0o777), '0o600')
         self.assertEqual(self.wg0.read_text(), self.wg0_before)
         self.assertIn('abc123', said)
@@ -432,13 +515,34 @@ class TheDeskPlaybooksForm(unittest.TestCase):
             self.press()
         self.assertIn('allowed_laptops as JSON', str(stopped.exception))
 
+    def test_an_unlocked_rebuilt_desk_defers_server_peers_until_the_psk_is_restored(self):
+        self.server_psk_file.unlink()
+        self.desk_locked.unlink()
+        code, said = self.press()
+        self.assertEqual(code, 0)
+        self.assertFalse(self.server_peers.exists())
+        self.assertIn('not installed yet on this unlocked systems desk', said)
+
+    def test_a_locked_desk_still_refuses_when_the_server_psk_is_missing(self):
+        self.server_psk_file.unlink()
+        with self.assertRaises(PEERS.Stop) as stopped:
+            self.press()
+        self.assertIn('wireguard-server-psk', str(stopped.exception))
+
 
 class Wiring(unittest.TestCase):
     def test_the_desk_role_installs_the_command_and_lets_the_coding_agent_run_it_without_arguments(self):
         role = (T/'roles/systems_desk/main.yml').read_text()
         self.assertIn('source: files/update-this-desks-wireguard-peers', role)
         self.assertIn(r'coding-agent ALL=(root) NOPASSWD: /usr/local/bin/update-this-desks-wireguard-peers \"\"\n', role)
+        self.assertIn('source: files/render-server-first-boot-with-server-psk', role)
+        self.assertIn(r'coding-agent ALL=(root) NOPASSWD: /usr/local/bin/render-server-first-boot-with-server-psk \"\"\n', role)
         self.assertIn('template: files/wireguard_wg0.conf', role)
+        read_server_peers = role[role.index('- id: read_this_desks_server_peers'):role.index('- id: seed_this_desks_laptop_preshared_keys_from_first_boot')]
+        self.assertIn('content_is_secret: true', read_server_peers)
+        self.assertNotIn('content_is_secret: false', read_server_peers)
+        read_laptop_psks = role[role.index('- id: read_this_desks_laptop_preshared_keys'):role.index('- id: join_the_wireguard_network')]
+        self.assertIn('content_is_secret: true', read_laptop_psks)
 
     def test_the_desk_playbook_fills_the_server_peers_before_it_rewrites_wg0(self):
         role = (T/'roles/systems_desk/main.yml').read_text()

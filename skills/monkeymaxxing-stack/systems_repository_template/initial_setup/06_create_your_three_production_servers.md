@@ -158,13 +158,16 @@ app, `db01` for its data, and `util01` for the system tools. After chapter
    `vars.private_ip`. Use addresses inside the chosen `vars.wireguard_network`.
 
    Render [server_first_boot.cloud-config.yml](../server_management_scripts/server_first_boot.cloud-config.yml)
-   with `server_management_scripts/render_server_first_boot`, building its
-   `peers` list as steps 2 and 3 of
+   with `sudo -n /usr/local/bin/render-server-first-boot-with-server-psk`,
+   which reads the root-only `/etc/systems-desk/wireguard-server-psk` and
+   injects the fleet preshared key into every peer so `coding-agent` never
+   reads the preshared key. Build its `peers` list as steps 2 and 3 of
    [Enroll a server before the first MMX run](../server_management_scripts/README.md#enroll-a-server-before-the-first-mmx-run)
    say: every systems desk in `groups.systems_desks.nodes`, plus `util01`
    for every server other than `util01`. `util01`'s first-boot peers
    contain only the systems desks.
-   Pass the rendered data to the provider once through a private temporary
+   Pipe `$private_key` on stdin (never `jq --arg`) so no secret appears in
+   process `argv`. Pass the rendered data to the provider once through a private temporary
    file outside Git, with mode `0600`. Remove the rendered file immediately
    after the provider accepts the data. Keep no setup-machine copy.
 
@@ -184,11 +187,11 @@ app, `db01` for its data, and `util01` for the system tools. After chapter
    public_key=$(printf '%s' "$private_key" | wg pubkey)
    first_boot=$(mktemp)
    trap ': > "$first_boot"; rm -f -- "$first_boot"' EXIT
-   jq -n --arg private_key "$private_key" \
-     '{private_key: $private_key, private_ip: "10.20.0.1",
+   printf '%s\n' "$private_key" | jq -Rs \
+     '{private_key: rtrimstr("\n"), private_ip: "10.20.0.1",
        peers: [{public_key: "DESK01_WIREGUARD_PUBLIC_KEY", allowed_ips: ["10.20.9.1/32"],
                 endpoint: "203.0.113.91:51820", persistent_keepalive: 25}]}' |
-     ./server_management_scripts/render_server_first_boot > "$first_boot"
+     sudo -n /usr/local/bin/render-server-first-boot-with-server-psk > "$first_boot"
    unset private_key
    printf 'util01 WireGuard public key: %s\n' "$public_key"
    ./server_management_scripts/create_a_server_at_the_provider --server-name util01 \

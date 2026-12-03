@@ -63,7 +63,7 @@ servers over SSH. Then follow this page.
    >
    > It asks two things, one at a time:
    >   1. Your servers' console password. Type it from the item  Shared root console password  in your password manager.
-   >   2. Your new recovery passphrase, six words, shown once, exactly as it shows: small letters, one space between words. Save it in your password manager as your company's recovery passphrase, in place of the old one, then type it back.
+   >   2. Your new recovery passphrase, eight words, shown once, exactly as it shows: small letters, one space between words. Save it in your password manager as your company's recovery passphrase, in place of the old one, then type it back.
    > Then it saves the new recovery bundle by itself. Tell me "done" when it says  Go back to your coding agent.
 
    Ask for "done" here: `wait-for-the-setup` ends at once on a desk whose

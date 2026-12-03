@@ -13,6 +13,10 @@
 inputs:
   everyone_locked_out_except_desk: {type: string, default: ""}
   wireguard_listen_port: {type: integer, required: true}   # from inventories/servers.yml
+  wireguard_preshared_key:                  # shared 256-bit fleet PSK from secrets_vault.age
+    type: string
+    secret: true
+    required: true
   database_moving_in: {type: mapping, default: {}}
   # false on every server; files/unattended_upgrades.conf also serves the desk.
   is_systems_desk: {type: boolean, default: false}
@@ -234,6 +238,7 @@ node_tasks:
       inventory_nodes: "{{ .inputs.inventory_nodes }}"
       inventory_groups: "{{ .inputs.inventory_groups }}"
       wireguard_listen_port: "{{ .inputs.wireguard_listen_port }}"
+      wireguard_preshared_key: "{{ .inputs.wireguard_preshared_key }}"
       wireguard_peer_names: "{{ .inputs.wireguard_peer_names }}"
       root_ssh_public_keys: "{{ .inputs.root_ssh_public_keys }}"
       triage_ssh_public_key: "{{ .inputs.triage_ssh_public_key }}"
@@ -403,6 +408,19 @@ node_tasks:
     apt_package:
       packages:
         - {name: wireguard-tools, version: newest_when_first_installed}
+  - id: remove_old_database_moving_in_wireguard_preshared_key
+    when: {equals: ["{{ .inputs.database_moving_in }}", {}]}
+    file:
+      path: /etc/wireguard/database-moving-in.psk
+      state: absent
+  - id: read_database_moving_in_wireguard_preshared_key
+    when:
+      all:
+        - not: {equals: ["{{ .inputs.database_moving_in }}", {}]}
+        - "{{ .inputs.peers_with_the_database_moving_in }}"
+    read_file:
+      path: /etc/wireguard/database-moving-in.psk
+      content_is_secret: true
   - id: join_the_wireguard_network
     wireguard_interface:
       name: wg0

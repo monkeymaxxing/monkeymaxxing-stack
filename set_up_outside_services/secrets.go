@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -42,13 +43,14 @@ const (
 )
 
 type secretPlan struct {
-	Key       string
-	Kind      secretKind
-	What      string // shown to the person, such as "the Pushover application's token"
-	Why       string
-	Where     string // where the person makes it: a page link and the clicks
-	Length    int    // randomSecret: mmx secrets add-random --length
-	HexLength int
+	Key         string
+	Kind        secretKind
+	What        string // shown to the person, such as "the Pushover application's token"
+	Why         string
+	Where       string // where the person makes it: a page link and the clicks
+	Length      int    // randomSecret: mmx secrets add-random --length
+	HexLength   int
+	Base64Bytes int // randomSecret: standard base64 of this many random non-zero bytes (e.g. 32 for WireGuard PSK)
 	// App and Variable name an app's secret from an outside service, which
 	// save-a-key checks with CheckedWith, and secrets shows with its Steps.
 	App, Variable string
@@ -238,7 +240,7 @@ func madeElsewhere(key string) string {
 		return "set-up-outside-services cloudflare"
 	case strings.Contains(key, "_b2_"), strings.HasPrefix(key, "mmhotline_backup_"):
 		return "set-up-outside-services backblaze"
-	case key == "mmx_vault_passphrase":
+	case key == "mmx_vault_passphrase", key == "systems_desk_laptop_wireguard_preshared_keys":
 		return "your coding agent, when it set up your systems desk"
 	case strings.HasPrefix(key, "database_moving_in_"):
 		return "Move a database into the Stack, only while a database moves in"
@@ -339,6 +341,8 @@ func secretsPlan(s systemSettings) []secretPlan {
 			Why: "pgBackRest encrypts every backup with it. The recovery bundle keeps a copy."},
 		{Key: "mmhotline_signing_secret_of_the_fleet_hub", What: "the fleet hub's signing secret",
 			Why: "The fleet hub signs MMWatchdog's alerts with it, so MMHotline takes alerts only from your servers.", HexLength: 64},
+		{Key: "wireguard_preshared_key", What: "the servers' WireGuard preshared key",
+			Why: "Every server and systems desk mixes this 256-bit symmetric key into its WireGuard handshakes.", Base64Bytes: 32},
 	}
 	for _, environment := range environments {
 		for _, name := range apps {
@@ -587,7 +591,7 @@ func planKeys(plan []secretPlan) string {
 // others are made inside MMX, so their value never passes through here.
 func saveRandomSecret(saved *savedKeys, item secretPlan) error {
 	if !copiedIntoTheBundle[item.Key] {
-		return saveRandom(saved, item.Key, item.Length, item.HexLength)
+		return saveRandom(saved, item.Key, item.Length, item.HexLength, item.Base64Bytes)
 	}
 	value, err := randomText(item.Length)
 	if err != nil {
@@ -611,9 +615,23 @@ func randomText(length int) (string, error) {
 }
 
 // saveRandom makes a random value that nobody sees: MMX's add-random, or,
-// for a reader that needs hexadecimal characters, a value made here and
-// handed to MMX on standard input.
-func saveRandom(saved *savedKeys, key string, length, hexLength int) error {
+// for a reader that needs hexadecimal characters or standard base64 bytes
+// (such as a 32-byte WireGuard preshared key), a value made here and handed
+// to MMX on standard input.
+func saveRandom(saved *savedKeys, key string, length, hexLength, base64Bytes int) error {
+	if base64Bytes > 0 {
+		random := make([]byte, base64Bytes)
+		zero := make([]byte, base64Bytes)
+		for {
+			if _, err := rand.Read(random); err != nil {
+				return err
+			}
+			if !bytes.Equal(random, zero) {
+				break
+			}
+		}
+		return saved.save(key, base64.StdEncoding.EncodeToString(random))
+	}
 	if hexLength == 0 {
 		return saved.addRandom(key, length)
 	}

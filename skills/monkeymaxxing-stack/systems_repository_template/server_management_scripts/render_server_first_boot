@@ -29,8 +29,12 @@ settings=$(jq -ces '
   .peers |= (to_entries | map(
     ("peers[" + (.key | tostring) + "]") as $path | .value |
     require_field($path; type == "object") |
-    only_fields($path + "."; ["public_key", "allowed_ips", "endpoint", "persistent_keepalive"]) |
+    only_fields($path + "."; ["public_key", "preshared_key", "allowed_ips", "endpoint", "persistent_keepalive"]) |
     require_field($path + ".public_key"; .public_key | wireguard_key) |
+    if has("preshared_key") then
+      require_field($path + ".preshared_key"; .preshared_key |
+        wireguard_key and . != "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    else . end |
     require_field($path + ".allowed_ips"; .allowed_ips | type == "array" and length > 0 and
       all(.[]; matches("\\A[0-9A-Fa-f.:]+/[0-9]{1,3}\\z"))) |
     if has("endpoint") then
@@ -45,7 +49,9 @@ settings=$(jq -ces '
 private_key=$(jq -r .private_key <<< "$settings")
 private_ip=$(jq -r .private_ip <<< "$settings")
 peers=$(jq -r '.peers[] |
-  "[Peer]\nPublicKey = " + .public_key + "\nAllowedIPs = " + (.allowed_ips | join(", ")) +
+  "[Peer]\nPublicKey = " + .public_key +
+  (if has("preshared_key") then "\nPresharedKey = " + .preshared_key else "" end) +
+  "\nAllowedIPs = " + (.allowed_ips | join(", ")) +
   (if has("endpoint") then "\nEndpoint = " + .endpoint else "" end) +
   (if has("persistent_keepalive") then "\nPersistentKeepalive = " + (.persistent_keepalive | tostring) else "" end) + "\n"
 ' <<< "$settings")

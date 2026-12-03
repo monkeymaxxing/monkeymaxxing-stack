@@ -354,10 +354,17 @@ func TestAMissingBundleItemTheVaultHoldsNamesItsRotation(t *testing.T) {
 // its ends. A copy that differs only in capital letters or spaces is
 // refused with a message that says so, because MMX would refuse it later.
 func TestTheRecoveryPassphraseScreenWantsTheExactPassphrase(t *testing.T) {
+	generated, err := newRecoveryPassphrase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if words := strings.Fields(generated); len(words) != 8 {
+		t.Fatalf("newRecoveryPassphrase() has %d words, want 8", len(words))
+	}
 	h := newHarness(t, false, false)
 	h.e.clearScreen = func() {}
-	passphrase := "apple banana cherry delta echo fox"
-	typed := []string{"apple  banana  cherry  delta  echo  fox", "Apple banana cherry delta echo fox", "  " + passphrase + " "}
+	passphrase := "apple banana cherry delta echo fox grape hazel"
+	typed := []string{"apple  banana  cherry  delta  echo  fox  grape  hazel", "Apple banana cherry delta echo fox grape hazel", "  " + passphrase + " "}
 	h.e.prompt = func(string) (string, error) {
 		answer := typed[0]
 		typed = typed[1:]

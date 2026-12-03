@@ -76,6 +76,10 @@ elif name == 'ssh':
     target = next(a for a in args if a.startswith('root@'))
     if 'wg' in args:
         assert args[:4] == ['-F', 'ssh/config', 'root@10.20.0.1', 'wg'], args
+        if 'allowed-ips' in args:
+            assert 'preshared-key' in args and '/dev/stdin' in args, args
+            assert sys.stdin.read().strip() == os.environ['WIREGUARD_PRESHARED_KEY']
+            assert os.environ['WIREGUARD_PRESHARED_KEY'] not in args
     elif 'StrictHostKeyChecking=accept-new' in args:
         with open('ssh/known_hosts', 'a') as file:
             file.write(target[5:] + ' ssh-ed25519 new-host-key\n')
@@ -234,8 +238,12 @@ class ReplaceFailedServers(unittest.TestCase):
         env = {}
         for item in task['arguments']:
             if item['field'].startswith('shell.env.'):
+                name = item['field'][10:]
                 value = item['value']
-                env[item['field'][10:]] = value if isinstance(value, str) else json.dumps(value) if value is not None else 'stand-in token'
+                if value is None:
+                    env[name] = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=' if name == 'WIREGUARD_PRESHARED_KEY' else 'stand-in token'
+                else:
+                    env[name] = value if isinstance(value, str) else json.dumps(value)
         env['SYSTEMS_REPOSITORY_SSH_URL'] = str(self.origin)
         for key, value in settings.items():
             if key in ('SERVER_WORK', 'GROWTH_LIMITS'):
@@ -327,7 +335,7 @@ class ReplaceFailedServers(unittest.TestCase):
         result, commands = self.run_program([node('app001', 'silent', 120), node('db01')])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         wireguard_peer = next(c for c in commands if c[0] == 'ssh' and 'allowed-ips' in c)
-        self.assertEqual(wireguard_peer[-4:], ['peer', NEW_KEY, 'allowed-ips', '10.20.1.2/32'])
+        self.assertEqual(wireguard_peer[-6:], ['peer', NEW_KEY, 'preshared-key', '/dev/stdin', 'allowed-ips', '10.20.1.2/32'])
 
     def test_a_server_the_hub_does_not_list_is_never_a_target(self):
         result, commands = self.run_program([node('db01')])

@@ -112,6 +112,7 @@ fleet_stages:
       - role: everyone_locked_out
         inputs:
           wireguard_listen_port: "{{ .vars.wireguard_listen_port }}"
+          wireguard_preshared_key: "{{ .secrets.wireguard_preshared_key }}"
           everyone_locked_out_except_desk: "{{ .vars.everyone_locked_out_except_desk }}"
           inventory_nodes: "{{ .inventory.nodes }}"
           inventory_groups: "{{ .inventory.groups }}"

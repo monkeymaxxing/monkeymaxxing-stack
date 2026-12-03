@@ -5,7 +5,8 @@
 # Both source this file from Bash with set -euo pipefail, as the mmhotline
 # user, with repository set to util01's copy of the systems repository and
 # SERVER_IMAGE, UTIL01_SSH_KEY_NAME, UTIL01_PRIVATE_IP,
-# UTIL01_PUBLIC_IPV4_ADDRESS and UTIL01_WIREGUARD_PUBLIC_KEY in the env.
+# UTIL01_PUBLIC_IPV4_ADDRESS, UTIL01_WIREGUARD_PUBLIC_KEY and
+# WIREGUARD_PRESHARED_KEY in the env.
 # The SSH and WireGuard commands read ssh/config and ssh/known_hosts from the
 # current directory, a copy of the systems repository, as MMX does.
 # README.md, "Enroll a server before the first MMX run", gives the reasons
@@ -13,16 +14,21 @@
 
 # Makes a new WireGuard key pair in memory and writes the first-boot data for
 # a server at PRIVATE_IP that peers with PEERS_JSON (a JSON list of peer
-# objects) to FIRST_BOOT_FILE, mode 0600, and the public key to
-# PUBLIC_KEY_FILE. The private key leaves memory only inside the first-boot
-# data, which the caller removes right after the create.
+# objects, each receiving WIREGUARD_PRESHARED_KEY via stdin) to
+# FIRST_BOOT_FILE, mode 0600, and the public key to PUBLIC_KEY_FILE. The
+# private key and preshared key stay out of process argv and leave memory only
+# inside the first-boot data, which the caller removes right after the create.
 write_the_first_boot_data() {
   local private_ip=$1 peers_json=$2 first_boot_file=$3 public_key_file=$4 private_key
+  [ -n "${WIREGUARD_PRESHARED_KEY:-}" ] || { echo 'WIREGUARD_PRESHARED_KEY is missing' >&2; return 1; }
   ( umask 077
     private_key=$(wg genkey)
     printf '%s\n' "$private_key" | wg pubkey > "$public_key_file"
-    printf '%s\n' "$private_key" | jq -Rs --arg private_ip "$private_ip" --argjson peers "$peers_json" \
-      '{private_key:rtrimstr("\n"),private_ip:$private_ip,peers:$peers}' | \
+    printf '%s\n%s\n' "$private_key" "$WIREGUARD_PRESHARED_KEY" | \
+      jq -Rn --arg private_ip "$private_ip" --argjson peers "$peers_json" \
+        'input as $private_key | input as $preshared_key |
+         {private_key:$private_key,private_ip:$private_ip,
+          peers:($peers | map(. + {preshared_key:$preshared_key}))}' | \
       "$repository/server_management_scripts/render_server_first_boot" > "$first_boot_file" )
 }
 
@@ -66,7 +72,9 @@ destroy_the_owned_server() {
 # holds util01's node lock, so root SSH makes only this one change, without
 # nesting an MMX job on util01.
 add_a_runtime_peer_on_util01() {
-  ssh -F ssh/config "root@$UTIL01_PRIVATE_IP" wg set wg0 peer "$1" allowed-ips "$2/32"
+  [ -n "${WIREGUARD_PRESHARED_KEY:-}" ] || { echo 'WIREGUARD_PRESHARED_KEY is missing' >&2; return 1; }
+  printf '%s\n' "$WIREGUARD_PRESHARED_KEY" | \
+    ssh -F ssh/config "root@$UTIL01_PRIVATE_IP" wg set wg0 peer "$1" preshared-key /dev/stdin allowed-ips "$2/32"
 }
 remove_the_runtime_peer_on_util01() {
   ssh -F ssh/config "root@$UTIL01_PRIVATE_IP" wg set wg0 peer "$1" remove

@@ -93,8 +93,12 @@ class AddAnAppServerForTheLoad(unittest.TestCase):
         env = {}
         for item in task['arguments']:
             if item['field'].startswith('shell.env.'):
+                name = item['field'][10:]
                 value = item['value']
-                env[item['field'][10:]] = value if isinstance(value, str) else json.dumps(value) if value is not None else 'stand-in token'
+                if value is None:
+                    env[name] = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=' if name == 'WIREGUARD_PRESHARED_KEY' else 'stand-in token'
+                else:
+                    env[name] = value if isinstance(value, str) else json.dumps(value)
         env['SYSTEMS_REPOSITORY_SSH_URL'] = str(self.origin)
         for key, value in settings.items():
             if key in ('GROWTH_LIMITS', 'APPS', 'APPS_CONNECT_THROUGH_PGBOUNCER'):

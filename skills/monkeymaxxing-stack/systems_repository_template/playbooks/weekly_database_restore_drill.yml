@@ -333,3 +333,4 @@ fleet_stages:
             APPS: "{{ .vars.apps }}"
             UPLOADS_BUCKET: "{{ .vars.backups.uploads_bucket }}"
             SERVER_PROVIDER_API_TOKEN: "{{ .secrets.util01_provider_api_token }}"
+            WIREGUARD_PRESHARED_KEY: "{{ .secrets.wireguard_preshared_key }}"

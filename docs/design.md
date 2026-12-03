@@ -1145,7 +1145,14 @@ commands, real Git, and real `mmx validate`.
   starts with the one tunnel token in the vault
   (`apps_cloudflare_tunnel_token`, written to
   `/etc/cloudflared/tunnel_token.env`), and the tunnel is locally managed:
-  its routes are in `/etc/cloudflared/config.yml` from the repository. A
+  its routes are in `/etc/cloudflared/config.yml` from the repository.
+  Every `cloudflared` unit (the apps and staging connectors in
+  `roles/tunnel_connector_and_caddy/main.yml` and `util01`'s tunnel in
+  `roles/util_server/files/cloudflared.service`) passes `--post-quantum`
+  while keeping the default `protocol: auto`, so the connector negotiates
+  post-quantum hybrid key exchange with Cloudflare's edge (Cloudflare may
+  later make post-quantum the default or retire `--post-quantum`, at which
+  point the flag can be dropped). A
   new load-balancer server is one more replica of the tunnel, as `lb03`
   was in a test run on real servers, so `util01` needs no Cloudflare token for it.
   Cloudflare's documentation says the replicas of one tunnel share it, a
@@ -1985,16 +1992,27 @@ table gives:
 
 The template `roles/every_server/files/wireguard_wg0.conf` writes a
 `[Peer]` section for each name in `wireguard_peer_names`: `PublicKey` from
-the peer's `wireguard_public_key`, `Endpoint` its
-`vars.public_ipv4_address:51820`, `AllowedIPs` its `private_ip/32`.
+the peer's `wireguard_public_key`, `PresharedKey` from the vault's shared
+256-bit `wireguard_preshared_key`, `Endpoint` its
+`vars.public_ipv4_address:51820`, `AllowedIPs` its `private_ip/32`. A
+temporary `database_moving_in` peer uses its own separate vault key,
+`database_moving_in_wireguard_preshared_key`, so an outside server never
+holds the fleet preshared key and `inventories/servers.yml` stays free of
+secrets.
 
 **Every systems desk is a production peer.** `groups.systems_desks.nodes`
 names numbered desk nodes. Each node holds `vars.person_unix_username`, `vars.private_ip`,
 `vars.public_ipv4_address`, and `vars.wireguard_public_key`.
 The desk's private address comes from `vars.private_ip_ranges.systems_desks`.
 Production peers include the desk's public endpoint on UDP 51820.
-Only the desk's `vars.allowed_laptops` lists laptop keys and addresses.
-`restore01` remains the exception: the temporary server peers only with `util01`.
+Only the desk's `vars.allowed_laptops` lists laptop keys and addresses, and
+each laptop gets its own independent 256-bit preshared key stored in the
+vault's `systems_desk_laptop_wireguard_preshared_keys` JSON map (keyed by
+laptop `wireguard_public_key`, so removing a lost laptop removes only its
+key and never exposes the server-fleet preshared key on a laptop).
+`restore01` remains the exception: the temporary server peers only with `util01`,
+using the server-fleet `wireguard_preshared_key` passed over stdin into
+first-boot data and `wg set ... preshared-key /dev/stdin`.
 
 **A desk's peers for the servers follow pushed `main` without the person.** A desk peers with every
 inventory node outside `systems_desks` that has a `wireguard_public_key`, except a node of
@@ -2007,8 +2025,9 @@ desk review asks the person, so the desk review does not write them. The coding 
 `sudo -n update-this-desks-wireguard-peers`, with no arguments, after such a push, at the start of each
 session, and when SSH to a server times out. The command is root-owned and installed by the desk review.
 It fetches pushed `main` as `servers-mmx`, with the desk's agent relay and with Git hooks off, reads only
-`inventories/servers.yml` as data, writes `/etc/systems-desk/wireguard-server-peers.conf`, and sets the same
-peers on the running `wg0` with `wg set`, so open sessions to other peers keep working. It refuses, naming the
+`inventories/servers.yml` as data and the root-only `/etc/systems-desk/wireguard-server-psk` (`0600`), writes
+`/etc/systems-desk/wireguard-server-peers.conf` (`0600`, `root:root`, with `PresharedKey` on every peer), and sets the same
+peers on the running `wg0` with `wg set` (comparing the preshared key field of `wg show wg0 dump` as well as endpoint and allowed IPs, and passing `preshared-key` through a mode-`0600` temporary file rather than `argv`), so open sessions to other peers keep working. It refuses, naming the
 server and the value, a key that is not WireGuard's 44-character form, a private address outside
 `wireguard_network` or inside the desks' or the laptops' block, a public address that is not IPv4, a node
 name that is not a plain server name, two servers with one key or one address, and a key that is this desk's
@@ -2017,10 +2036,16 @@ intruder who can push there must not be able to cut the person off from their de
 or a desk's address, or write anything into `wg0` but a server peer. A server on the desk's peer list reaches
 only the desk's WireGuard port: the desk's firewall admits SSH on `wg0` only from its laptops.
 
+When the coding agent on a desk creates a server (during initial setup, adding a server, or rebuilding `util01`),
+it pipes the first-boot JSON (without any preshared key) into `sudo -n /usr/local/bin/render-server-first-boot-with-server-psk`.
+That root-owned helper reads `/etc/systems-desk/wireguard-server-psk`, injects the fleet preshared key into each peer,
+and renders the validated cloud-config directly so `coding-agent` never reads the preshared key and no secret appears in process `argv`.
+
 One writer for each part of the desk's `wg0`: the desk review writes the interface and the laptop peers, from
 `roles/systems_desk/files/wireguard_wg0.conf`; the command writes the server peers. MMX's `wireguard_interface`
 makes the running interface match its file, and its reload removes peers that are not in the file, so the
-desk's template reads the command's file with `read_file` and copies the server peers below a fixed line;
+desk's template reads the command's file with `read_file` (`content_is_secret: true`, so MMX never logs or
+stores preshared keys in run history) and copies the server peers below a fixed line;
 a desk review therefore keeps them. Its `PostUp` line loads the command's newest file when `wg0` starts,
 such as after a reboot.
 
@@ -2493,6 +2518,9 @@ gives it.
 | `pushover_application_token`, `mmwatchdog_pushover_user_or_group_key` | `util01`: the push app. The fleet hub on `util01` names the push app as the destination for the alert that `util01` went silent, and passes the push app's settings, with `pushover_application_token` and `mmwatchdog_pushover_user_or_group_key`, to the hub-outage alerters in its fleet settings. The hub-outage alerters send that alert to the group of everyone who may be on call, because the fleet hub is silent with `util01`; MMHotline sends everyone's alerts with the same application token (`sending_services.pushover` in `mmhotline_settings.yml`), so the token's name belongs to neither program |
 | `mmhotline_triage_agent_credential`, `mmhotline_down_alarm_cloudflare_api_token`, `mmhotline_status_page_r2_access_key_id`, `mmhotline_status_page_r2_secret_access_key`, `mmhotline_signing_secret_of_the_fleet_hub` | `util01`: MMX renders the systems repository's `mmhotline_settings.yml` into `/etc/mmhotline/mmhotline_settings.yml`, which MMHotline reads. `mmhotline_triage_agent_credential` supplies the triage agent's API key or subscription token. `mmhotline_down_alarm_cloudflare_api_token` supplies the MMHotline-down alarm's Cloudflare token. `mmhotline_status_page_r2_access_key_id` and `mmhotline_status_page_r2_secret_access_key` supply the status page's R2 credentials. The fleet hub signs alerts and check-ins with `mmhotline_signing_secret_of_the_fleet_hub`, which MMHotline also reads |
 | `shared_root_console_password_hash` | every normal server: the shared console root password hash |
+| `wireguard_preshared_key` | every normal server, every systems desk (`/etc/systems-desk/wireguard-server-psk`), and `util01`'s server-creation playbooks: the shared 256-bit WireGuard preshared key between servers and desks (not duplicated in `recovery_bundle.age`, which already holds `mmx_vault_passphrase`) |
+| `systems_desk_laptop_wireguard_preshared_keys` | every systems desk (`/etc/systems-desk/wireguard-laptop-psks.json`): JSON map from each allowed laptop's `wireguard_public_key` to its independent 256-bit WireGuard preshared key |
+| `database_moving_in_wireguard_preshared_key` | only while `vars.database_moving_in` is non-empty, the servers that peer with `database_moving_in`: a separate 256-bit preshared key for the temporary migration link |
 | `mmx_vault_passphrase` | `util01`: the vault's own passphrase, for MMX's runs there |
 | `util01_provider_api_token` | `util01`: its own token at the server provider, for the restore drill's `restore01` |
 | `pgbackrest_b2_read_only_key_id`, `pgbackrest_b2_read_only_application_key`, with `pgbackrest_repository_cipher_passphrase` | the server in `database_restore_servers`: a key that can only read the production bucket |
@@ -5100,7 +5128,7 @@ it. The agent says what the window shows before the person opens it, and
 waits for it with `wait-for-the-setup`.
 
 **The recovery passphrase shows as MMX needs it.** The screen shows the
-six words with one space between them, as the bundle is encrypted, and
+eight words with one space between them, as the bundle is encrypted, and
 the type-back takes only that exact text, apart from spaces at its ends.
 A copy that differs only in capitals or spaces is refused with a message
 that says so. Reason: MMX opens the bundle only with the exact
@@ -5153,7 +5181,7 @@ the bundle as it makes them, and the lock refuses to finish while an item
 is missing. Reason: with the accounts split over several commands, a
 bundle written at the end could miss an item without warning. The recovery bundle,
 `recovery_bundle.age`, is an MMX vault file of its own, made with
-`mmx secrets set --vault`, encrypted with six words from the BIP39 list (66
+`mmx secrets set --vault`, encrypted with eight words from the BIP39 list (88
 bits; age's scrypt makes guessing a copy at the Git host or Backblaze too
 costly). It holds the vault passphrase, the production private key, the
 desk's WireGuard private key, the console password, the phone code's
@@ -5396,7 +5424,12 @@ Reasons for each list:
   Litestream sends no upload checksum (checked with 0.5.18: B2 answers "Content-MD5 OR x-amz-checksum- HTTP header required"), which B2 requires in a locked
   bucket. It gets the same lifecycle rule (`backups.keep_prior_file_versions_in_buckets_for_days`),
   so the copies Litestream removes leave the bucket after that period instead
-  of costing storage forever.
+  of costing storage forever. **Post-quantum trade-off (verified 2026-12-03):**
+  Backblaze B2 (`s3.us-west-001.backblazeb2.com`) currently negotiates
+  classical `X25519` TLS and Litestream `0.5.x` uploads `mmhotline.db`
+  unencrypted (without client-side encryption). We accept this temporarily to
+  preserve continuous WAL freshness and provider separation from Cloudflare,
+  and will remove this note once Backblaze B2 enables `X25519MLKEM768`.
 - **No key reads lock settings** (`readBucketRetentions`): the servers never
   need them, and the command checks the locks with the master key.
 
@@ -5962,12 +5995,16 @@ order and the check in the template's [rotate_a_secret.md](../skills/monkeymaxxi
 | MMHotline's: the triage agent's credential, the MMHotline-down alarm's token, the status page's R2 key | nothing: `util01`'s run writes `mmhotline_settings.yml` and runs `mmhotline settings apply`, which tests each changed part first. MMHotline tests the agent with a prompt, the MMHotline-down alarm with an upload and a check-in, and the page with a post. When a test fails, MMHotline keeps the old value, and `util01`'s run fails until the run's retry | `mmhotline settings show`, and each changed part's own test |
 | The fleet hub's signing secret | the fleet hub, in the run's `util_server` stage, before `apply_the_mmhotline_settings` drops the old secret. The rotation takes two commits, because the alert source first lists the new secret beside the old secret, so no alert is refused while the hub moves to the new secret | `mmhotline alert-sources list` names one secret, and a test alert from the hub arrives |
 
-Two secrets are not rotated by the issue, vault, commit, push, verify,
+Three secrets are not rotated by the issue, vault, commit, push, verify,
 revoke steps. `pgbackrest_repository_cipher_passphrase`
 encrypts every backup and archived WAL file in the bucket, so a new
 passphrase would read none of the bucket's files. When the passphrase may
 have leaked, the B2 keys are rotated, because the passphrase alone reads
-nothing. The vault passphrase changes with `mmx secrets passwd`, in the
+nothing. `wireguard_preshared_key` is not rotated in place over `wg0`:
+changing one side's preshared key first drops the tunnel, and MMX's 2-minute
+safety rollback reverts that peer before the rest of the fleet can switch,
+so rotating it takes replacing servers or a coordinated maintenance cutover.
+The vault passphrase changes with `mmx secrets passwd`, in the
 template's [Adding or removing a person](../skills/monkeymaxxing-stack/systems_repository_template/operating_procedures/add_or_remove_a_team_member.md#adding-or-removing-a-person).
 
 ## Later steps

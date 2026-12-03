@@ -596,6 +596,30 @@ fleet_stages:
           inventory_nodes: "{{ .inventory.nodes }}"
           apps: "{{ .vars.apps }}"
           apps_connect_through_pgbouncer: "{{ .vars.apps_connect_through_pgbouncer.production }}"
+  # Installs the separate migration WireGuard preshared key only while
+  # database_moving_in is non-empty, on the pools that peer with the old
+  # database. Keeping this at the top level with a vars-only when means MMX
+  # never requires database_moving_in_wireguard_preshared_key in ordinary
+  # runs, and --only-fleet-stages every_server keeps zero stage-output
+  # dependencies.
+  - id: write_database_moving_in_wireguard_preshared_key
+    nodes: [app_servers, jobs_servers, database_servers]
+    when: {not: {equals: ["{{ .vars.database_moving_in }}", {}]}}
+    on_node_failure: stop_run
+    node_tasks:
+      - id: ensure_wireguard_directory_for_migration_psk
+        directory:
+          path: /etc/wireguard
+          owner: root
+          group: root
+          permissions_mode: "0700"
+      - id: write_the_database_moving_in_wireguard_preshared_key
+        file:
+          path: /etc/wireguard/database-moving-in.psk
+          content: "{{ .secrets.database_moving_in_wireguard_preshared_key }}\n"
+          owner: root
+          group: root
+          permissions_mode: "0600"
   # Load-balancer servers, a later step (operating_procedures/add_load_balancer_servers.md, "Adding load-balancer
   # servers"). When
   # tunnel_connector_and_caddy_run_only_on_the_load_balancer_servers is true,
@@ -787,6 +811,7 @@ fleet_stages:
       - role: every_server
         inputs:
           wireguard_listen_port: "{{ .vars.wireguard_listen_port }}"
+          wireguard_preshared_key: "{{ .secrets.wireguard_preshared_key }}"
           everyone_locked_out_except_desk: "{{ .vars.everyone_locked_out_except_desk }}"
           database_moving_in: "{{ .vars.database_moving_in }}"
           is_app_server: "{{ .vars.is_app_server }}"

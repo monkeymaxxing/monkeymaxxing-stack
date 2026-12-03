@@ -72,3 +72,4 @@ fleet_stages:
             UTIL01_PRIVATE_IP: "{{ .inventory.nodes.util01.vars.private_ip }}"
             UTIL01_PUBLIC_IPV4_ADDRESS: "{{ .inventory.nodes.util01.vars.public_ipv4_address }}"
             SERVER_PROVIDER_API_TOKEN: "{{ .secrets.util01_provider_api_token }}"
+            WIREGUARD_PRESHARED_KEY: "{{ .secrets.wireguard_preshared_key }}"

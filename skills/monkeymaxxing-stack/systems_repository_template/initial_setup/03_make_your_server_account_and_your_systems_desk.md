@@ -436,6 +436,10 @@ repository's name, including paths inside quoted SSH commands.
    reuse the app's Git key or a production key for desk login.
    Run `~/.local/bin/doubleshell create-wireguard-key`. The command saves
    `~/.config/doubleshell/wireguard_private_key` and prints the public key.
+   Generate an independent 256-bit preshared key for this laptop with
+   `(umask 077 && mkdir -p ~/example-setup && ~/.local/bin/doubleshell create-preshared-key > ~/example-setup/desk01-preshared-key)`.
+   Each laptop gets its own preshared key, separate from the server-fleet
+   preshared key that the desk generates later.
    Replace `desk01.vars.allowed_laptops` in `inventories/servers.yml` with
    the laptop's `laptop_name`, the printed `wireguard_public_key`,
    `private_ip: 10.20.10.1`, and `ssh_public_key` from
@@ -446,8 +450,9 @@ repository's name, including paths inside quoted SSH commands.
 
    **Tell the person:** no message, because the person does nothing.
 
-   **Check:** `~/.ssh/desk01.pub` and
-   `~/.config/doubleshell/wireguard_private_key` exist, and
+   **Check:** `~/.ssh/desk01.pub`,
+   `~/.config/doubleshell/wireguard_private_key`, and
+   `~/example-setup/desk01-preshared-key` (mode `0600`) exist, and
    `desk01.vars.allowed_laptops` holds the laptop.
 
 2. **Create the desk.** First register `~/.ssh/desk01.pub` with the
@@ -456,9 +461,10 @@ repository's name, including paths inside quoted SSH commands.
    the block below once, as one command, because the desk's private key
    lives only in shell memory and your shell keeps no variables from one
    command to the next. The block creates the desk's WireGuard pair with
-   `doubleshell create-server-wireguard-key`, renders the first-boot data
-   through `server_management_scripts/render_server_first_boot`, prints
-   the desk's public key and never the private key, creates the desk with
+   `doubleshell create-server-wireguard-key`, pipes both the private key
+   and `~/example-setup/desk01-preshared-key` on stdin (never in process
+   `argv`) through `server_management_scripts/render_server_first_boot`, prints
+   the desk's public key and never the private key or preshared key, creates the desk with
    the provider guide's create command, and clears the private first-boot
    file whether the provider accepts or refuses the request.
 
@@ -473,8 +479,10 @@ repository's name, including paths inside quoted SSH commands.
    desk_keys=$(~/.local/bin/doubleshell create-server-wireguard-key)
    # LAPTOP_WIREGUARD_PUBLIC_KEY: the public key that create-wireguard-key printed in step 1.
    laptop_public_key='LAPTOP_WIREGUARD_PUBLIC_KEY'
-   printf '%s' "$desk_keys" | jq --arg laptop_public_key "$laptop_public_key" \
-     '{private_key, private_ip:"10.20.9.1", peers:[{public_key:$laptop_public_key, allowed_ips:["10.20.10.1/32"]}]}' |
+   { printf '%s\n' "$desk_keys"; jq -Rs 'rtrimstr("\n")' ~/example-setup/desk01-preshared-key; } |
+     jq -s --arg laptop_public_key "$laptop_public_key" \
+     '{private_key:.[0].private_key, private_ip:"10.20.9.1",
+       peers:[{public_key:$laptop_public_key, preshared_key:.[1], allowed_ips:["10.20.10.1/32"]}]}' |
      ./server_management_scripts/render_server_first_boot > "$first_boot"
    desk_public_key=$(printf '%s' "$desk_keys" | jq -r .public_key)
    unset desk_keys
@@ -514,11 +522,10 @@ repository's name, including paths inside quoted SSH commands.
    and `~/example-setup/desk01-first-boot.yml` is empty.
 
 3. **The laptop's way in.** Write `~/.config/doubleshell/desk01.conf`
-   with your write tool, as the following block. The file holds no secret:
-   it has no `PrivateKey` line, so doubleshell reads the laptop's private
-   key from `~/.config/doubleshell/wireguard_private_key`. Replace the
-   desk's public key and the documentation public address with the actual
-   values:
+   with mode `0600` (so the laptop's preshared key stays private to the
+   laptop's user, without printing it into the chat). It has no
+   `PrivateKey` line, so doubleshell still reads the laptop's private key
+   from `~/.config/doubleshell/wireguard_private_key`. Its shape is:
 
    ```ini
    [Interface]
@@ -526,8 +533,36 @@ repository's name, including paths inside quoted SSH commands.
 
    [Peer]
    PublicKey = DESK_WIREGUARD_PUBLIC_KEY
+   PresharedKey = LAPTOP_WIREGUARD_PRESHARED_KEY
    Endpoint = 203.0.113.91:443
    AllowedIPs = 10.20.9.1/32
+   ```
+
+   Replace the desk's public key and the documentation public address with
+   the actual values, and read `PresharedKey` straight from
+   `~/example-setup/desk01-preshared-key` before removing that temporary file:
+
+   ```sh
+   # On the laptop. Writes ~/.config/doubleshell/desk01.conf (mode 0600) without showing the preshared key.
+   set -euo pipefail
+   umask 077
+   mkdir -p ~/.config/doubleshell
+   {
+     cat <<'EOF'
+   [Interface]
+   Address = 10.20.10.1/32
+
+   [Peer]
+   PublicKey = DESK_WIREGUARD_PUBLIC_KEY
+   EOF
+     printf 'PresharedKey = %s\n' "$(tr -d '[:space:]' < ~/example-setup/desk01-preshared-key)"
+     cat <<'EOF'
+   Endpoint = 203.0.113.91:443
+   AllowedIPs = 10.20.9.1/32
+   EOF
+   } > ~/.config/doubleshell/desk01.conf
+   : > ~/example-setup/desk01-preshared-key
+   rm -f ~/example-setup/desk01-preshared-key
    ```
 
    doubleshell reads the wg-quick format. No laptop VPN interface or

@@ -68,12 +68,18 @@ each term.
       systems desk instead. Keep the public key for step 3. Never put the
       private key in Git, a command argument, a receipt, a log, or a
       persistent setup-machine file.
-   2. Run `server_management_scripts/render_server_first_boot`, with the
-      `peers` list for `util01` and every entry in `systems_desks`, as
-      steps 2 and 3 of
+   2. Render the first-boot cloud-config with the `peers` list for `util01`
+      and every entry in `systems_desks`, as steps 2 and 3 of
       [Enroll a server before the first MMX run](../server_management_scripts/README.md#enroll-a-server-before-the-first-mmx-run)
-      say. For `util01`, omit the server's own peer and include every
-      systems desk. The renderer writes cloud-config on stdout.
+      say (for `util01`, omit the server's own peer and include every
+      systems desk). Pipe `private_key` on stdin (never `jq --arg`):
+      - On a systems desk, omit `preshared_key` and pipe to
+        `sudo -n /usr/local/bin/render-server-first-boot-with-server-psk`,
+        which injects the fleet preshared key from `/etc/systems-desk/wireguard-server-psk`.
+      - On `util01`, inject `WIREGUARD_PRESHARED_KEY` on stdin (as
+        `steps_for_a_server_this_run_creates.bash` does) and pipe to
+        `server_management_scripts/render_server_first_boot`.
+      The renderer writes cloud-config on stdout.
    3. Pass the rendered data once to `create_a_server_at_the_provider`
       with `--first-boot-data`, using the provider's supported stream or a
       private temporary file removed after submission. Supply

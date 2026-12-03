@@ -254,7 +254,9 @@ class ServerConnections(unittest.TestCase):
             root = Path(temporary)
             (root/'inventories').mkdir()
             (root/'playbooks').mkdir()
-            project_vars = dict(inventory_nodes=nodes, wireguard_listen_port=51820, database_moving_in=STATES[state].get('database_moving_in', {}))
+            project_vars = dict(inventory_nodes=nodes, wireguard_listen_port=51820,
+                                wireguard_preshared_key='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=',
+                                database_moving_in=STATES[state].get('database_moving_in', {}))
             (root/'mmx_project_settings.yml').write_text(json.dumps(dict(project_name='render_test', default_inventory='servers', vars=project_vars)))
             servers = {}
             for name, (output, _) in outputs.items():
@@ -262,7 +264,7 @@ class ServerConnections(unittest.TestCase):
                                    peers_with_the_database_moving_in=output['peers_with_the_database_moving_in'])
                 servers[name] = {'address': '127.0.0.1', 'vars': server_vars}
             (root/'inventories/servers.yml').write_text(json.dumps(dict(nodes=servers)))
-            (root/'source.template').write_text((T/'roles/every_server/files/wireguard_wg0.conf').read_text().replace('.inputs', '.vars'))
+            (root/'source.template').write_text((T/'roles/every_server/files/wireguard_wg0.conf').read_text().replace('.inputs', '.vars').replace('.node_tasks', '.vars'))
             (root/'playbooks/render.yml').write_text(json.dumps(dict(fleet_stages=[dict(id='render', nodes='all', node_tasks=[
                 dict(id='render', file=dict(path='/tmp/rendered', template='source.template', permissions_mode='0600'))])])))
             tasks = self.explain(root, 'render')['fleet_stages'][0]['node_tasks']

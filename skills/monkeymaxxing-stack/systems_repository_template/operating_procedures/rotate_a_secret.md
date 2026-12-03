@@ -36,13 +36,14 @@ Then choose the section for the secret you need to replace.
 | The triage agent's credential | `mmhotline_triage_agent_credential` | [The triage agent credential](#the-triage-agent-credential) |
 | The MMHotline-down alarm's check-in token | Not in the vault | [The MMHotline-down alarm check-in token](#the-mmhotline-down-alarm-check-in-token) |
 | The fleet hub's signing secret | `mmhotline_signing_secret_of_the_fleet_hub` | [The fleet hub signing secret](#the-fleet-hub-signing-secret) |
+| The server-fleet WireGuard preshared key | `wireguard_preshared_key` | Not rotated in place over `wg0`: see [Before you start](#before-you-start) |
 | The backup encryption passphrase | `pgbackrest_repository_cipher_passphrase` | Never replace it: see [Before you start](#before-you-start) |
 | The vault's own passphrase | | [Adding or removing a person](add_or_remove_a_team_member.md#adding-or-removing-a-person) |
 | A person's own token or key on a desk | | [Personal desk credentials](#personal-desk-credentials) |
 
 ## Before you start
 
-**Two exceptions:**
+**Three exceptions:**
 
 - Never replace `pgbackrest_repository_cipher_passphrase` with the usual
   issue, vault, commit, push, verify, and revoke steps below.
@@ -52,6 +53,11 @@ Then choose the section for the secret you need to replace.
   backup.
   If `pgbackrest_repository_cipher_passphrase` may have leaked, rotate the
   B2 keys. The passphrase cannot read backups without the B2 keys.
+- `wireguard_preshared_key` is not rotated in place over `wg0`. Changing
+  one side's preshared key first drops the tunnel, and MMX's 2-minute safety
+  rollback reverts that server before the rest of the fleet can switch.
+  Rotate `wireguard_preshared_key` only by replacing servers or during a
+  coordinated maintenance cutover.
 - Change the vault's own passphrase as
   [Replace the vault passphrase and secrets](add_or_remove_a_team_member.md#replace-the-vault-passphrase-and-secrets)
   says.

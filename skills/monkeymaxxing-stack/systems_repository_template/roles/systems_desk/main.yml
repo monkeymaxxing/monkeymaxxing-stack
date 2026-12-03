@@ -446,6 +446,43 @@ node_tasks:
           script: visudo -c -f "$NEW_FILE"
           dryrun: visudo -c -f "$NEW_FILE"
           env: {NEW_FILE: "{{ .new_file.path }}"}
+  # Root-owned helper that renders server first-boot cloud-config with the
+  # fleet WireGuard preshared key from /etc/systems-desk/wireguard-server-psk,
+  # so coding-agent can enroll new servers without reading secrets_vault.age
+  # or the root-only PSK file directly.
+  - id: write_this_desks_wireguard_listen_port_for_first_boot_helper
+    file:
+      path: /etc/systems-desk/wireguard-listen-port
+      content: "{{ .inputs.wireguard_listen_port }}\n"
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: copy_the_reviewed_first_boot_cloud_config_template
+    file:
+      path: /usr/local/lib/systems-desk/server_first_boot.cloud-config.yml
+      source: ../../server_management_scripts/server_first_boot.cloud-config.yml
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: install_the_first_boot_helper_with_server_psk
+    file:
+      path: /usr/local/bin/render-server-first-boot-with-server-psk
+      source: files/render-server-first-boot-with-server-psk
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: allow_the_coding_agent_the_first_boot_helper_without_arguments
+    file:
+      path: /etc/sudoers.d/render-server-first-boot-with-server-psk
+      content: "coding-agent ALL=(root) NOPASSWD: /usr/local/bin/render-server-first-boot-with-server-psk \"\"\n"
+      owner: root
+      group: root
+      permissions_mode: "0440"
+      check_new_file:
+        shell:
+          script: visudo -c -f "$NEW_FILE"
+          dryrun: visudo -c -f "$NEW_FILE"
+          env: {NEW_FILE: "{{ .new_file.path }}"}
   # The coding agent runs the account steps that need a secret only the
   # person holds (a Backblaze key, the Cloudflare link token, a registry
   # token) as root: sudo -n set-up-outside-services from-the-coding-agent
@@ -818,6 +855,15 @@ node_tasks:
         {{ .inputs.person_unix_username }} and run sudo set-up-the-phone-code
         --emergency-codes-to ~/phone-code-emergency-codes, scan the QR code,
         and type a code from your phone. Nothing else changed in this run.
+  - id: keep_the_wireguard_server_psk_root_only
+    when: {path_exists: /etc/systems-desk/wireguard-server-psk}
+    file:
+      path: /etc/systems-desk/wireguard-server-psk
+      content: ""
+      if_file_exists: keep_existing_content
+      owner: root
+      group: root
+      permissions_mode: "0600"
   # The server peers that update-this-desks-wireguard-peers wrote, which
   # wg0's file copies (files/wireguard_wg0.conf says why). Empty on a new
   # desk until the coding agent's checkout holds a commit.
@@ -845,7 +891,37 @@ node_tasks:
       changed_when: {equals: ["{{ .this_node_task.exit_code }}", 2]}
       env: {ALLOWED_LAPTOPS: "{{ .inputs.allowed_laptops }}"}
   - id: read_this_desks_server_peers
-    read_file: {path: /etc/systems-desk/wireguard-server-peers.conf, content_is_secret: false}
+    read_file: {path: /etc/systems-desk/wireguard-server-peers.conf, content_is_secret: true}
+  # During initial laptop bootstrap (before desk_wireguard_preshared_keys runs
+  # from the vault), preserve the laptop preshared key that first boot wrote
+  # into /etc/wireguard/wg0.conf so rewriting wg0.conf keeps the laptop's
+  # connection alive and start-the-systems-repository can save it into the vault.
+  - id: seed_this_desks_laptop_preshared_keys_from_first_boot
+    when: {not: {path_exists: /etc/systems-desk/wireguard-laptop-psks.json}}
+    shell:
+      script: |
+        python3 -I - <<'PYTHON'
+        import json, os, re
+        from pathlib import Path
+        target = Path('/etc/systems-desk/wireguard-laptop-psks.json')
+        wg0 = Path('/etc/wireguard/wg0.conf')
+        psks = {}
+        if wg0.is_file():
+            for section in re.split(r'(?m)^\[Peer\]\s*$', wg0.read_text())[1:]:
+                pub = re.search(r'(?m)^\s*PublicKey\s*=\s*(\S+)', section)
+                psk = re.search(r'(?m)^\s*PresharedKey\s*=\s*(\S+)', section)
+                if pub and psk:
+                    psks[pub.group(1)] = psk.group(1)
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as out:
+            json.dump(psks, out, sort_keys=True)
+            out.write('\n')
+        os.chmod(target, 0o600)
+        PYTHON
+      dryrun: printf 'would seed /etc/systems-desk/wireguard-laptop-psks.json from first-boot /etc/wireguard/wg0.conf\n'
+      output_is_secret: true
+  - id: read_this_desks_laptop_preshared_keys
+    read_file: {path: /etc/systems-desk/wireguard-laptop-psks.json, content_is_secret: true}
   # WireGuard listens on wireguard_listen_port (inventories/servers.yml says
   # why), and the outside world reaches it on UDP 443. The redirect and the
   # desk firewall, which admits the real port, come before the

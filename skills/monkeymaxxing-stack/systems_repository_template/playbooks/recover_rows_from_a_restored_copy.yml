@@ -304,6 +304,7 @@ fleet_stages:
             APPS: "{{ .vars.apps }}"
             INVENTORY_NODES: "{{ .inventory.nodes }}"
             SERVER_PROVIDER_API_TOKEN: "{{ .secrets.util01_provider_api_token }}"
+            WIREGUARD_PRESHARED_KEY: "{{ .secrets.wireguard_preshared_key }}"
             RECOVER_TO: "{{ .vars.recover_to }}"
             READ_BACKUP_BUCKET_AS_OF: "{{ .vars.read_backup_bucket_as_of }}"
             DATABASE_NAME: "{{ .vars.database_name }}"

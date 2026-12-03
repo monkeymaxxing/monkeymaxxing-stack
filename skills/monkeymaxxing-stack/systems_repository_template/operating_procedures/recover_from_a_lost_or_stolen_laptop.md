@@ -39,12 +39,13 @@ explains each term.
 
 ## Steps
 
-1. **Create fresh desk-only login keys on the new laptop:** SSH and
-   WireGuard, as
+1. **Create fresh desk-only login keys on the new laptop:** SSH, WireGuard,
+   and an independent laptop WireGuard preshared key (`doubleshell create-preshared-key`), as
    [chapter 3 (make your server account and your systems desk)](../initial_setup/03_make_your_server_account_and_your_systems_desk.md)
-   describes. Never restore the stolen laptop's desk-login private keys.
-   **Check:** chapter 3's commands print the new public keys. The new keys
-   go into the replacement desk's `allowed_laptops` in step 2.
+   describes. Never restore the stolen laptop's desk-login private keys or preshared key.
+   **Check:** chapter 3's commands print the new public keys and write the new
+   laptop preshared key with mode `0600`. The new public keys go into the
+   replacement desk's `allowed_laptops` in step 2.
 2. **Make a new personal provider token** at the provider's website, with
    the same permissions as in chapter 3. Do this before the rebuild, so
    the rebuild uses the new token, not the old one.
@@ -72,7 +73,9 @@ explains each term.
    - the old desk's production SSH key, desk WireGuard key and vault
      passphrase come from the recovery bundle;
    - the replacement desk's `allowed_laptops` contains only the new
-     laptop's keys;
+     laptop's keys, and step 20 merges the new laptop's preshared key into
+     `systems_desk_laptop_wireguard_preshared_keys` in `secrets_vault.age`
+     and removes the stolen laptop's entry before `ssh desk02-update`;
    - power off the old desk before activating the restored WireGuard
      identity on the replacement desk;
    - step 22 deletes the old desk by the old

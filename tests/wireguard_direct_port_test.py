@@ -49,7 +49,7 @@ class DirectPort(unittest.TestCase):
             (root/'playbooks').mkdir()
             (root/'mmx_project_settings.yml').write_text(json.dumps(dict(project_name='render_test', default_inventory='servers', vars=variables)))
             (root/'inventories/servers.yml').write_text(json.dumps(dict(nodes=nodes or {'app001': {'address': '127.0.0.1', 'vars': {}}})))
-            (root/'source.template').write_text((T/template).read_text().replace('.inputs', '.vars'))
+            (root/'source.template').write_text((T/template).read_text().replace('.inputs', '.vars').replace('.node_tasks', '.vars'))
             (root/'playbooks/render.yml').write_text(json.dumps(dict(fleet_stages=[dict(id='render', nodes='all', node_tasks=[
                 dict(id='render', file=dict(path='/tmp/rendered', template='source.template', permissions_mode='0600'))])])))
             explained = subprocess.run([self.mmx, 'explain', 'render', '--json'], cwd=root, text=True, capture_output=True)
@@ -63,10 +63,16 @@ class DirectPort(unittest.TestCase):
 
     def test_servers_peer_with_servers_and_desks_on_port_51820_never_443(self):
         moving = dict(connections.MOVING)
+        fleet_psk = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE='
+        moving_psk = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI='
         text = self.render('roles/every_server/files/wireguard_wg0.conf', dict(
             inventory_nodes=self.inventory_nodes(), wireguard_listen_port=51820,
+            wireguard_preshared_key=fleet_psk,
+            read_database_moving_in_wireguard_preshared_key={'content': moving_psk + '\n'},
             wireguard_peer_names=[n for n in connections.SERVERS if n != 'app001'],
             database_moving_in=moving, peers_with_the_database_moving_in=True))
+        self.assertIn('PresharedKey = %s\n' % fleet_psk, text)
+        self.assertIn('PresharedKey = %s\n' % moving_psk, text)
         endpoints = re.findall(r'^Endpoint = (\S+)$', text, re.M)
         self.assertEqual(len(endpoints), len(connections.SERVERS) - 1 + 1)
         for name in connections.SERVERS:
