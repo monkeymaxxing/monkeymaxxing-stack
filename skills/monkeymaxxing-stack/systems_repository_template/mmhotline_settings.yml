@@ -1,0 +1,412 @@
+{{- /*
+  MMHotline's settings: the team, its people and who is on call, the alert
+  sources, what the triage agent may do without a person, how alerts reach
+  people, the MMHotline-down alarm, and the status page. This file is an MMX template:
+  util01's run of every_server renders it into
+  /etc/mmhotline/mmhotline_settings.yml, with each secret from the vault,
+  checks it with MMHotline's own mmhotline settings check, and applies it
+  with mmhotline settings apply (playbooks/every_server.yml, the fleet stage
+  mmhotline). The pinned release's settings file reference lists every key:
+  docs/reference/settings-file.md.
+
+  Each secret is a vault key that the file reads as .secrets and the key's
+  name, so a section added here brings its keys, which go into the vault
+  first. A section left out turns its feature off, and MMHotline removes its
+  setup when the file applies. The addresses come from where they are set
+  already: web_url from util01_private_page_host_names in
+  mmx_project_settings.yml, and the alert intake from util01's private_ip in
+  the inventory.
+*/ -}}
+# Managed by MMX from mmhotline_settings.yml in the systems repository.
+# Change mmhotline_settings.yml in the systems repository and push the commit.
+# The coding agent runs every_server on util01 to apply the pushed commit.
+team_name: Example Inc.                     # the company's name, on every page and in alerts
+
+# The pages, at MMHotline's host name behind Cloudflare Access: util01's own
+# tunnel reaches them on the loopback address
+# (roles/util_server/files/cloudflared_config.yml). The alert intake listens
+# on util01's WireGuard address. Every server's MMWatchdog sends signed
+# alerts to the intake. MMHotline uses the alert source's signing secret to
+# check which source sent an alert. Changing web_url, web_listen_address,
+# alert_intake_listen_address, or cloudflare_access restarts MMHotline for a
+# few seconds. The fleet hub sends its alerts again until MMHotline takes
+# them.
+web_url: https://{{ .vars.util01_private_page_host_names.mmhotline }}
+web_listen_address: 127.0.0.1:8480
+alert_intake_listen_address: "{{ .vars.private_ip }}:8484"
+# MMHotline checks each person's Access sign-in itself: in the Cloudflare
+# dashboard, the team domain is under Zero Trust, Settings. The audience tag
+# is the Application Audience (AUD) Tag of the Access application for
+# MMHotline's host name.
+# An audience tag of zeros is a placeholder that refuses every Access
+# sign-in.
+cloudflare_access:
+  team_domain: example.cloudflareaccess.com
+  audience_tag: "0000000000000000000000000000000000000000000000000000000000000000"
+# MMHotline runs fleet_view_command to fill the dashboard's box for each
+# pool with MMWatchdog's fleet view on util01. The command runs through
+# MMHotline's own socket unit as root, with no network and a read-only
+# file system.
+fleet_view_command: [/usr/local/bin/mmwatchdog, fleet, --json]
+
+# Everyone who uses MMHotline, each by the email address their Access
+# sign-in gives. A person left out can no longer sign in, and their contact
+# methods are removed; their history stays. MMHotline refuses to leave out
+# a person who owns a claimed incident or has taken on-call. Each person
+# adds their own contact methods, such as their Pushover user key, on
+# MMHotline's page.
+people:
+  - name: Ana Silva
+    sign_in_email_address: ana@example.com
+    role: administrator
+
+# Who is on call: a weekly rotation, handed over each Monday at 09:00 in the
+# team's time zone. Everyone who goes on call is in people and in the
+# rotation.
+on_call_schedule:
+  # How long MMHotline waits for a claim of an SOS before notifying the
+  # people selected by backup_option.
+  escalate_if_unclaimed_after_minutes: 5
+  schedule_type: weekly_rotation
+  time_zone: Europe/Lisbon
+  handoff_weekday: 1                        # Monday
+  handoff_hour: 9
+  handoff_minute: 0
+  first_start_date: "2026-11-02"            # the Monday that starts the first week
+  rotation_sign_in_email_addresses: [ana@example.com]
+  backup_option: everyone_available         # when nobody claims in time, everyone else who's available
+
+# The programs that send alerts and check in: MMWatchdog's fleet hub on
+# util01, which sends every server's alerts. The fleet hub signs the alerts
+# with the secret in the vault key mmhotline_signing_secret_of_the_fleet_hub.
+# roles/util_server gives the fleet hub the signing secret. The hub sends
+# alerts to MMHotline's alert intake as the source mmwatchdog_fleet_hub,
+# identified by alert_source_id
+# (roles/util_server/files/alert_destinations.yml).
+# While the fleet hub changes from signing with the old secret to signing
+# with the new secret, signing_secrets lists the old and new secrets
+# (operating_guides/rotate_a_secret.md, "The fleet hub signing secret").
+#
+# The hub's source keeps every warning (repeated_warnings: keep_each). The
+# hub sends one alert per finding for the whole fleet, and a later warning
+# that a new server has the finding has the same key and first line as the
+# first one; it must reach the triage agent, never be folded away.
+#
+# mmwatchdog_nodes_while_the_hub_is_down takes the alerts that servers send
+# straight to MMHotline while the fleet hub does not answer
+# (alert_source_for_nodes_sending_without_the_hub in
+# roles/util_server/files/alert_destinations.yml). It folds a repeated
+# warning, one with the same key and first line as an unresolved warning of
+# the last hour, into that warning. Reason: during a hub outage every
+# server sends its own copy of one finding, and thousands of copies would
+# use up MMHotline's 1,000 warnings an hour and refuse unrelated ones.
+# Nothing checks in on it, so warn_after_no_check_in_for_minutes is off;
+# MMHotline expects check-ins only from a source that has sent one, so
+# sos_after_no_check_in_for_minutes is never used; 60 is simply a value
+# MMHotline accepts. It lists the hub's signing secrets. Reason: the joined
+# servers already hold the hub's secret to send straight to MMHotline, so
+# a second secret would protect nothing, and one vault key keeps one
+# rotation; rotate_a_secret.md changes both lists together.
+alert_sources:
+  - alert_source_id: mmwatchdog_fleet_hub
+    name: MMWatchdog fleet hub on util01
+    signing_secrets: [{{ .secrets.mmhotline_signing_secret_of_the_fleet_hub | toJson }}]
+    warn_after_no_check_in_for_minutes: 2
+    sos_after_no_check_in_for_minutes: 5
+    repeated_warnings: keep_each
+  - alert_source_id: mmwatchdog_nodes_while_the_hub_is_down
+    name: Servers sending without the fleet hub
+    signing_secrets: [{{ .secrets.mmhotline_signing_secret_of_the_fleet_hub | toJson }}]
+    warn_after_no_check_in_for_minutes: off
+    sos_after_no_check_in_for_minutes: 60
+    repeated_warnings: fold_by_sender_incident_key_and_first_message_line
+
+# The rules_for_running_agent_playbooks entry servers sets what the triage agent's fixes may
+# do without a person for the inventory named servers. The inventory name
+# servers refers to inventories/servers.yml, which holds every server.
+# mmx_project_settings.yml selects servers with default_inventory.
+# The entry follows the team's one answer,
+# what_the_triage_agent_may_do_without_a_person in mmx_project_settings.yml;
+# change the answer there, never here, so that MMHotline's rules, the reboot
+# check and the triage agent's rules cannot disagree. playbooks/every_server.yml
+# refuses a value other than the three below before it changes anything.
+#   every_fix_waits_for_a_person: the preset permission_for_every_fix.
+#   routine_fixes: the preset routine_fixes_without_permission. Routine fixes
+#     that can't lose data run at once and are reported, such as restarting a
+#     service that failed or freeing disk space. A fix that can cut off a
+#     server, a network, or a name waits for a person's approval. A fix
+#     MMHotline can't recognize from the task modules and arguments also
+#     waits for a person's approval.
+#   routine_fixes_and_server_work: the same preset, plus six playbooks listed
+#     by name that run without a person. A listed playbook takes its listed
+#     rule whatever its tasks do.
+#   With the first two answers, the three playbooks that replace a failed
+#   server are listed too, each waiting for a person, so that one approval
+#   covers the whole replacement. add_an_app_server_for_the_load and
+#   remove_server are not listed then: the preset makes them wait for a
+#   person, and the triage agent does not request them
+#   (triage_agent_rules.md, "Adding and removing app servers with the load").
+#     The preset every_fix_without_permission is never used: it would let any
+#     one-time playbook and any reboot run without a person on every server,
+#     database servers and util01 included.
+# An inventory without an entry in rules_for_running_agent_playbooks fails rules_for_running_agent_playbooks, and every
+# fix there waits for a person.
+rules_for_running_agent_playbooks:
+  servers:
+{{- if eq .vars.what_the_triage_agent_may_do_without_a_person "every_fix_waits_for_a_person" }}
+    preset: permission_for_every_fix
+{{- else }}
+    preset: routine_fixes_without_permission
+{{- end }}
+    # replace_failed_servers creates a new server in place of a failed one,
+    # every_server installs it, and destroy_replaced_servers destroys the
+    # failed server once the new one does its work.
+    playbooks:
+{{- if eq .vars.what_the_triage_agent_may_do_without_a_person "routine_fixes_and_server_work" }}
+    # All three run at once and are reported: a replacement ends an outage.
+    # add_an_app_server_for_the_load and remove_server run after
+    # MMHotline's warning, unless someone presses Stop: neither ends an
+    # outage. Reboots for updates are not the triage agent's work: the
+    # automatic weekly maintenance runs them (automatic_weekly_maintenance
+    # in mmx_project_settings.yml). The triage agent requests
+    # remove_server without server_name, which removes only the app server
+    # the load no longer needs; MMHotline's requests take no variables. The
+    # key its_approval_also_approves_in_the_same_session is left out here:
+    # MMHotline accepts it only with get_permission_then_act.
+    # starts_a_server_replacement marks replace_failed_servers alone: its run
+    # starts the replacement, during which a waiting SOS waits
+    # sos_waits_for_a_server_replacement_minutes (the triage_agent section
+    # below). Adding or removing an app server for the load is no outage, so
+    # neither load playbook carries it.
+      replace_failed_servers: {rule: act_then_report, starts_a_server_replacement: true}
+      every_server: {rule: act_then_report}
+      destroy_replaced_servers: {rule: act_then_report}
+      add_an_app_server_for_the_load: {rule: warn_wait_then_act, warning_wait_minutes: {{ .vars.triage_agent_server_work.minutes_between_the_warning_and_adding_or_removing_an_app_server }}}
+      remove_server: {rule: warn_wait_then_act, warning_wait_minutes: {{ .vars.triage_agent_server_work.minutes_between_the_warning_and_adding_or_removing_an_app_server }}}
+{{- else }}
+    # Each waits for a person, and one approval of replace_failed_servers
+    # also approves every_server and destroy_replaced_servers, once each,
+    # later in the same triage session, so a person woken by an outage
+    # approves once. MMHotline's approval page says so before the click.
+    # every_server and destroy_replaced_servers are listed so the covering
+    # key may name them; without the cover each still waits for a person, as
+    # under the preset. starts_a_server_replacement marks replace_failed_servers:
+    # the replacement starts when its approved run starts, and by then the
+    # approval request has woken the person on call.
+      replace_failed_servers: {rule: get_permission_then_act, approvals_needed: 1, its_approval_also_approves_in_the_same_session: [every_server, destroy_replaced_servers], starts_a_server_replacement: true}
+      every_server: {rule: get_permission_then_act, approvals_needed: 1}
+      destroy_replaced_servers: {rule: get_permission_then_act, approvals_needed: 1}
+{{- end }}
+    # With every answer, apply_set_aside_findings runs at once and is
+    # reported. It installs triage_agent_notes/set_aside_findings.yml on the
+    # fleet hub only, after MMWatchdog validated it, so it only quiets the
+    # exact findings the triage agent wrote down, with its reason, in a file
+    # its own commits may change (triage_agent_rules.md, "Setting a finding
+    # aside"). MMWatchdog never quiets an SOS, and any change to a finding's
+    # package, version, fix or advisory alerts again.
+      apply_set_aside_findings: {rule: act_then_report}
+# A playbook that starts, stops, restarts, or changes one of these waits for
+# a person whatever the rules for running the agent's playbooks say: pgautofailover.service runs the
+# keeper on each database server and the failover monitor on util01. The
+# keeper is pg_autoctl's program that runs Postgres and follows the
+# monitor's instructions (triage_agent_rules.md, "When to hand over").
+services_whose_changes_a_person_must_approve: [pgautofailover.service]
+
+# How MMHotline reaches people: Pushover, with the push app's application
+# token. MMWatchdog sends the hub-outage alerters' alert that util01 stopped
+# reporting directly through Pushover with the application's token.
+# MMHotline refuses to remove a sending service while a contact method uses it.
+sending_services:
+  pushover:
+    application_token: {{ .secrets.pushover_application_token | toJson }}
+
+# MMHotline trusts every commit on origin, the main copy of the systems
+# repository: a bare repository on util01, owned by root, that only the
+# keys in root_ssh_public_keys (mmx_project_settings.yml) can push to.
+# Those keys already log in as root on every server, so a signature on a
+# commit would protect nothing more. Before every MMX run, every triage
+# agent run, and every scheduled job on util01 (roles/util_server),
+# MMHotline moves its copy of the systems repository to the tip of main
+# in the main copy. No commit waits for review.
+# Reason for every_commit_on_origin: MMHotline's other value checks
+# signatures and reviews because its origin may be a Git host on the
+# internet, where anyone who gets into the host could push. Never point the
+# main copy at a Git host with this value. A lock-out leaves this file as
+# it is: the lock-out button stops triage runs and util01's scheduled jobs on
+# util01 itself (roles/everyone_locked_out), so a change of this file needs
+# no key server review.
+systems_repository_commits:
+  trusted_commits: every_commit_on_origin
+
+# The triage agent: Claude Code or Codex, as triage_agent_coding_agent in
+# mmx_project_settings.yml says. roles/util_server installs Claude Code
+# always, and Codex only when triage_agent_coding_agent is codex. Change
+# the coding agent there, never here, so util01 installs the agent that
+# MMHotline runs.
+# credential_type: api_key is an API key (Anthropic's for claude_code,
+# OpenAI's for codex), which belongs to the company's account, never
+# expires, and has its own usage limits. Recommended for both.
+# For claude_code, subscription_token is the token of claude setup-token:
+# billed to one person's Claude plan, valid one year, and dead when that
+# person leaves. For codex, access_token is a Codex access token from a
+# ChatGPT Business or Enterprise workspace, with credential_expires_on:
+# "YYYY-MM-DD" (not a secret; up to 90 days away); chatgpt_sign_in is the
+# whole auth.json from signing in to Codex once in a new empty folder, with
+# a ChatGPT account that has no connected apps, never used anywhere else.
+# util01's run tests
+# a new setup with one prompt in the agent's sandbox before MMHotline saves
+# the new triage agent setup. model: the newest of the provider's most
+# capable family that answers within minutes; opus for Claude Code, and for
+# Codex one that `codex debug models` lists on util01.
+#
+# The agent reaches the internet only through MMHotline's logging proxy: the
+# coding agent's service, OSV.dev, the servers, the pages listed in
+# software_outside_the_distribution.yml, and listed_hosts. OSV.dev provides
+# records of known software flaws for the triage agent to check the
+# servers' distribution packages.
+# MMHotline automatically allows the hosts of each releases_page and
+# security_advisories_page in software_outside_the_distribution.yml, from
+# MMHotline's copy of the systems repository. The team adds only additional
+# hosts for the triage agent to listed_hosts, such as
+# {host: example.org, port: 443}.
+#
+# MMHotline runs mmx at the judged commit in the shared utility-server
+# copy, under /var/lib/mmhotline/systems_repository.lock, and commits no
+# run output.
+#
+triage_agent:
+  coding_agent: {{ .vars.triage_agent_coding_agent }}
+  credential_type: api_key
+  credential: {{ .secrets.mmhotline_triage_agent_credential | toJson }}
+  model: opus
+  reasoning_effort: high
+  internet_access: listed_hosts_only
+  listed_hosts:
+    # Debian security advisories and GitHub release asset downloads, so the
+    # triage agent can verify CVEs and checksums without waiting for a manual
+    # proxy allowlist edit.
+    - {host: security-tracker.debian.org, port: 443}
+    - {host: release-assets.githubusercontent.com, port: 443}
+  # The scheduled software review: off, or 1 to 8760 hours between reviews.
+  # off by default. Reason: each review starts the coding agent and costs
+  # tokens, so a team turns the review on knowingly, after one review by
+  # hand showed what a review costs
+  # (operating_guides/turn_on_the_scheduled_software_review.md). While
+  # it is off, the triage agent wakes only for alerts, and MMWatchdog's
+  # checks still warn about waiting security updates, known exploited
+  # flaws, and a Stack release that fixes an exploited flaw.
+  # The review's task is scheduled_software_review_task.md.
+  software_review_interval_hours: off
+  # How long an urgent (SOS) alert waits for the triage agent before
+  # MMHotline wakes the person on call, 0 to 15 minutes; 3 by default, and
+  # 0 wakes the person on call at once. Reason for 3, measured on
+  # 2026-11-11: the triage agent finished its one fix 55 seconds after its
+  # session started, and the alert resolved about 2 minutes after the
+  # start. When the triage agent hands over to a person, which took 1 minute
+  # to 1 minute 50 seconds, the wait ends at once. So 3 minutes covers a fix
+  # and its confirmation, and a triage agent that is stuck delays the phone
+  # by at most 3 minutes.
+  sos_waits_for_the_agent_minutes: 3
+  # While the triage agent replaces a failed server, a waiting SOS keeps
+  # waiting this many minutes from the replacement's start, 0 to 60:
+  # triage_agent_server_work.sos_waits_for_a_server_replacement_minutes in
+  # mmx_project_settings.yml, with its reason. The playbook marked
+  # starts_a_server_replacement in rules_for_running_agent_playbooks starts
+  # the replacement.
+  sos_waits_for_a_server_replacement_minutes: {{ .vars.triage_agent_server_work.sos_waits_for_a_server_replacement_minutes }}
+  # How long each warning is held, 0 to 30 minutes, while the triage agent
+  # looks first: triage_agent_server_work.warn_waits_for_the_triage_agent_minutes
+  # in mmx_project_settings.yml, with its reason. A warning that starts a
+  # session and one that joins a running session are held alike. The
+  # agent's report that names the warning takes it over, and so does a
+  # playbook request that MMHotline tells a person about at once (an
+  # approval request, or a warning before a run). Otherwise MMHotline sends
+  # the warning when the agent's run ends without naming it, at the end of
+  # the wait, or at once when the agent cannot run.
+  warn_waits_for_the_agent_minutes: {{ .vars.triage_agent_server_work.warn_waits_for_the_triage_agent_minutes }}
+  # Whether MMHotline tells the person on call, with a quiet info alert,
+  # that the triage agent started looking at a new session. false by
+  # default, MMHotline's own default. Reason: the message is an ordinary
+  # info alert, which Pushover delivers to the phone, so it reached people
+  # before the agent had looked; the dashboard and the session's page
+  # already show the agent at work. A team that wants to hear when the
+  # agent starts sets true
+  # (operating_guides/change_mmhotline_settings.md, "Hear when the
+  # triage agent starts looking").
+  send_a_message_when_the_agent_starts_looking: false
+  # The most runs MMHotline starts by itself in a rolling 24 hours: triage
+  # sessions' runs, scheduled software reviews, and commit reviews. A whole
+  # number of 1 or more, or no_limit. 50 by default, MMHotline's own
+  # default. Reason: a real small team's busiest day used 7 runs, and the
+  # worst incident on the Stack's test systems 13 in 3 hours, while a
+  # runaway, such as a check that fails with a new key every minute, would
+  # start 700 to 1,400 a day;
+  # 50 stops that within hours and still covers a long real incident. The
+  # limit stops only agent runs, never alerts: past it, alerts go straight
+  # to people, and MMHotline says so once. A run cut short by a restart, a
+  # person's hand-over, and a playbook review are not counted
+  # (operating_guides/change_the_triage_agent_run_limit.md).
+  most_runs_in_24_hours: 50
+
+# The MMHotline-down alarm is a small program running at Cloudflare, called a
+# Cloudflare Worker, in the team's own account. The MMHotline-down alarm wakes the
+# person on call when MMHotline stops checking in. The Cloudflare account's
+# ID is on the Cloudflare dashboard's home page. The token is an account
+# API token with one permission, Account › Workers Scripts › Edit.
+mmhotline_down_alarm:
+  cloudflare_account_id: "{{ .vars.cloudflare_account_id }}"
+  cloudflare_api_token: {{ .secrets.mmhotline_down_alarm_cloudflare_api_token | toJson }}
+  # Minutes without a check-in from MMHotline before the MMHotline-down alarm wakes the
+  # person on call; 5 by default, 3 to 60 accepted. Reason for 5:
+  # MMHotline checks in every 60 seconds and at once when it starts. A
+  # restart of MMHotline adds under a second, and a reboot of util01 leaves
+  # at most about 2 minutes 30 seconds without a check-in (measured on
+  # test servers), so 5 minutes never wakes anyone for a restart or a reboot.
+  wake_the_person_on_call_after_minutes_without_a_check_in: 5
+  # Minutes without a check-in before the MMHotline-down alarm also wakes the
+  # backup: the named backup, or everyone else available under
+  # backup_option: everyone_available. At least 5 more than the first; 10 by
+  # default. Reason: the person on call gets 5 minutes to answer before
+  # anyone else is woken.
+  wake_the_backup_after_minutes_without_a_check_in: 10
+
+# The status page is three static files in an R2 bucket of the team's own
+# account: index.html is the public page, status.json holds the page's
+# settings and every notice, and feed.xml is the Atom feed that customers
+# can subscribe to. Customers reach the page at host_name, which Cloudflare
+# connects to the bucket, so the page works while util01 is down.
+# r2_bucket_url is what the key server's mmhotline status-page set-up printed.
+# The R2 account API token provides an access-key ID and a secret access
+# key for r2_access_key_id and r2_secret_access_key. The token has Object
+# Read & Write permission only on the status page's bucket, at r2_bucket_url.
+# When util01's run of every_server first applies status_page with
+# mmhotline settings apply, MMHotline publishes "Everything is working."
+status_page:
+  page_title: Example Inc.
+  host_name: "{{ .vars.status_page_host_name }}"
+  r2_bucket_url: https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/mmhotline-status-status-example-com-18a8ea11
+  r2_access_key_id: {{ .secrets.mmhotline_status_page_r2_access_key_id | toJson }}
+  r2_secret_access_key: {{ .secrets.mmhotline_status_page_r2_secret_access_key | toJson }}
+  # The three keys below are optional. Leave them out, and the page has no
+  # links in its header and no components list. Each mmhotline settings
+  # apply copies them into status.json, so a person's key server posts a
+  # notice with the same links and components while util01 is down.
+  #
+  # website_url: https://example.com
+  #   The company's site. The page's header links to it as "Website". It
+  #   must be an https:// address, up to 500 characters.
+  # support_url: mailto:support@example.com
+  #   Where customers get help. The page's header links to it as "Support".
+  #   It must be an https:// address or a mailto: address with one email
+  #   address, up to 500 characters.
+  # components:
+  #   The parts of the service that a notice can name, such as the website
+  #   and the API. When this list is not empty, the page shows each
+  #   component with its own status, and a person picks the affected
+  #   components when posting a notice. At most 50 components. Reason for
+  #   50: the page stays easy to scan, and the posting form fits a phone.
+  #   - component_id: website              # lower case letters, digits, - and _; at most 64 characters; unique
+  #     name: Website                      # up to 100 characters, on one line
+  #     description: The main site and the customer dashboard  # optional, up to 200 characters
+  #   - component_id: api
+  #     name: API

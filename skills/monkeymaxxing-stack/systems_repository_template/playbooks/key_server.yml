@@ -1,0 +1,320 @@
+# The key server playbook. Three ways run it:
+#
+# The bootstrap, from the laptop, before the lock, as root over the key server's
+# WireGuard address with the laptop key that the provider put on the new
+# key server (the laptop's own copy of ssh/key01 and the inventory point at it):
+#     mmx run key_server --var key_server_name=key01 --only-fleet-stages key_server --connection ssh_only
+# It sets the key server up, starts the systems repository with its vault
+# in /home/coding-agent/systems_repository, records the first key server
+# review, and ends with "The key server is ready." and the production public key.
+# Right after it, the coding agent moves the provider key that the person
+# typed on the laptop to the key server's API proxy, over the same root login on
+# standard input, and deletes the laptop file, with the provider guide's listing
+# path (and, at a provider whose requests the proxy signs,
+# --provider-api-authentication and --provider-api-address), and the key server's
+# private_ip for KEY_SERVER_WIREGUARD_ADDRESS:
+#     ssh -F ssh/key01 root@KEY_SERVER_WIREGUARD_ADDRESS set-up-outside-services write-api-token-proxy-file \
+#       --api server-provider --server-listing-path servers < ~/example-setup/provider-key \
+#       && rm ~/example-setup/provider-key
+# Reason it is not a task of this playbook: MMX keeps every file a run reads
+# on the controller machine in the run's history, and the key must not stay
+# on the laptop.
+# The phone code comes next, in set-up-outside-services lock-the-key-server.
+#
+# The lock, from the laptop, once lock-the-key-server set up the phone code:
+#     mmx run key_server --var key_server_name=key01 --only-fleet-stages lock --connection ssh_only
+# It records the lock and closes root SSH from the laptop: from then on
+# only the person and coding-agent log in from a laptop, each with the
+# laptop key and a phone code.
+#
+# Every later run, on this key server, with review-and-apply-the-key-server-settings
+# (ssh key01-update from the laptop) in the person's terminal. By default it
+# prints a one-line summary and applies pushed main immediately (pass --review
+# to inspect the diff and confirm with yes first), then runs: mmx run key_server --var
+# key_server_name=<this key server> --connection ssh_only, with the person's private SSH
+# agent socket. Root uses that socket for util01; ssh/key01 disables the
+# agent and uses only the root-owned loopback key. ssh/key01 pins the
+# loopback server to key01's entry in ssh/known_hosts.
+command_line_vars:
+  key_server_name:
+    type: string
+
+fleet_stages:
+  # Check that key_server_name is a real key server and every pinned program has
+  # a real release SHA-256 before any task writes a file or installs anything.
+  - id: refuse_programs_pinned_without_a_release
+    nodes: "{{ .vars.key_server_name }}"
+    on_node_failure: stop_run
+    node_tasks:
+      - id: refuse_a_node_outside_key_servers
+        assert:
+          that:
+            all:
+              - equals: ["{{ .node.name }}", "{{ .vars.key_server_name }}"]
+              - "{{ .vars.is_key_server }}"
+          message: >-
+            {{ .vars.key_server_name }} is not in key_servers in inventories/servers.yml.
+            Name this key server with --var key_server_name=<key server name>. Nothing changed.
+      # A released Stack version pins a real release of each program; a
+      # SHA-256 of zeros marks a copy of a Stack checkout that is not a
+      # release. MMX checks every download of a run before the run starts,
+      # so a zero pin of a program this playbook downloads stops the run
+      # earlier, with MMX's "size or SHA-256 mismatch" and nothing changed.
+      # This refusal gives the plain reason for the other pins. Reason: a
+      # hand-filled pin could name any build.
+      - id: no_pin_has_a_sha256_of_zeros
+        loop: "{{ .vars.stack_software }}"
+        as: program
+        assert:
+          that: {not: {equals: ["{{ .program.value.sha256 }}", "0000000000000000000000000000000000000000000000000000000000000000"]}}
+          message: >-
+            stack_software.{{ .program.key }} in mmx_project_settings.yml has a
+            SHA-256 of zeros: this systems repository was copied from a Stack
+            checkout that is not a released version, so no published release
+            fits the pin. Copy stack_software from the template of a released
+            Stack version, a tag such as v0.1.0, whose pins hold each
+            program's real release. Nothing changed.
+
+  # Installs the fleet WireGuard preshared key and per-laptop preshared keys
+  # from secrets_vault.age before the key_server stage updates WireGuard
+  # peers. Skipped during initial laptop bootstrap (--only-fleet-stages
+  # key_server), before secrets_vault.age exists on the laptop; on that
+  # first run, roles/key_server preserves the laptop preshared key from
+  # first-boot wg0.conf and start-the-systems-repository saves both keys into
+  # secrets_vault.age.
+  - id: key_server_wireguard_preshared_keys
+    nodes: "{{ .vars.key_server_name }}"
+    on_node_failure: stop_run
+    node_tasks:
+      - id: refuse_a_node_outside_key_servers
+        assert:
+          that:
+            all:
+              - equals: ["{{ .node.name }}", "{{ .vars.key_server_name }}"]
+              - "{{ .vars.is_key_server }}"
+          message: >-
+            {{ .vars.key_server_name }} is not in key_servers in inventories/servers.yml.
+            Name this key server with --var key_server_name=<key server name>. Nothing changed.
+      - id: create_the_key_server_directory_for_wireguard_keys
+        directory: {path: /etc/key-server, owner: root, group: root, permissions_mode: "0755"}
+      - id: install_the_wireguard_server_psk
+        file:
+          path: /etc/key-server/wireguard-server-psk
+          content: "{{ .secrets.wireguard_preshared_key }}\n"
+          owner: root
+          group: root
+          permissions_mode: "0600"
+      - id: install_the_laptop_wireguard_preshared_keys
+        file:
+          path: /etc/key-server/wireguard-laptop-psks.json
+          content: "{{ .secrets.key_server_laptop_wireguard_preshared_keys }}\n"
+          owner: root
+          group: root
+          permissions_mode: "0600"
+
+  - id: key_server
+    nodes: "{{ .vars.key_server_name }}"
+    on_node_failure: stop_run
+    node_tasks:
+      - id: refuse_a_node_outside_key_servers
+        assert:
+          that:
+            all:
+              - equals: ["{{ .node.name }}", "{{ .vars.key_server_name }}"]
+              - "{{ .vars.is_key_server }}"
+          message: >-
+            {{ .vars.key_server_name }} is not in key_servers in inventories/servers.yml.
+            Name this key server with --var key_server_name=<key server name>. Nothing changed.
+      # This key server's values that only the setup can know. The template leaves
+      # each one empty, with a comment that names the setup step that fills
+      # it; while one is empty, the run stops before any change and names it
+      # ("value supplied at inventories/servers.yml:LINE"). One check reads one
+      # value, so a refusal names the right one. The key server's public address
+      # and WireGuard key are checked in playbooks/every_server.yml, and the
+      # key server's start writes production_ssh_public_key itself.
+      - id: the_person_has_an_account_name
+        assert:
+          that:
+            matches: ["{{ .vars.person_unix_username }}", '^[a-z_][a-z0-9_-]*$']
+          message: >-
+            {{ .node.name }}'s person_unix_username in inventories/servers.yml is
+            "{{ .vars.person_unix_username }}". Write the person's account name
+            on the key server, in lowercase letters, such as sam (chapter 1 of the
+            setup). Nothing changed.
+      - id: the_key_server_has_its_id_at_the_provider
+        assert:
+          that:
+            matches: ["{{ .vars.provider_server_id }}", '^[^ ]+$']
+          message: >-
+            {{ .node.name }}'s provider_server_id in inventories/servers.yml is
+            "{{ .vars.provider_server_id }}". Write the key server's ID from the
+            provider's receipt, in quotes (chapter 3 of the setup). Nothing
+            changed.
+      - id: each_laptop_has_a_name
+        loop: "{{ .vars.allowed_laptops }}"
+        as: laptop
+        key: "{{ .laptop.private_ip }}"
+        assert:
+          that:
+            matches: ["{{ .laptop.laptop_name }}", '^[A-Za-z0-9][A-Za-z0-9.-]*$']
+          message: >-
+            A laptop of {{ .node.name }} in inventories/servers.yml has
+            laptop_name "{{ .laptop.laptop_name }}". Write the laptop's short
+            host name (chapter 3 of the setup). Nothing changed.
+      - id: each_laptop_has_its_wireguard_key
+        loop: "{{ .vars.allowed_laptops }}"
+        as: laptop
+        key: "{{ .laptop.private_ip }}"
+        assert:
+          that:
+            matches: ["{{ .laptop.wireguard_public_key }}", '^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$']
+          message: >-
+            A laptop of {{ .node.name }} in inventories/servers.yml has
+            wireguard_public_key "{{ .laptop.wireguard_public_key }}". Write the
+            key that doubleshell create-wireguard-key printed on the laptop
+            (chapter 3 of the setup). Nothing changed.
+      - id: each_laptop_has_its_ssh_key
+        loop: "{{ .vars.allowed_laptops }}"
+        as: laptop
+        key: "{{ .laptop.private_ip }}"
+        assert:
+          that:
+            matches: ["{{ .laptop.ssh_public_key }}", '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)) [A-Za-z0-9+/]+=*( .*)?$']
+          message: >-
+            A laptop of {{ .node.name }} in inventories/servers.yml has
+            ssh_public_key "{{ .laptop.ssh_public_key }}". Write the laptop's
+            ~/.ssh/key01.pub (chapter 3 of the setup). Nothing changed.
+      - role: key_server
+        inputs:
+          wireguard_listen_port: "{{ .vars.wireguard_listen_port }}"
+          private_ip: "{{ .vars.private_ip }}"
+          person_unix_username: "{{ .vars.person_unix_username }}"
+          mmwatchdog_release: "{{ .vars.stack_software.mmwatchdog }}"
+          allowed_laptops: "{{ .vars.allowed_laptops }}"
+          key_server_laptop_addresses: "{{ .vars.private_ip_ranges.key_server_laptops }}"
+          provider_api_url: "{{ .vars.key_server_provider_api_url }}"
+          provider_server_id: "{{ .vars.provider_server_id }}"
+          provider_server_name: "{{ .vars.provider_server_name }}"
+          provider_api_authentication: "{{ .vars.key_server_provider_api_authentication }}"
+          mmx_release: "{{ .vars.stack_software.mmx }}"
+          mmhotline_release: "{{ .vars.stack_software.mmhotline }}"
+          phone_code_lockout: "{{ .vars.phone_code_lockout }}"
+          set_up_outside_services_release: "{{ .vars.stack_software.set_up_outside_services }}"
+          coding_agent_login_idle_minutes: "{{ .vars.coding_agent_login_idle_minutes }}"
+          coding_agent_login_longest_hours: "{{ .vars.coding_agent_login_longest_hours }}"
+          maintenance_window: "{{ .vars.maintenance_window }}"
+          automatic_weekly_maintenance: "{{ .vars.automatic_weekly_maintenance }}"
+
+  # The lock: from now on this key server asks every outside login for the phone
+  # code, and root logs in only from loopback. The coding agent runs it from
+  # the laptop once set-up-outside-services lock-the-key-server set up the phone code,
+  # with --only-fleet-stages lock: it records the lock, then closes root's
+  # login from the laptops, its last change, so nothing after it needs that
+  # login. From then on the key server role keeps it closed
+  # (roles/key_server/main.yml reads /etc/key-server/locked). A key server
+  # review runs this stage too, which changes nothing on a locked key server.
+  - id: lock
+    nodes: "{{ .vars.key_server_name }}"
+    on_node_failure: stop_run
+    node_tasks:
+      # Reason: PAM's nullok lets the laptop key alone in while the phone
+      # code is missing, so a lock without it would lock nothing.
+      - id: refuse_the_lock_before_the_phone_code_is_set_up
+        when: {not: {path_exists: /etc/key-server/phone-code}}
+        assert:
+          that: false
+          message: >-
+            The phone code is not set up on {{ .vars.key_server_name }} yet, so the lock would
+            leave the laptop key alone at the door. The person sets it up at the end of
+            set-up-outside-services lock-the-key-server. Nothing changed.
+      # Reason: closing root's login before the key server role opened the
+      # person's and the coding agent's door would leave no way in.
+      - id: refuse_the_lock_before_the_bootstrap_finished
+        when: {not: {path_exists: /etc/ssh/sshd_config.d/00-key-server.conf}}
+        assert:
+          that: false
+          message: >-
+            The bootstrap has not set {{ .vars.key_server_name }} up yet: run it first, with
+            --only-fleet-stages key_server. Nothing changed.
+      - id: record_that_this_key_server_is_locked
+        file:
+          path: /etc/key-server/locked
+          content: "This key server is locked: every outside login needs a laptop key and the phone code, and root logs in only from loopback.\n"
+          owner: root
+          group: root
+          permissions_mode: "0644"
+      # The same closed state the key server role keeps on a locked key server
+      # (allow_only_the_self_management_key_for_root and
+      # close_the_laptops_root_login_at_the_lock there).
+      - id: read_the_root_owned_self_management_key
+        ssh_key_pair:
+          for_user_account: root
+          private_key_path: /root/.ssh/key_server_self_management_key
+          key_type: ed25519
+      - id: allow_only_the_self_management_key_for_root
+        authorized_keys:
+          for_user_account: root
+          keys: ["{{ .node_tasks.read_the_root_owned_self_management_key.public_key }}"]
+          keys_not_listed: remove
+          replace_options_of_listed_keys: true
+      - task_block:
+          id: close_the_laptops_root_login
+          changes:
+            - id: delete_the_root_login_before_the_lock
+              file: {path: /etc/ssh/sshd_config.d/00-key-server-root-login-before-the-lock.conf, state: absent}
+          validate:
+            - id: check_the_sshd_policy
+              shell: {script: sshd -t, dryrun: sshd -t, changed_when: false}
+          activate:
+            - id: restart_ssh_without_the_root_login
+              systemd_service: {name: ssh, state: running, refresh: restart}
+
+  # The hub stage reads only the join code; it applies no production role.
+  - id: read_the_mmwatchdog_fleet_hub_join_code
+    nodes: util_server
+    node_tasks:
+      - id: mmwatchdog_fleet_hub_join_code
+        shell:
+          script: printf '%s' "$(/usr/local/bin/mmwatchdog fleet join-code)"
+          dryrun: printf '%s' "$(/usr/local/bin/mmwatchdog fleet join-code)"
+          output_is_secret: true
+          changed_when: false
+    outputs:
+      join_code: "{{ .node_tasks.mmwatchdog_fleet_hub_join_code.stdout }}"
+
+  - id: mmwatchdog_on_the_key_server
+    nodes: "{{ .vars.key_server_name }}"
+    requires:
+      same_node: [key_server]
+    node_tasks:
+      - role: mmwatchdog_joined_node
+        inputs:
+          # This playbook owns the key server's list of check files; the
+          # key_servers group in inventories/servers.yml lists none. A
+          # change here, like any change to this playbook, reaches the key server
+          # only through the key server update (ssh key01-update).
+          mmwatchdog_check_files: [every_server.yml, key_servers.yml]
+          custom: "{{ .vars.custom }}"
+          person_unix_username: "{{ .vars.person_unix_username }}"
+          phone_code_lockout: "{{ .vars.phone_code_lockout }}"
+          is_app_server: false
+          is_database_server: false
+          is_staging_server: false
+          is_jobs_server: false
+          is_load_balancer_server: false
+          # The groups as this key server's checks need them: the key server is in
+          # key_servers and is no hub-outage alerter. The inventory's own
+          # groups would make each added or removed server a change in the
+          # key server review, which this playbook does not need.
+          inventory_groups: {key_servers: ["{{ .vars.key_server_name }}"], app_servers: [], database_servers: []}
+          # The apps and the pools' settings, for the check files of the
+          # production pools, which a key server never gets. Fixed empty values,
+          # so an app or a pool setting the team changes is no change in the
+          # key server review.
+          apps: {}
+          public_host_names: {}
+          job_containers_run_only_on_the_jobs_servers: false
+          tunnel_connector_and_caddy_run_only_on_the_load_balancer_servers: false
+          pgbouncer_runs_in_front_of_postgres: false
+          mmwatchdog_release: "{{ .vars.stack_software.mmwatchdog }}"
+          mmwatchdog_join_code: "{{ .outputs.read_the_mmwatchdog_fleet_hub_join_code.util01.join_code }}"

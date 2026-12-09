@@ -1,0 +1,12 @@
+[Unit]
+Description=Share the production SSH agent with the server buttons
+Requires=key-server-ssh-agent.service
+After=key-server-ssh-agent.service
+PartOf=key-server-ssh-agent.service
+[Service]
+User={{ .inputs.person_unix_username }}
+Group=key-server-buttons
+ExecStart=/usr/bin/socat UNIX-LISTEN:/run/key-server-ssh-agent/socket,mode=0660,fork,unlink-early UNIX-CONNECT:/run/key-server-ssh-agent/private.sock
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

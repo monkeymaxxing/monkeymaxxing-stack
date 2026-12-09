@@ -1,0 +1,105 @@
+#!/bin/bash
+# Opens the coding agent's login on this laptop's key server with one
+# phone code, or says whether the login is open. On the laptop, from any
+# folder:
+#     ~/code/example_systems/ssh/open-the-key-server-login CODE   CODE: the 6 digits the person typed
+#     ~/code/example_systems/ssh/open-the-key-server-login --stay-open CODE
+#     ~/code/example_systems/ssh/open-the-key-server-login --check
+# --check exits 0 when the login is open and 1 when it is closed. Opening
+# exits 0 when the login is open, 1 when the key server did not open it, and 64
+# for a wrong argument. With --stay-open, ssh stays in the foreground to
+# hold the shared connection open for coding agents whose command runner
+# stops background processes when a command finishes.
+# The key server is the one whose SSH settings file, ssh/KEY_SERVER in this repository,
+# and whose laptop key, ~/.ssh/KEY_SERVER.pub, belong together: the key is one of
+# that key server's allowed_laptops in inventories/servers.yml. The login is the
+# SSH entry KEY_SERVER-agent (initial_setup/03_make_your_server_account_and_your_key_server.md).
+# The code reaches ssh through this same file as SSH_ASKPASS, in an
+# environment variable. Reason: no file holds the code, so none is left
+# behind, and another user on the laptop cannot read a process's
+# environment. ssh asks once (NumberOfPasswordPrompts=1), because a code
+# works only once and every wrong try counts toward the key server's lockout.
+# Bash 3.2 and BSD tools, so it runs on macOS as it ships.
+set -euo pipefail
+
+if [ -n "${OPEN_THE_KEY_SERVER_LOGIN_CODE:-}" ]; then
+    # ssh runs this file as SSH_ASKPASS, with the key server's question as the argument.
+    printf '%s\n' "$OPEN_THE_KEY_SERVER_LOGIN_CODE"
+    exit 0
+fi
+
+refuse() { printf '%s\n' "$1" >&2; exit 64; }
+stay_open=false
+if [ "$#" -ge 1 ] && [ "$1" = --stay-open ]; then
+    stay_open=true
+    shift
+fi
+if [ "$#" = 1 ] && [ "$1" = --check ]; then
+    [ "$stay_open" = false ] || refuse 'Use either --check or --stay-open CODE, not both.'
+    argument=--check
+elif [ "$#" = 1 ]; then
+    raw=$1
+    case "$raw" in -* | *[!0-9\ -]*) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the key server.';; esac
+    argument=$(printf '%s' "$raw" | tr -d ' -')
+elif [ "$#" = 2 ]; then
+    case "$1" in -* | *[!0-9\ -]*) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the key server.';; esac
+    case "$2" in -* | *[!0-9\ -]*) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the key server.';; esac
+    raw="$1 $2"
+    argument=$(printf '%s' "$raw" | tr -d ' -')
+else
+    refuse 'Usage: open-the-key-server-login [--stay-open] CODE, with the 6 digits from the phone, or open-the-key-server-login --check.'
+fi
+case "$argument" in
+    --check) ;;
+    [0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+    *) refuse 'A phone code is exactly 6 digits. Ask the person for the code again; nothing was sent to the key server.';;
+esac
+
+this_file=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+repository=$(dirname "$(dirname "$this_file")")
+inventory=$repository/inventories/servers.yml
+key_servers=
+for settings in "$repository"/ssh/key[0-9]*; do
+    [ -f "$settings" ] || continue
+    key_server=$(basename "$settings")
+    key_file=$HOME/.ssh/$key_server.pub
+    [ -f "$key_file" ] || continue
+    key=$(awk '{ print $2; exit }' "$key_file")
+    if [ -n "$key" ] && grep -qF -- "$key" "$inventory"; then
+        key_servers="$key_servers $key_server"
+    fi
+done
+case "$key_servers" in
+    '') refuse "No key server in $inventory allows this laptop: no ssh/KEY_SERVER file in the repository has a key ~/.ssh/KEY_SERVER.pub that the key server's allowed_laptops lists.";;
+    ' '*' '*) refuse "Several key servers allow this laptop:$key_servers. This command opens one key server's login; open the one you need with its own SSH entry, KEY_SERVER-agent.";;
+esac
+entry=${key_servers# }-agent
+
+if ssh -O check "$entry" 2>/dev/null; then
+    echo "The key server login $entry is open."
+    exit 0
+fi
+if [ "$argument" = --check ]; then
+    echo "The key server login $entry is closed. Ask the person for one code from the phone."
+    exit 1
+fi
+# Clean up a stale ControlPath socket left behind by an earlier --stay-open
+# session that died without closing it; otherwise ssh -M refuses to bind the
+# socket after burning the one-time phone code.
+control_path=$(ssh -G "$entry" 2>/dev/null | awk '$1 == "controlpath" { print $2; exit }') || true
+case "$control_path" in '~/'*) control_path=$HOME/${control_path#\~/} ;; esac
+if [ -n "$control_path" ] && [ -S "$control_path" ]; then
+    rm -f "$control_path"
+fi
+if [ "$stay_open" = true ]; then
+    if OPEN_THE_KEY_SERVER_LOGIN_CODE=$argument SSH_ASKPASS=$this_file SSH_ASKPASS_REQUIRE=force \
+        ssh -M -N -o ControlPersist=no -o NumberOfPasswordPrompts=1 "$entry" < /dev/null; then
+        exit 0
+    fi
+elif OPEN_THE_KEY_SERVER_LOGIN_CODE=$argument SSH_ASKPASS=$this_file SSH_ASKPASS_REQUIRE=force \
+    ssh -o NumberOfPasswordPrompts=1 "$entry" true < /dev/null; then
+    echo "The key server login $entry is open."
+    exit 0
+fi
+echo "The key server did not open the login $entry: it refused the code, or the laptop could not reach it (ssh's message is above). A code works once and for 30 seconds: ask the person for a new code."
+exit 1

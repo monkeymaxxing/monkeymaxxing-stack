@@ -1,0 +1,48 @@
+# Assess a running system
+
+**When:** you meet this system for the first time, such as in a new
+session or on a new laptop, or the person asks what to change.
+
+**What this does:** you learn what runs on `server01` from the repository,
+check that the server matches it, and recommend at most three changes, each
+with its reason.
+
+**Who acts:** you. The person decides each recommendation.
+
+## Steps
+
+1. **Read the repository.** `AGENTS.md`, `README.md`,
+   `mmx_project_settings.yml`, `inventories/servers.yml`, and
+   `monkeymaxxing_stack_checklist.yml`. Note the apps, their addresses,
+   `stack_version`, `stack_commit`, and every item that is `open` or
+   `deviated`.
+
+2. **Check the laptop's tools and access.** The pinned `mmx`, `doubleshell`,
+   and `set-up-single-server` are in `~/.local/bin`, the vault passphrase
+   file exists, and `ssh -F ssh/config root@10.20.1.1 hostname` answers.
+   When access fails, say so and stop: never work around it on the server.
+
+3. **Check that the server matches the repository.** `git status` is clean
+   and `main` matches GitHub. `mmx validate one_server` prints `Valid`.
+   `mmx dryrun one_server` shows no change. A change in the dryrun means
+   someone changed `server01` by hand or a commit never ran: tell the person
+   before you run anything.
+
+4. **Check the health.** Follow steps 1 to 3 of
+   [Review the system](review_the_system.md).
+
+5. **Recommend.** At most three changes, most important first, each in one
+   or two lines with its reason, such as an `open` checklist item, a new
+   Stack version that fixes a flaw attackers exploit, a reason to move to
+   the Monkeymaxxing Stack from `what_one_server_leaves_out`, or a disk near
+   full. When nothing needs a
+   change, say so.
+
+   **Check:** the person chose what to do. Follow the operating guide
+   for each choice, from the table in [`AGENTS.md`](../AGENTS.md#when-this-happens-follow-this-operating-guide).
+
+## Why it works this way
+
+**Read before acting.** A dryrun that shows changes on a system nobody
+changed is the first sign of drift, and running it blind would undo
+someone's work.

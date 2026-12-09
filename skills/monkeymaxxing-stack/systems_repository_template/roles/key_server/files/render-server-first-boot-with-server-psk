@@ -1,0 +1,163 @@
+#!/usr/bin/python3
+"""Render server first-boot cloud-config with the fleet WireGuard preshared key.
+
+The coding agent on a key server runs this root-owned command through sudo,
+with no arguments and the first-boot JSON on standard input:
+    sudo -n /usr/local/bin/render-server-first-boot-with-server-psk < first_boot.json
+
+Reason: the coding agent is trusted, and keeping /etc/key-server/wireguard-server-psk
+root-only ensures coding-agent never reads the raw fleet preshared key into shell
+variables, process argv, or chat logs. This command reads the fleet preshared key,
+the key server's reviewed WireGuard listen port, and the reviewed cloud-config template
+as root, injects preshared_key into every peer, validates every field with the same
+strict rules as server_management_scripts/render_server_first_boot, and prints the
+rendered cloud-config on stdout (which callers redirect straight into a mode-0600
+temporary file that create_a_server_at_the_provider submits and removes) without
+ever placing any secret in process argv or error output.
+"""
+import base64
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+SERVER_PSK = Path('/etc/key-server/wireguard-server-psk')
+LISTEN_PORT_FILE = Path('/etc/key-server/wireguard-listen-port')
+CLOUD_CONFIG_TEMPLATE = Path('/usr/local/lib/key-server/server_first_boot.cloud-config.yml')
+WIREGUARD_KEY = re.compile(r'^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$')
+ZERO_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+ALLOWED_IP = re.compile(r'^[0-9A-Fa-f.:]+/[0-9]{1,3}$')
+ENDPOINT = re.compile(r'^([0-9.]+|\[[0-9A-Fa-f.:]+\]):[0-9]{1,5}$')
+IPV4 = re.compile(r'^[0-9]{1,3}(\.[0-9]{1,3}){3}$')
+PRIVATE_NETWORKS = (
+    ipaddress.IPv4Network('10.0.0.0/8'),
+    ipaddress.IPv4Network('172.16.0.0/12'),
+    ipaddress.IPv4Network('192.168.0.0/16'),
+)
+
+
+class Stop(Exception):
+    """A validation or setup error; never includes secret values."""
+
+
+def valid_wireguard_key(value, allow_zero=False):
+    if not isinstance(value, str) or not WIREGUARD_KEY.fullmatch(value):
+        return False
+    if not allow_zero and value == ZERO_KEY:
+        return False
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except ValueError:
+        return False
+    return len(raw) == 32 and base64.b64encode(raw).decode() == value
+
+
+def read_server_psk():
+    try:
+        psk = SERVER_PSK.read_text().strip()
+    except FileNotFoundError:
+        raise Stop('%s is missing. Ask the person to run review-and-apply-the-key-server-settings once.' % SERVER_PSK)
+    if not valid_wireguard_key(psk, allow_zero=False):
+        raise Stop('%s does not hold a valid non-zero WireGuard preshared key.' % SERVER_PSK)
+    return psk
+
+
+def read_listen_port():
+    try:
+        raw = LISTEN_PORT_FILE.read_text().strip()
+    except FileNotFoundError:
+        raise Stop('%s is missing. Ask the person to run review-and-apply-the-key-server-settings once.' % LISTEN_PORT_FILE)
+    if not raw.isdigit() or not 1 <= int(raw) <= 65535:
+        raise Stop('%s does not hold a valid UDP port number.' % LISTEN_PORT_FILE)
+    return int(raw)
+
+
+def validate_and_render(raw_json, psk, listen_port, cloud_config_template):
+    try:
+        data = json.loads(raw_json)
+    except ValueError:
+        raise Stop('first-boot input: invalid input (expected one JSON object)')
+    if not isinstance(data, dict):
+        raise Stop('first-boot input: invalid input')
+    extra = [k for k in data if k not in ('private_key', 'private_ip', 'peers')]
+    if extra:
+        raise Stop('first-boot input: unknown ' + extra[0])
+    private_key = data.get('private_key')
+    if not valid_wireguard_key(private_key, allow_zero=True):
+        raise Stop('first-boot input: invalid private_key')
+    private_ip = data.get('private_ip')
+    if not isinstance(private_ip, str) or not IPV4.fullmatch(private_ip):
+        raise Stop('first-boot input: invalid private_ip (IPv4 in 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16)')
+    try:
+        addr = ipaddress.IPv4Address(private_ip)
+    except ValueError:
+        raise Stop('first-boot input: invalid private_ip (IPv4 in 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16)')
+    if not any(addr in net for net in PRIVATE_NETWORKS):
+        raise Stop('first-boot input: invalid private_ip (IPv4 in 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16)')
+    peers = data.get('peers')
+    if not isinstance(peers, list) or not peers:
+        raise Stop('first-boot input: invalid peers')
+    peer_blocks = []
+    for index, peer in enumerate(peers):
+        path = 'peers[%d]' % index
+        if not isinstance(peer, dict):
+            raise Stop('first-boot input: invalid ' + path)
+        extra_peer = [k for k in peer if k not in ('public_key', 'allowed_ips', 'endpoint', 'persistent_keepalive')]
+        if extra_peer:
+            raise Stop('first-boot input: unknown %s.%s' % (path, extra_peer[0]))
+        pub = peer.get('public_key')
+        if not valid_wireguard_key(pub, allow_zero=True):
+            raise Stop('first-boot input: invalid %s.public_key' % path)
+        allowed = peer.get('allowed_ips')
+        if not isinstance(allowed, list) or not allowed or not all(isinstance(x, str) and ALLOWED_IP.fullmatch(x) for x in allowed):
+            raise Stop('first-boot input: invalid %s.allowed_ips' % path)
+        lines = [
+            '[Peer]',
+            'PublicKey = ' + pub,
+            'PresharedKey = ' + psk,
+            'AllowedIPs = ' + ', '.join(allowed),
+        ]
+        if 'endpoint' in peer:
+            ep = peer['endpoint']
+            if not isinstance(ep, str) or not ENDPOINT.fullmatch(ep):
+                raise Stop('first-boot input: invalid %s.endpoint' % path)
+            lines.append('Endpoint = ' + ep)
+        if 'persistent_keepalive' in peer:
+            ka = peer['persistent_keepalive']
+            if isinstance(ka, bool) or not isinstance(ka, int) or not 0 <= ka <= 65535:
+                raise Stop('first-boot input: invalid %s.persistent_keepalive' % path)
+            lines.append('PersistentKeepalive = %d' % ka)
+        peer_blocks.append('\n'.join(lines) + '\n')
+    wg_conf = '[Interface]\nPrivateKey = %s\nAddress = %s/16\nListenPort = %d\n\n%s\n' % (
+        private_key, private_ip, listen_port, '\n'.join(peer_blocks)
+    )
+    encoded = base64.b64encode(wg_conf.encode()).decode()
+    rendered = cloud_config_template.replace('@@WIREGUARD_PRIVATE_KEY@@', private_key)
+    rendered = rendered.replace('@@WIREGUARD_CONFIG_BASE64@@', encoded)
+    rendered = rendered.replace('@@WIREGUARD_LISTEN_PORT@@', str(listen_port))
+    return rendered
+
+
+def main(arguments):
+    if arguments:
+        raise Stop('render-server-first-boot-with-server-psk takes no arguments: sudo -n /usr/local/bin/render-server-first-boot-with-server-psk')
+    if os.geteuid() != 0:
+        raise Stop('Run it with sudo: sudo -n /usr/local/bin/render-server-first-boot-with-server-psk')
+    psk = read_server_psk()
+    listen_port = read_listen_port()
+    try:
+        template = CLOUD_CONFIG_TEMPLATE.read_text()
+    except FileNotFoundError:
+        raise Stop('%s is missing. Ask the person to run review-and-apply-the-key-server-settings once.' % CLOUD_CONFIG_TEMPLATE)
+    sys.stdout.write(validate_and_render(sys.stdin.read(), psk, listen_port, template))
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Stop as stop:
+        print(stop, file=sys.stderr)
+        sys.exit(1)

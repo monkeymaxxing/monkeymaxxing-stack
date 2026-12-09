@@ -1,0 +1,113 @@
+name: Tests
+
+# Runs the Stack's tests on every push and pull request: the tests/ suite
+# (both multi-server and 1-server templates) with the MMX release the
+# template pins, the Cloudflare Worker outside alarm tests, and the Go
+# checks of set-up-outside-services and set-up-single-server. No test needs
+# a provider account or a credential: each one uses stand-ins.
+
+on:
+  push:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  tests:
+    name: Stack tests on Ubuntu
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        env:
+          GOTOOLCHAIN: auto # Read the toolchain directive, even if the runner sets local.
+        with:
+          go-version-file: set_up_outside_services/go.mod
+          cache: false
+      - name: Build the MMX release that the template pins
+        env:
+          GOTOOLCHAIN: auto # MMX's go.mod names its own toolchain.
+        shell: bash
+        run: |
+          settings=skills/monkeymaxxing-stack/systems_repository_template/mmx_project_settings.yml
+          mmx_version=$(awk '/^    mmx:$/ { found = 1; next } found && /version:/ { gsub(/"/, "", $2); print $2; exit }' "$settings")
+          if [ -z "$mmx_version" ]; then
+            echo "Cannot read stack_software.mmx.version from $settings." >&2; exit 1
+          fi
+          git clone --quiet --depth 1 --branch "v$mmx_version" https://github.com/monkeymaxxing/mmx "$RUNNER_TEMP/mmx"
+          # MMX reads official_extra_modules/ next to its binary, so the binary stays in the clone.
+          (cd "$RUNNER_TEMP/mmx" && CGO_ENABLED=0 go build -trimpath -o mmx ./cmd/mmx)
+          echo "MMX_BINARY=$RUNNER_TEMP/mmx/mmx" >> "$GITHUB_ENV"
+          echo "MMX_BIN=$RUNNER_TEMP/mmx/mmx" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/mmx" >> "$GITHUB_PATH"
+      - name: Install jq, and put PostgreSQL's server programs on PATH
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends jq
+          # The row-recovery tests run initdb and pg_ctl against two local clusters.
+          ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1 >> "$GITHUB_PATH"
+      - name: Run the outside alarm Cloudflare Worker tests
+        shell: bash
+        run: node --test skills/monkeymaxxing-stack/one_server/worker/outside_alarm_worker_test.mjs
+      - name: Run every test in tests/
+        shell: python3 {0}
+        run: |
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          import glob, os, subprocess, sys, time
+
+          tests = sorted(glob.glob("tests/*_test.py"))
+          if not tests:
+              print("No test files matched tests/*_test.py.", file=sys.stderr)
+              sys.exit(1)
+          # Start the largest files first (longest suites alphabetically start
+          # with r) so no single slow file sits at the tail.
+          tests.sort(key=os.path.getsize, reverse=True)
+          workers = min(8, (os.cpu_count() or 4) + 2)
+
+          def run_one(path):
+              start = time.monotonic()
+              proc = subprocess.run([sys.executable, path], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+              return path, proc.returncode, time.monotonic() - start, proc.stdout
+
+          failed = []
+          with ThreadPoolExecutor(max_workers=workers) as pool:
+              for future in as_completed(pool.submit(run_one, path) for path in tests):
+                  path, code, elapsed, output = future.result()
+                  status = "OK" if code == 0 else f"FAILED (exit {code})"
+                  print(f"::group::{path} - {status} ({elapsed:.1f}s)", flush=True)
+                  if output:
+                      print(output, end="" if output.endswith("\n") else "\n", flush=True)
+                  print("::endgroup::", flush=True)
+                  if code != 0:
+                      failed.append(path)
+
+          if failed:
+              print("Failed:", " ".join(sorted(failed)), file=sys.stderr)
+              sys.exit(1)
+      - name: Check set-up-single-server with go vet, go test and gofmt
+        working-directory: set_up_single_server
+        shell: bash
+        run: |
+          go vet ./...
+          go test ./...
+          unformatted=$("$(go env GOROOT)/bin/gofmt" -l .)
+          if [ -n "$unformatted" ]; then
+            printf '%s\n' "$unformatted"; exit 1
+          fi
+      - name: Check set-up-outside-services with go vet, go test and gofmt
+        working-directory: set_up_outside_services
+        shell: bash
+        run: |
+          go vet ./...
+          # The package's tests drive real MMX vaults and take about 9 minutes,
+          # close to go test's default limit of 10, so a busy runner timed out.
+          go test -timeout 30m ./...
+          unformatted=$("$(go env GOROOT)/bin/gofmt" -l .)
+          if [ -n "$unformatted" ]; then
+            printf '%s\n' "$unformatted"; exit 1
+          fi

@@ -1,0 +1,467 @@
+#!/usr/bin/python3
+"""Set this key server's WireGuard peers for the servers from pushed main.
+
+The coding agent runs it, with no arguments, after any change to the
+inventory's servers, at the start of each session, and when SSH to a server
+fails:
+    sudo -n update-this-key-servers-wireguard-peers
+
+It fetches pushed main as servers-mmx, the way run-mmx-on-the-servers does,
+from the coding agent's checkout on this key server, never as root: main of the
+main copy on util01 as the checkout last fetched it (origin/main), or the
+checkout's own main before util01 exists. Reading the checkout, not util01,
+lets the key server learn a new or rebuilt util01's WireGuard peer, which it
+needs before it can reach util01 at all. It runs nothing from the repository: it reads only
+inventories/servers.yml, as data, and checks each value before root uses it.
+It writes the server peers to SERVER_PEERS, which only this command writes,
+and sets the same peers on the running interface wg0, keeping the other
+peers' sessions. It prints the commit it used and each peer it added,
+changed or removed, by server name.
+
+The key server's peers for the servers: every inventory node outside the group
+key_servers that has a wireguard_public_key, with its private_ip and
+public_ipv4_address, except a node of database_restore_servers whose
+private_ip lies outside vars.private_ip_ranges.database_servers. A node
+without a wireguard_public_key is a server that does not exist yet.
+Reason for the database_restore_servers rule: a new database server that
+restore_database restores after every database server is lost keeps a
+database server's address, because it joins database_servers after the
+restore, and the key servers run that restore and trust its SSH host key over
+WireGuard, so the key server needs its peer. restore01, of the restore drill and
+of a copy restored to recover rows, takes vars.restore01_private_ip, outside
+every pool; its first-boot data peers it with util01 alone, so a key server peer
+for it would reach nothing. Each peer is the
+node's key, AllowedIPs private_ip/32, and Endpoint public_ipv4_address:PORT,
+as the servers' own peers are written (roles/every_server/files/wireguard_wg0.conf).
+PORT is the inventory's vars.wireguard_listen_port: servers and key servers reach
+each other on WireGuard's own port, never the redirected UDP 443, and the
+key server skips connection tracking for them (files_used_by_several_roles/
+wireguard_notrack_between_servers_and_key_servers.nft says why). The command writes
+every server's public address to NOTRACK_ADDRESSES, which that table includes
+whenever it loads (so the set survives a reboot), and adds them to the running
+set at once, so a server the inventory gains is untracked before the key server's
+next wg0 reload. Reason for a file only this command writes: a key server review
+must show no change when a server joins or leaves, so the reviewed files
+cannot list the servers. A server that leaves stays in the running set until
+the table next loads; the address then answers nothing on that port.
+
+Reason for a fixed program that the key server review installs: it runs as root,
+so a change to it reaches root only through the person's key server review, while
+the servers it reads come from pushed main. Reason for the checks: anyone
+who can push to the main copy could otherwise give a server a laptop's key
+or address and cut the person off from their key server, or take an address
+inside the key servers' or the laptops' blocks. The keys and addresses a server
+never takes come from what the person reviewed, never from pushed main:
+this key server's own key and address, and each laptop peer's key and AllowedIPs,
+above SERVER_PEERS_LINE in WG0_CONF (the key server playbook's form: the reviewed
+run's allowed_laptops). The inventory's private_ip_ranges blocks are
+checked too, but a push can change them, so they catch mistakes, not a push
+that means harm.
+
+The key server playbook keeps the interface and the laptop peers in
+/etc/wireguard/wg0.conf, and copies SERVER_PEERS below SERVER_PEERS_LINE, so
+a key server review keeps these peers; wg0's PostUp line loads SERVER_PEERS when
+wg0 starts, such as after a reboot.
+
+The key server playbook itself runs, as root, before it writes wg0:
+    update-this-key-servers-wireguard-peers --only-write-the-server-peers-file ALLOWED_LAPTOPS_JSON
+That writes SERVER_PEERS from pushed main with the same checks, and touches
+neither wg0 nor its file, so the key server review that follows keeps every server
+peer. Reason: on a key server from an earlier Stack version, or a rebuilt key server,
+SERVER_PEERS would otherwise be empty when the key server review rewrites wg0, and
+MMX would cut the key server, its own controller, off from the servers. The
+laptops come from the reviewed run, ALLOWED_LAPTOPS_JSON being the key server's
+allowed_laptops, because wg0's file may not have SERVER_PEERS_LINE yet. When
+pushed main cannot be fetched, such as at a new key server's bootstrap, before the
+checkout holds a commit, SERVER_PEERS stays as it is. The coding
+agent's sudo rule allows only the empty argument, so it never reaches this
+form.
+"""
+import base64
+import ipaddress
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import subprocess
+import sys
+import tempfile
+
+INSTALLED_PATH = '/usr/local/bin/update-this-key-servers-wireguard-peers'
+SERVER_PEERS = Path('/etc/key-server/wireguard-server-peers.conf')
+SERVER_PSK = Path('/etc/key-server/wireguard-server-psk')
+KEY_SERVER_LOCKED = Path('/etc/key-server/locked')
+ZERO_KEY = base64.b64encode(b'\x00' * 32).decode()
+WG0_CONF = Path('/etc/wireguard/wg0.conf')
+NOTRACK_ADDRESSES = Path('/etc/key-server/wireguard-notrack-addresses.nft')
+# The line in WG0_CONF, from roles/key_server/files/wireguard_wg0.conf,
+# above which the interface and the laptop peers are.
+SERVER_PEERS_LINE = '# Server peers, copied from /etc/key-server/wireguard-server-peers.conf'
+# The coding agent's checkout, which holds pushed main (run-mmx-on-the-servers).
+KEY_SERVER_CHECKOUT = '/home/coding-agent/systems_repository'
+# servers-mmx's own bare repository: only the fetched commits, no checkout.
+FETCH_REPOSITORY = '/var/lib/servers-mmx/wireguard-peers.git'
+FETCH_ACCOUNT = 'servers-mmx'
+INVENTORY = 'inventories/servers.yml'
+SETPRIV = '/usr/bin/setpriv'
+WG = '/usr/bin/wg'
+NFT = '/usr/sbin/nft'
+NOTRACK_TABLE = ['inet', 'stack_wireguard_notrack', 'server_and_key_server_public_addresses']
+GIT = '/usr/bin/git'
+# Reads pushed main without running Git in the coding agent's checkout.
+FETCH_PUSHED_MAIN = '/usr/local/bin/fetch-pushed-main-from-the-coding-agents-checkout'
+NODE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,62}')
+# The key server playbook's form: write SERVER_PEERS only, before the key server review
+# writes wg0. Root only: the coding agent's sudo rule allows no argument.
+ONLY_WRITE_THE_SERVER_PEERS_FILE = '--only-write-the-server-peers-file'
+
+
+class Stop(Exception):
+    """A reason to stop before anything changed."""
+
+
+class FetchFailed(Stop):
+    """Pushed main could not be fetched from the coding agent's checkout."""
+
+
+def as_the_fetch_account(arguments):
+    account = pwd.getpwnam(FETCH_ACCOUNT)
+    result = subprocess.run([SETPRIV, '--reuid=%d' % account.pw_uid, '--regid=%d' % account.pw_gid, '--init-groups', '--',
+                             *arguments], text=True, capture_output=True, cwd=account.pw_dir,
+                            env={'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': account.pw_dir, 'LANG': 'C.UTF-8'})
+    if result.returncode:
+        said = ' '.join(result.stderr.split())
+        # The fetch command's own message is whole and ends "Nothing changed."
+        raise FetchFailed(said if said.endswith('Nothing changed.') else '%s failed: %s. Nothing changed.' % (arguments[0], said[:400]))
+    return result.stdout
+
+
+def fetch_the_pushed_inventory():
+    """Pushed main's inventory, which servers-mmx reads from the coding
+    agent's checkout as data only (FETCH_PUSHED_MAIN says how)."""
+    if not Path(FETCH_REPOSITORY, 'HEAD').exists():
+        as_the_fetch_account([GIT, '-c', 'core.hooksPath=/dev/null', 'init', '--quiet', '--bare', FETCH_REPOSITORY])
+    commit = as_the_fetch_account([FETCH_PUSHED_MAIN, KEY_SERVER_CHECKOUT, FETCH_REPOSITORY]).strip()
+    return commit, as_the_fetch_account([GIT, '-c', 'core.hooksPath=/dev/null', '-C', FETCH_REPOSITORY, 'show',
+                                         '%s:%s' % (commit, INVENTORY)])
+
+
+def canonical_key(value):
+    """A WireGuard public key as WireGuard writes it: 32 bytes in base64,
+    44 characters."""
+    if not isinstance(value, str) or len(value) != 44:
+        return False
+    try:
+        return base64.b64encode(base64.b64decode(value, validate=True)).decode() == value and len(base64.b64decode(value)) == 32
+    except ValueError:
+        return False
+
+
+def server_peers(inventory, keys_that_are_not_servers, addresses_that_are_not_servers):
+    """The key server's server peers from the pushed inventory, by public key:
+    {key: (name, private_ip, public_ipv4_address)}. Stops on the first value
+    that a server must not have, naming the server and the value.
+    keys_that_are_not_servers and addresses_that_are_not_servers, from what
+    the person reviewed, name the owner of each key and of each address
+    (an IPv4Network) that no server takes."""
+    if not isinstance(inventory, dict):
+        raise Stop('%s in pushed main is not a mapping. Nothing changed.' % INVENTORY)
+    variables = inventory.get('vars') if isinstance(inventory.get('vars'), dict) else {}
+
+    def network(value, name):
+        try:
+            return ipaddress.IPv4Network(value)
+        except (TypeError, ValueError):
+            raise Stop('%s in %s is %r, not an IPv4 address block. Nothing changed.' % (name, INVENTORY, value))
+    wireguard_network = network(variables.get('wireguard_network'), 'vars.wireguard_network')
+    ranges = variables.get('private_ip_ranges') if isinstance(variables.get('private_ip_ranges'), dict) else {}
+    blocks_of_others = {name: network(ranges.get(name), 'vars.private_ip_ranges.' + name)
+                        for name in ('key_servers', 'key_server_laptops')}
+    groups = inventory.get('groups') if isinstance(inventory.get('groups'), dict) else {}
+    def members(group):
+        entry = groups.get(group) if isinstance(groups.get(group), dict) else {}
+        return set(entry.get('nodes') or [])
+    not_servers = members('key_servers')
+    restore_servers = members('database_restore_servers')
+    database_block = network(ranges.get('database_servers'), 'vars.private_ip_ranges.database_servers') if restore_servers else None
+
+    def restore01_or_like_it(name, node_vars):
+        # A database_restore_servers node outside the database servers' block (the docstring says why).
+        try:
+            return name in restore_servers and ipaddress.IPv4Address(node_vars.get('private_ip')) not in database_block
+        except (TypeError, ValueError):
+            return False  # the checks below refuse the value and name it
+    nodes = inventory.get('nodes') if isinstance(inventory.get('nodes'), dict) else {}
+    peers, names_of_addresses = {}, {}
+    for name in sorted(nodes, key=str):
+        node = nodes[name] if isinstance(nodes[name], dict) else {}
+        node_vars = node.get('vars') if isinstance(node.get('vars'), dict) else {}
+        if name in not_servers or not node_vars.get('wireguard_public_key') or restore01_or_like_it(name, node_vars):
+            continue
+        if not isinstance(name, str) or not NODE_NAME.fullmatch(name):
+            raise Stop('The node name %r in %s is not a server name: letters, digits, _, . and -. Nothing changed.' % (name, INVENTORY))
+        key = node_vars['wireguard_public_key']
+        where = 'nodes.%s.vars' % name
+        if not canonical_key(key):
+            raise Stop('%s.wireguard_public_key in %s is %r, not a WireGuard public key (44 characters of base64). '
+                       'Nothing changed.' % (where, INVENTORY, key))
+        try:
+            private_ip = ipaddress.IPv4Address(node_vars.get('private_ip'))
+        except (TypeError, ValueError):
+            raise Stop('%s.private_ip in %s is %r, not an IPv4 address. Nothing changed.' % (where, INVENTORY, node_vars.get('private_ip')))
+        if private_ip not in wireguard_network:
+            raise Stop('%s.private_ip in %s is %s, outside vars.wireguard_network, %s. Nothing changed.'
+                       % (where, INVENTORY, private_ip, wireguard_network))
+        for block_name, block in blocks_of_others.items():
+            if private_ip in block:
+                raise Stop('%s.private_ip in %s is %s, inside vars.private_ip_ranges.%s, %s, which is for %s, never a server. '
+                           'Nothing changed.' % (where, INVENTORY, private_ip, block_name, block,
+                                                 'key servers' if block_name == 'key_servers' else 'the key servers\' laptops'))
+        try:
+            public = ipaddress.IPv4Address(node_vars.get('public_ipv4_address'))
+        except (TypeError, ValueError):
+            raise Stop('%s.public_ipv4_address in %s is %r, not an IPv4 address. Nothing changed.'
+                       % (where, INVENTORY, node_vars.get('public_ipv4_address')))
+        for network_of_another, owner in addresses_that_are_not_servers.items():
+            if private_ip in network_of_another:
+                raise Stop('%s.private_ip in %s is %s, the WireGuard address of %s. A server never takes it. Nothing changed.'
+                           % (where, INVENTORY, private_ip, owner))
+        if key in keys_that_are_not_servers:
+            raise Stop('%s.wireguard_public_key in %s is %s, the WireGuard key of %s. A server never takes it. Nothing changed.'
+                       % (where, INVENTORY, key, keys_that_are_not_servers[key]))
+        if key in peers:
+            raise Stop('%s and %s in %s have one wireguard_public_key, %s. Each server has its own. Nothing changed.'
+                       % (peers[key][0], name, INVENTORY, key))
+        if private_ip in names_of_addresses:
+            raise Stop('%s and %s in %s have one private_ip, %s. Each server has its own. Nothing changed.'
+                       % (names_of_addresses[private_ip], name, INVENTORY, private_ip))
+        peers[key] = (name, str(private_ip), str(public))
+        names_of_addresses[private_ip] = name
+    return peers
+
+
+def peer_sections(text):
+    """Each [Peer] section of a wg-quick file: (public key, the name in its
+    first comment line or the key)."""
+    found = []
+    for section in re.split(r'(?m)^\[Peer\]\s*$', text)[1:]:
+        key = re.search(r'(?m)^\s*PublicKey\s*=\s*(\S+)', section)
+        name = re.search(r'(?m)^\s*#\s*(\S+)', section)
+        if key:
+            found.append((key.group(1), name.group(1) if name else key.group(1)))
+    return found
+
+
+def own_address(text):
+    """This key server's WireGuard address, from the Address line of the reviewed
+    WG0_CONF's [Interface]."""
+    found = re.search(r'(?m)^\s*Address\s*=\s*([0-9.]+)/\d+\s*$', text.split('[Peer]', 1)[0])
+    if not found:
+        raise Stop('%s has no Address line in its [Interface]. Ask the person to run '
+                   'review-and-apply-the-key-server-settings once. Nothing changed.' % WG0_CONF)
+    return {ipaddress.IPv4Network(found.group(1) + '/32'): 'this key server'}
+
+
+def allowed_ips_of_peers(text):
+    """Each [Peer] section's AllowedIPs, by network: the name in its first
+    comment line, or its key."""
+    found = {}
+    for section in re.split(r'(?m)^\[Peer\]\s*$', text)[1:]:
+        name = re.search(r'(?m)^\s*#\s*(\S+)', section) or re.search(r'(?m)^\s*PublicKey\s*=\s*(\S+)', section)
+        allowed = re.search(r'(?m)^\s*AllowedIPs\s*=\s*(.+)$', section)
+        for value in (allowed.group(1).split(',') if allowed else []):
+            found[ipaddress.ip_network(value.strip(), strict=False)] = 'the laptop ' + (name.group(1) if name else '?')
+    return found
+
+
+def this_key_servers_other_peers():
+    """This key server's own key and address and its laptops' keys and AllowedIPs,
+    from the reviewed WG0_CONF: none of them may become a server peer's, and
+    no such peer is removed here. Returns (keys, addresses)."""
+    text = WG0_CONF.read_text()
+    if SERVER_PEERS_LINE not in text:
+        raise Stop('%s has no line "%s": this key server\'s settings are from an earlier Stack version. Ask the person to run '
+                   'review-and-apply-the-key-server-settings once, which also writes the server peers; '
+                   'then this command has nothing to add (operating_guides/upgrade_to_a_new_stack_version.md). Nothing changed.' % (WG0_CONF, SERVER_PEERS_LINE))
+    reviewed = text.split(SERVER_PEERS_LINE, 1)[0]
+    keys = {key: 'the laptop ' + name for key, name in peer_sections(reviewed)}
+    keys[own_public_key()] = 'this key server'
+    return keys, {**allowed_ips_of_peers(reviewed), **own_address(text)}
+
+
+def read_server_psk(required=True):
+    """The shared 256-bit WireGuard preshared key for server/key server peers, from
+    SERVER_PSK (0600, root-only). Returns None when missing and not required
+    (initial key server bootstrap before any server peers exist)."""
+    if not SERVER_PSK.exists():
+        if not required:
+            return None
+        raise Stop('%s is missing. Ask the person to run review-and-apply-the-key-server-settings once, which installs '
+                   'the server WireGuard preshared key from the vault. Nothing changed.' % SERVER_PSK)
+    psk = SERVER_PSK.read_text().strip()
+    if not canonical_key(psk) or psk == ZERO_KEY:
+        raise Stop('%s does not hold a valid WireGuard preshared key (32 random bytes in base64, non-zero). '
+                   'Nothing changed.' % SERVER_PSK)
+    return psk
+
+
+def running_peers():
+    """The running wg0's peers: {key: (preshared key or '(none)', endpoint, allowed IPs)}."""
+    dump = subprocess.run([WG, 'show', 'wg0', 'dump'], text=True, capture_output=True, check=True).stdout.splitlines()
+    peers = {}
+    for line in dump[1:]:
+        fields = line.split('\t')
+        peers[fields[0]] = (fields[1], fields[2], fields[3])
+    return peers
+
+
+def listen_port(inventory):
+    """WireGuard's port on servers and key servers, vars.wireguard_listen_port."""
+    variables = inventory.get('vars') if isinstance(inventory, dict) and isinstance(inventory.get('vars'), dict) else {}
+    port = variables.get('wireguard_listen_port')
+    if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        raise Stop('vars.wireguard_listen_port in %s is %r, not a port from 1 to 65535. Nothing changed.' % (INVENTORY, port))
+    return port
+
+
+def server_peers_file(commit, peers, port, psk=None):
+    lines = ['# Written by %s from %s at pushed main commit %s.' % (INSTALLED_PATH, INVENTORY, commit),
+             '# Change the servers in the inventory, never this file.']
+    if peers and not psk:
+        raise Stop('%s is missing. Nothing changed.' % SERVER_PSK)
+    for key, (name, private_ip, public) in sorted(peers.items(), key=lambda item: item[1][0]):
+        lines += ['', '[Peer]', '# ' + name, 'PublicKey = ' + key, 'PresharedKey = ' + psk,
+                  'Endpoint = %s:%d' % (public, port), 'AllowedIPs = %s/32' % private_ip]
+    return '\n'.join(lines) + '\n'
+
+
+def notrack_addresses_file(commit, peers):
+    """NOTRACK_ADDRESSES: one nft statement for the table that skips tracking."""
+    lines = ['# Written by %s from %s at pushed main commit %s.' % (INSTALLED_PATH, INVENTORY, commit),
+             '# Loaded by wireguard_notrack_between_servers_and_key_servers.nft. Change the servers in the inventory, never this file.']
+    addresses = sorted({public for _, _, public in peers.values()}, key=ipaddress.IPv4Address)
+    if addresses:
+        lines.append('add element %s { %s }' % (' '.join(NOTRACK_TABLE), ', '.join(addresses)))
+    return '\n'.join(lines) + '\n'
+
+
+def write_atomically(path, text):
+    with tempfile.NamedTemporaryFile('w', dir=path.parent, delete=False) as out:
+        os.chmod(out.name, 0o600)
+        if os.getuid() == 0:
+            os.chown(out.name, 0, 0)
+        out.write(text)
+    os.replace(out.name, path)
+
+
+def parse_inventory(text):
+    import yaml  # python3-yaml, which the key server role installs
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        raise Stop('%s in pushed main is not YAML: %s. Nothing changed.' % (INVENTORY, ' '.join(str(error).split())))
+
+
+def own_public_key():
+    return subprocess.run([WG, 'show', 'wg0', 'public-key'], text=True, capture_output=True, check=True).stdout.strip()
+
+
+def only_write_the_server_peers_file(allowed_laptops_json):
+    """The key server playbook's form: SERVER_PEERS from pushed main, with the
+    laptops of the reviewed run. Returns 2 when it wrote the file, 0 when
+    the file stays as it is."""
+    try:
+        laptops = json.loads(allowed_laptops_json)
+        others = {laptop['wireguard_public_key']: 'the laptop ' + laptop['laptop_name'] for laptop in laptops}
+        addresses = {ipaddress.IPv4Network(laptop['private_ip'] + '/32'): 'the laptop ' + laptop['laptop_name'] for laptop in laptops}
+    except (ValueError, TypeError, KeyError):
+        raise Stop('%s takes the key server\'s allowed_laptops as JSON, a list of laptop_name, wireguard_public_key and private_ip. '
+                   'Nothing changed.' % ONLY_WRITE_THE_SERVER_PEERS_FILE)
+    others[own_public_key()] = 'this key server'
+    addresses.update(own_address(WG0_CONF.read_text()))
+    try:
+        commit, text = fetch_the_pushed_inventory()
+    except FetchFailed as failed:
+        print('%s stays as it is: the fetch of pushed main did not work (%s). On a new key server, before the coding agent\'s '
+              'checkout holds a commit, that is expected; the server peers come with sudo -n update-this-key-servers-wireguard-peers.'
+              % (SERVER_PEERS, str(failed).replace(' Nothing changed.', '')), flush=True)
+        return 0
+    inventory = parse_inventory(text)
+    wanted = server_peers(inventory, others, addresses)
+    if wanted and not SERVER_PSK.exists() and not KEY_SERVER_LOCKED.exists():
+        print('%s stays as it is: %s is not installed yet on this unlocked key server. Once start-the-systems-repository '
+              'restores it from the vault, sudo -n update-this-key-servers-wireguard-peers adds the server peers.'
+              % (SERVER_PEERS, SERVER_PSK), flush=True)
+        return 0
+    psk = read_server_psk(required=bool(wanted))
+    new = server_peers_file(commit, wanted, listen_port(inventory), psk)
+    new_addresses = notrack_addresses_file(commit, wanted)
+    names = ', '.join(name for name, _, _ in sorted(wanted.values())) or 'none yet'
+    if SERVER_PEERS.exists() and SERVER_PEERS.read_text() == new and NOTRACK_ADDRESSES.exists() and NOTRACK_ADDRESSES.read_text() == new_addresses:
+        print('%s already holds the servers of pushed main commit %s: %s.' % (SERVER_PEERS, commit, names), flush=True)
+        return 0
+    write_atomically(SERVER_PEERS, new)
+    write_atomically(NOTRACK_ADDRESSES, new_addresses)
+    print('Wrote %s from pushed main commit %s. Servers: %s.' % (SERVER_PEERS, commit, names), flush=True)
+    return 2
+
+
+def main(arguments):
+    if os.geteuid() == 0 and len(arguments) == 2 and arguments[0] == ONLY_WRITE_THE_SERVER_PEERS_FILE:
+        return only_write_the_server_peers_file(arguments[1])
+    if arguments:
+        raise Stop('update-this-key-servers-wireguard-peers takes no arguments: sudo -n update-this-key-servers-wireguard-peers. Nothing changed.')
+    if os.geteuid() != 0:
+        raise Stop('Run it with sudo: sudo -n update-this-key-servers-wireguard-peers. Nothing changed.')
+    commit, text = fetch_the_pushed_inventory()
+    print('Pushed main commit %s.' % commit, flush=True)
+    inventory = parse_inventory(text)
+    others, addresses = this_key_servers_other_peers()
+    wanted = server_peers(inventory, others, addresses)
+    port = listen_port(inventory)
+    psk = read_server_psk(required=bool(wanted))
+    before = {key: name for key, name in peer_sections(SERVER_PEERS.read_text())} if SERVER_PEERS.exists() else {}
+    before.update({key: name for key, name in peer_sections(WG0_CONF.read_text().split(SERVER_PEERS_LINE, 1)[1])})
+    write_atomically(SERVER_PEERS, server_peers_file(commit, wanted, port, psk))
+    write_atomically(NOTRACK_ADDRESSES, notrack_addresses_file(commit, wanted))
+    running = running_peers()
+    report = []
+    for key in sorted(set(running) - set(wanted) - set(others), key=lambda key: before.get(key, key)):
+        subprocess.run([WG, 'set', 'wg0', 'peer', key, 'remove'], check=True)
+        report.append('Removed: %s (%s).' % (before.get(key, key), running[key][2]))
+    to_set = []
+    for key, (name, private_ip, public) in sorted(wanted.items(), key=lambda item: item[1][0]):
+        endpoint, allowed = '%s:%d' % (public, port), '%s/32' % private_ip
+        if running.get(key) == (psk, endpoint, allowed):
+            continue
+        to_set.append((key, name, private_ip, endpoint, allowed))
+    if to_set:
+        psk_path = None
+        try:
+            with tempfile.NamedTemporaryFile('w', dir=SERVER_PEERS.parent, prefix='.wireguard-psk-', delete=False) as tmp:
+                os.chmod(tmp.name, 0o600)
+                tmp.write(psk + '\n')
+                psk_path = tmp.name
+            for key, name, private_ip, endpoint, allowed in to_set:
+                subprocess.run([WG, 'set', 'wg0', 'peer', key, 'preshared-key', psk_path,
+                                'endpoint', endpoint, 'allowed-ips', allowed], check=True)
+                report.append('%s: %s (%s).' % ('Changed' if key in running else 'Added', name, private_ip))
+        finally:
+            if psk_path and os.path.exists(psk_path):
+                os.unlink(psk_path)
+    # Not fatal: a key server from an earlier version has no such table until its next key server review writes it.
+    if wanted:
+        subprocess.run([NFT, 'add', 'element', *NOTRACK_TABLE, '{ %s }' % ', '.join(sorted({public for _, _, public in wanted.values()}))],
+                       capture_output=True, text=True)
+    print('\n'.join(report) if report else 'No change: this key server\'s WireGuard peers already match the %d servers of the inventory.'
+          % len(wanted), flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Stop as stop:
+        print(stop, file=sys.stderr)
+        sys.exit(1)

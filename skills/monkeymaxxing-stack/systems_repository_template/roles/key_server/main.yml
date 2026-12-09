@@ -1,0 +1,1334 @@
+# A person's key server. Production never applies every_server here.
+inputs:
+  # This key server's WireGuard address, from the inventory.
+  private_ip: {type: string, required: true}
+  wireguard_listen_port: {type: integer, required: true}   # from inventories/servers.yml
+  # Not passed: the shared notrack template names it, but a key server renders an include
+  # of a file that update-this-key-servers-wireguard-peers writes (the template says why).
+  inventory_nodes: {type: mapping, default: {}}
+  person_unix_username: {type: string, required: true}
+  mmwatchdog_release: {type: mapping, required: true}
+  allowed_laptops: {type: list, required: true}
+  key_server_laptop_addresses: {type: string, required: true}
+  mmx_release: {type: mapping, required: true}
+  mmhotline_release: {type: mapping, required: true}
+  set_up_outside_services_release: {type: mapping, required: true}
+  # From coding_agent_login_idle_minutes and coding_agent_login_longest_hours
+  # in mmx_project_settings.yml, which give the reasons: when the key server ends
+  # the coding agent's shared SSH login.
+  coding_agent_login_idle_minutes: {type: integer, required: true}
+  coding_agent_login_longest_hours: {type: integer, required: true}
+  # From mmx_project_settings.yml: the key server reboots itself for its updates
+  # at the start of maintenance_window, while automatic_weekly_maintenance
+  # is true (files/reboot-this-key-server-after-updates).
+  maintenance_window: {type: mapping, required: true}
+  automatic_weekly_maintenance: {type: boolean, required: true}
+  provider_api_url: {type: string, default: "https://api.hetzner.cloud/v1/"}
+  # This key server's own server ID at the provider, from the create receipt
+  # (provider_server_id in the key server's entry of inventories/servers.yml). The
+  # API proxy refuses a request other than GET that names it.
+  provider_server_id: {type: string, required: true}
+  # This key server's own name at the provider, for the providers that put a name
+  # in the API path: an OVHcloud VPS's service name, a Google Cloud
+  # instance's name (provider_server_name in the key server's inventory entry). Empty
+  # when not recorded.
+  provider_server_name: {type: string, default: ""}
+  # From key_server_provider_api_authentication: token_in_a_header, where
+  # the API proxy adds the token on 127.0.0.1:8081, or
+  # ovhcloud_signed_requests, aws_signed_requests or
+  # google_cloud_service_account_tokens, where it signs the requests with the
+  # one credential file of every such value.
+  provider_api_authentication: {type: string, required: true}
+  # From phone_code_lockout in mmx_project_settings.yml: the numbers for
+  # fail2ban's jail (files/phone_code_jail.conf checks each value).
+  phone_code_lockout: {type: mapping, required: true}
+  # The shared update templates read these flags.
+  is_key_server: {type: boolean, default: true}
+  is_database_server: {type: boolean, default: false}
+  is_util_server: {type: boolean, default: false}
+node_tasks:
+  - id: check_the_coding_agent_login_settings
+    assert:
+      that:
+        all:
+          - {number_at_least: ["{{ .inputs.coding_agent_login_idle_minutes }}", 1]}
+          - {number_at_least: ["{{ .inputs.coding_agent_login_longest_hours }}", 1]}
+      message: >-
+        coding_agent_login_idle_minutes is {{ .inputs.coding_agent_login_idle_minutes }} and
+        coding_agent_login_longest_hours is {{ .inputs.coding_agent_login_longest_hours }}
+        in mmx_project_settings.yml. Each must be a whole number of at least 1. Nothing changed.
+  - id: check_the_key_server_provider_api_authentication_setting
+    assert:
+      that:
+        any:
+          - {equals: ["{{ .inputs.provider_api_authentication }}", token_in_a_header]}
+          - {equals: ["{{ .inputs.provider_api_authentication }}", ovhcloud_signed_requests]}
+          - {equals: ["{{ .inputs.provider_api_authentication }}", aws_signed_requests]}
+          - {equals: ["{{ .inputs.provider_api_authentication }}", google_cloud_service_account_tokens]}
+      message: >-
+        key_server_provider_api_authentication in mmx_project_settings.yml is
+        "{{ .inputs.provider_api_authentication }}". It must be token_in_a_header,
+        ovhcloud_signed_requests, aws_signed_requests or
+        google_cloud_service_account_tokens, as the provider guide says. Nothing changed.
+  # MMWatchdog's apt_security_updates reads this successful-refresh stamp.
+  # Debian does not write the stamp by default. The hook must exist before
+  # any package task can refresh apt's lists.
+  - id: write_the_successful_package_list_refresh_stamp_hook
+    file:
+      path: /etc/apt/apt.conf.d/15update-stamp
+      content: |
+        APT::Update::Post-Invoke-Success {"touch /var/lib/apt/periodic/update-success-stamp 2>/dev/null || true";};
+      owner: root
+      group: root
+      permissions_mode: "0644"
+
+  - id: install_the_key_server_packages
+    apt_package:
+      packages:
+        - {name: git, version: newest_when_first_installed}
+        - {name: curl, version: newest_when_first_installed}   # account setup through native APIs
+        - {name: jq, version: newest_when_first_installed}   # server_management_scripts/run_mmx_on_util01 reads JSON
+        - {name: gitleaks, version: newest_when_first_installed} # the secret scan of secrets_in_the_vault_scoped_by_role
+        - {name: openssh-client, version: newest_when_first_installed}
+        - {name: socat, version: newest_when_first_installed}
+        - {name: ca-certificates, version: newest_when_first_installed}
+        - {name: sudo, version: newest_when_first_installed}
+        - {name: openssh-server, version: newest_when_first_installed}
+        - {name: libpam-google-authenticator, version: newest_when_first_installed}
+        - {name: libqrencode4, version: newest_when_first_installed}
+        - {name: oathtool, version: newest_when_first_installed}
+        - {name: fail2ban, version: newest_when_first_installed}
+        - {name: python3-systemd, version: newest_when_first_installed}
+        - {name: python3-yaml, version: newest_when_first_installed} # review-and-apply-the-key-server-settings reads the inventory
+        - {name: nftables, version: newest_when_first_installed}
+        # Phone codes depend on the clock: a key server clock that drifts locks the
+        # person out, so the key server keeps its own time sync, whatever the image has.
+        - {name: systemd-timesyncd, version: newest_when_first_installed}
+        - {name: wireguard-tools, version: newest_when_first_installed}
+        - {name: unattended-upgrades, version: newest_when_first_installed}
+        - {name: needrestart, version: newest_when_first_installed}
+        # gpg prints a vendor's apt signing key's fingerprint before the key
+        # enters a role (operating_guides/add_or_update_a_program_from_outside_the_distribution.md).
+        - {name: gnupg, version: newest_when_first_installed}
+  # Earlier key servers ran nginx for the API access, and, at a provider whose
+  # requests are signed, the same proxy under its earlier name,
+  # provider-api-signing-proxy.service. The API proxy (provider_api_proxy
+  # below) does that job now, so nginx goes, with its settings, and the
+  # earlier unit is stopped and deleted, before the proxy takes 127.0.0.1:8081
+  # and 8082. A key server without them changes nothing here. Reason for naming
+  # nginx-common: on Debian 12 and 13 the settings file /etc/nginx/nginx.conf
+  # belongs to nginx-common, which the package nginx pulls in, so purging
+  # nginx alone leaves it (seen on a real key server). Both Debian
+  # releases list no other nginx package among nginx's dependencies.
+  - id: stop_the_earlier_provider_api_signing_proxy_service
+    when: {path_exists: /etc/systemd/system/provider-api-signing-proxy.service}
+    systemd_service: {name: provider-api-signing-proxy, state: stopped, start_at_boot: false}
+  - when: {path_exists: /etc/systemd/system/provider-api-signing-proxy.service}
+    task_block:
+      id: remove_the_earlier_provider_api_signing_proxy_unit
+      changes:
+        - id: delete_the_earlier_provider_api_signing_proxy_unit_file
+          file: {path: /etc/systemd/system/provider-api-signing-proxy.service, state: absent}
+      activate:
+        - id: forget_the_earlier_provider_api_signing_proxy_unit
+          shell: {script: systemctl daemon-reload, dryrun: 'true'}
+  - id: remove_nginx_which_the_api_proxy_replaced
+    apt_package:
+      packages: [{name: nginx}, {name: nginx-common}]
+      state: absent
+      also_delete_its_config_files: true
+  # What no package owns: the settings file the earlier role wrote, and the
+  # directories left empty. rmdir deletes only an empty directory, so a
+  # person's own files under /etc/nginx stay and keep the directory.
+  - id: delete_the_nginx_settings_file_the_earlier_role_wrote
+    file: {path: /etc/nginx/nginx.conf, state: absent}
+  - id: delete_the_empty_nginx_directories
+    shell:
+      script: rmdir /etc/nginx/sites-enabled /etc/nginx/sites-available /etc/nginx/snippets /etc/nginx/conf.d /etc/nginx 2>/dev/null || true
+      dryrun: 'true'
+      changed_when: false
+  - id: keep_the_key_server_clock_synchronized
+    systemd_service: {name: systemd-timesyncd, state: running, start_at_boot: true}
+  - id: set_the_key_server_name
+    hostname: {name: "{{ .node.name }}"}
+  # The key server's own name resolves, at Debian's address for the host's own
+  # name, so sudo does not print "unable to resolve host key01". The
+  # provider's first boot wrote /etc/hosts with the name the key server was
+  # created with, and cloud-init no longer runs after the first boot.
+  - id: write_the_key_server_name_into_the_hosts_file
+    file:
+      path: /etc/hosts
+      content: |
+        # Managed by MMX from roles/key_server/main.yml in the systems repository.
+        127.0.0.1 localhost
+        127.0.1.1 {{ .node.name }}
+        ::1 localhost ip6-localhost ip6-loopback
+        ff02::1 ip6-allnodes
+        ff02::2 ip6-allrouters
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: create_the_persons_account
+    user:
+      name: "{{ .inputs.person_unix_username }}"
+      create_home_directory: true
+      home: "/home/{{ .inputs.person_unix_username }}"
+      shell: /bin/bash
+  # The person administers their own key server; its private management key stays root-only.
+  - id: allow_the_person_to_manage_the_key_server_as_root
+    file:
+      path: /etc/sudoers.d/key-server-person
+      content: "{{ .inputs.person_unix_username }} ALL=(ALL:ALL) NOPASSWD: ALL\n"
+      owner: root
+      group: root
+      permissions_mode: "0440"
+      check_new_file:
+        shell:
+          script: visudo -c -f "$NEW_FILE"
+          dryrun: visudo -c -f "$NEW_FILE"
+          env: {NEW_FILE: "{{ .new_file.path }}"}
+  - id: protect_the_persons_home
+    directory:
+      path: "/home/{{ .inputs.person_unix_username }}"
+      owner: "{{ .inputs.person_unix_username }}"
+      group: "{{ .inputs.person_unix_username }}"
+      permissions_mode: "0700"
+  - id: create_the_persons_ssh_directory
+    directory:
+      path: "/home/{{ .inputs.person_unix_username }}/.ssh"
+      owner: "{{ .inputs.person_unix_username }}"
+      group: "{{ .inputs.person_unix_username }}"
+      permissions_mode: "0700"
+  # start_the_systems_repository below makes
+  # /etc/key-server/vault-passphrase (root:servers-mmx 0640) at the
+  # bootstrap. set-up-outside-services (write-api-token-proxy-file at the
+  # bootstrap, personal-token server-provider for a new provider token, and
+  # cloudflare for the key server's Cloudflare token) writes each
+  # *-api-token.conf (root:root 0600), restarts the API proxy service that
+  # reads it, and checks a request through it. Each token file contains only one line,
+  # which the proxy reads: proxy_set_header Authorization "Bearer TOKEN";
+  # For a provider whose requests are signed, such as OVHcloud, personal-token
+  # server-provider writes the API proxy's credential file instead
+  # (provider_api_proxy below).
+  - id: create_the_shared_ssh_socket_group
+    group: {name: key-server-buttons}
+  - id: create_the_coding_agent_account
+    user:
+      name: coding-agent
+      create_home_directory: true
+      home: /home/coding-agent
+      shell: /bin/bash
+      supplementary_groups: [key-server-buttons]
+      supplementary_groups_not_listed: remove
+  # The bootstrap's copy made /home/coding-agent as root before the account
+  # existed, and useradd leaves an existing home as it is. The coding agent
+  # writes its key server jobs' logs there. Others may pass through the home but
+  # not list it (0711): the buttons' account servers-mmx reads pushed main
+  # from the checkout /home/coding-agent/systems_repository
+  # (files/run-mmx-on-the-servers). The checkout holds no secret in the
+  # clear, and the coding agent holds no secret on this key server.
+  - id: protect_the_coding_agents_home
+    directory: {path: /home/coding-agent, owner: coding-agent, group: coding-agent, permissions_mode: "0711"}
+  # The coding agent starts long runs with systemd-run --user, which needs
+  # its user's systemd to keep running after the login ends. Lingering
+  # starts the user's systemd at boot and keeps it. MMX has no module for it:
+  # systemd_service starts a unit in a user's systemd and so turns lingering
+  # on, but this key server runs no unit there. The linger file is where loginctl
+  # records it.
+  - id: keep_the_coding_agents_user_session_running
+    shell:
+      script: |
+        [ -e /var/lib/systemd/linger/coding-agent ] && exit 0
+        loginctl enable-linger coding-agent
+        exit 2
+      dryrun: |
+        [ -e /var/lib/systemd/linger/coding-agent ] && exit 0
+        printf 'would run: loginctl enable-linger coding-agent\n'
+        exit 2
+      success_exit_codes: [0, 2]
+      changed_when: {equals: ["{{ .this_node_task.exit_code }}", 2]}
+  # The bootstrap copies the systems repository from the laptop into
+  # /home/coding-agent/systems_repository as root, before the coding-agent
+  # account exists. Make the copy the coding agent's own, so its Git can
+  # write it. It is the key server's one working copy: the laptop's coding agent
+  # clones it over SSH and pushes its branches to it (publish-branch-to-main).
+  - id: make_the_copied_systems_repository_the_coding_agents_own
+    shell:
+      script: |
+        set -eu
+        repository=/home/coding-agent/systems_repository
+        [ -d "$repository" ] && [ ! -L "$repository" ] || exit 0
+        [ -z "$(find "$repository" -xdev ! -user coding-agent -print -quit)" ] && exit 0
+        chown -R --no-dereference coding-agent:coding-agent -- "$repository"
+        printf 'Made %s the property of coding-agent.\n' "$repository"
+        exit 2
+      dryrun: |
+        repository=/home/coding-agent/systems_repository
+        [ -d "$repository" ] && [ ! -L "$repository" ] || exit 0
+        [ -z "$(find "$repository" -xdev ! -user coding-agent -print -quit)" ] && exit 0
+        printf 'would make %s the property of coding-agent\n' "$repository"
+        exit 2
+      success_exit_codes: [0, 2]
+      changed_when: {equals: ["{{ .this_node_task.exit_code }}", 2]}
+  - id: create_the_servers_mmx_account
+    user:
+      name: servers-mmx
+      create_home_directory: true
+      home: /var/lib/servers-mmx
+      shell: /usr/sbin/nologin
+      supplementary_groups: [key-server-buttons]
+      supplementary_groups_not_listed: remove
+  - id: protect_the_mmx_execution_directory
+    directory: {path: /var/lib/servers-mmx, owner: servers-mmx, group: servers-mmx, permissions_mode: "0700"}
+  - id: create_the_buttons_settings_directory
+    directory: {path: /etc/key-server, owner: root, group: root, permissions_mode: "0755"}
+  # The person's account name, root-owned, which set-up-outside-services
+  # from-the-coding-agent reads. Reason: that command runs as root for the
+  # coding agent, so it takes the person from a file only root writes, never
+  # from the coding agent's own checkout of the systems repository.
+  - id: write_the_persons_account_name_for_the_account_steps
+    file:
+      path: /etc/key-server/person-unix-username
+      content: "{{ .inputs.person_unix_username }}\n"
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: create_the_persons_production_key
+    ssh_key_pair:
+      for_user_account: "{{ .inputs.person_unix_username }}"
+      private_key_path: "/home/{{ .inputs.person_unix_username }}/.ssh/production_key"
+      key_type: ed25519
+  - id: publish_only_the_production_public_key
+    file:
+      path: /etc/key-server/production_key.pub
+      content: "{{ .node_tasks.create_the_persons_production_key.public_key }}\n"
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: install_the_buttons_ssh_settings
+    file: {path: /etc/key-server/ssh.conf, source: files/ssh.conf, owner: root, group: root, permissions_mode: "0644"}
+  # The person's own SSH agent, which holds the production key, for the
+  # person's login shells. The coding agent's values come from sshd
+  # (files/sshd.conf, SetEnv), because its commands are not login shells.
+  - id: install_the_login_profile_with_the_persons_ssh_agent
+    file: {path: /etc/profile.d/key-server-buttons.sh, template: files/key-server-buttons-profile.sh, owner: root, group: root, permissions_mode: "0644"}
+  - id: install_the_coding_agent_git_settings
+    file: {path: /etc/key-server/coding-agent-gitconfig, source: files/coding-agent-gitconfig, owner: root, group: root, permissions_mode: "0644"}
+  # How the key server's root-run commands and the MMX button read pushed main
+  # from the coding agent's checkout: as data, from a copy of its objects
+  # and refs, never with Git in the checkout, whose settings coding-agent
+  # writes (files/fetch-pushed-main-from-the-coding-agents-checkout says why).
+  - id: install_the_command_that_reads_pushed_main_as_data
+    file: {path: /usr/local/bin/fetch-pushed-main-from-the-coding-agents-checkout, source: files/fetch-pushed-main-from-the-coding-agents-checkout, owner: root, group: root, permissions_mode: "0755"}
+  - id: install_the_run_mmx_on_the_servers_command
+    file: {path: /usr/local/bin/run-mmx-on-the-servers, source: files/run-mmx-on-the-servers, owner: root, group: root, permissions_mode: "0755"}
+  # The person's key server review. It runs the key server playbook as root only after
+  # the person reviews what changed since the last key server review. Reason: an
+  # intruder who can push to the main copy, such as through util01, must not get root on the
+  # key server that holds the person's production key, phone-code secret and
+  # tokens. Installed here, by a reviewed run, so a pushed change to it shows
+  # in the review before it applies.
+  - id: install_the_key_server_review_command
+    file: {path: /usr/local/bin/review-and-apply-the-key-server-settings, source: files/review-and-apply-the-key-server-settings, owner: root, group: root, permissions_mode: "0755"}
+  # Root-owned gitleaks configuration allowing public keys in inventories
+  # while keeping gitleaks' default secret rules in force.
+  - id: directory_for_the_gitleaks_configuration
+    directory: {path: /etc/gitleaks, owner: root, group: root, permissions_mode: "0755"}
+  - id: configure_gitleaks_for_the_systems_repository
+    file: {path: /etc/gitleaks/systems_repository.toml, source: files/gitleaks.toml, owner: root, group: root, permissions_mode: "0644"}
+  # The coding agent's command that publishes the commits the laptop pushed
+  # to a branch of its checkout on main in the main copy
+  # (files/publish-branch-to-main says how). Reason: only this key server holds the
+  # production key that lets a push into the main copy on util01.
+  - id: install_the_publish_branch_to_main_command
+    file: {path: /usr/local/bin/publish-branch-to-main, source: files/publish-branch-to-main, owner: root, group: root, permissions_mode: "0755"}
+  # The coding agent's two waits, run in its own login with no sudo:
+  # for a key server job, and for the person's lock-the-key-server. Each one prints a line at
+  # least once a minute and ends at a bound, so the agent waits with one
+  # command instead of a loop of sleeps (files/wait-for-a-key-server-job and
+  # files/wait-for-the-setup say how).
+  - id: install_the_wait_for_a_key_server_job_command
+    file: {path: /usr/local/bin/wait-for-a-key-server-job, source: files/wait-for-a-key-server-job, owner: root, group: root, permissions_mode: "0755"}
+  - id: install_the_wait_for_the_setup_command
+    file: {path: /usr/local/bin/wait-for-the-setup, source: files/wait-for-the-setup, owner: root, group: root, permissions_mode: "0755"}
+  # The lock-out button runs as root on this key server and on every server. It
+  # runs only these copies, which this key server review installs, never the pushed
+  # ones. Reason: an intruder who can push to the main copy, such as through util01, must not
+  # get root on this key server, or on every server, through the lock-out; a pushed
+  # change to the lock-out, or to a file it installs on the servers, reaches
+  # root only through the person's key server review. The pulled repository
+  # supplies only data, such as the inventory, whose servers the lock-out
+  # button shows the person at each press.
+  - id: install_the_lock_out_button
+    file: {path: /usr/local/bin/lock-everyone-out, source: files/lock-everyone-out, owner: root, group: root, permissions_mode: "0755"}
+  - id: create_the_reviewed_lock_out_copy_directories
+    loop: [playbooks, server_management_scripts, roles, roles/every_server, roles/every_server/files, roles/util_server, roles/util_server/files]
+    as: directory_name
+    directory:
+      path: "/usr/local/lib/key-server/lock-everyone-out/{{ .directory_name }}"
+      create_missing_parent_directories: true
+      owner: root
+      group: root
+      permissions_mode: "0700"
+  - id: copy_the_reviewed_lock_out_playbook
+    file: {path: /usr/local/lib/key-server/lock-everyone-out/playbooks/lock_everyone_out.yml, source: ../../playbooks/lock_everyone_out.yml, owner: root, group: root, permissions_mode: "0600"}
+  - id: copy_the_reviewed_first_lock_out_script
+    file: {path: /usr/local/lib/key-server/lock-everyone-out/server_management_scripts/start_break_in_lockout.py, source: ../../server_management_scripts/start_break_in_lockout.py, owner: root, group: root, permissions_mode: "0600"}
+  # What the lock-out installs on the servers from outside its own roles:
+  # the servers' WireGuard peers, and the triage user's sudo rules, which the
+  # undo restores. The lock-out leaves MMHotline's settings as they are, so
+  # a change of mmhotline_settings.yml needs no key server review.
+  # A value filled in from a loop cannot hold `..` in a path (MMX refuses it),
+  # so each file is its own task with a written-out source.
+  - id: copy_the_reviewed_wireguard_settings_template
+    file: {path: /usr/local/lib/key-server/lock-everyone-out/roles/every_server/files/wireguard_wg0.conf, source: ../every_server/files/wireguard_wg0.conf, owner: root, group: root, permissions_mode: "0600"}
+  - id: copy_the_reviewed_triage_sudo_rules
+    file: {path: /usr/local/lib/key-server/lock-everyone-out/roles/every_server/files/sudoers_triage, source: ../every_server/files/sudoers_triage, owner: root, group: root, permissions_mode: "0600"}
+  - id: copy_the_reviewed_triage_fleet_readings_sudo_rules
+    file: {path: /usr/local/lib/key-server/lock-everyone-out/roles/util_server/files/sudoers_triage_mmwatchdog_fleet_readings, source: ../util_server/files/sudoers_triage_mmwatchdog_fleet_readings, owner: root, group: root, permissions_mode: "0600"}
+  # The evidence copy reads this key server's own logs as root, so it too runs
+  # only as this reviewed copy, with the reviewed SSH settings beside it.
+  - id: copy_the_reviewed_evidence_script
+    file: {path: /usr/local/lib/key-server/lock-everyone-out/server_management_scripts/save_break_in_evidence.py, source: ../../server_management_scripts/save_break_in_evidence.py, owner: root, group: root, permissions_mode: "0600"}
+  - id: copy_the_reviewed_lock_out_role
+    directory:
+      path: /usr/local/lib/key-server/lock-everyone-out/roles/everyone_locked_out
+      source: ../everyone_locked_out
+      also_delete_entries_not_in_source: true
+      owner: root
+      group: root
+      permissions_mode: "0700"
+  - id: copy_the_reviewed_key_server_lock_out_role
+    directory:
+      path: /usr/local/lib/key-server/lock-everyone-out/roles/key_server_lockout
+      source: ../key_server_lockout
+      also_delete_entries_not_in_source: true
+      owner: root
+      group: root
+      permissions_mode: "0700"
+  # Works out each server's peers during the lock-out.
+  - id: copy_the_reviewed_peer_working_out_role
+    directory:
+      path: /usr/local/lib/key-server/lock-everyone-out/roles/work_out_who_this_server_talks_to
+      source: ../work_out_who_this_server_talks_to
+      also_delete_entries_not_in_source: true
+      owner: root
+      group: root
+      permissions_mode: "0700"
+  - id: copy_the_reviewed_ssh_settings
+    directory:
+      path: /usr/local/lib/key-server/lock-everyone-out/ssh
+      source: ../../ssh
+      also_delete_entries_not_in_source: true
+      owner: root
+      group: root
+      permissions_mode: "0700"
+      file_permissions_mode: "0600"
+  # The key server's WireGuard peers for the servers follow pushed main with
+  # nothing from the person: the coding agent runs this after each change to
+  # the inventory's servers. It runs as root, so it is installed here, by a
+  # reviewed run, and it reads the pushed inventory only as data.
+  - id: install_the_wireguard_peers_command
+    file: {path: /usr/local/bin/update-this-key-servers-wireguard-peers, source: files/update-this-key-servers-wireguard-peers, owner: root, group: root, permissions_mode: "0755"}
+  - id: allow_the_coding_agent_the_wireguard_peers_command_without_arguments
+    file:
+      path: /etc/sudoers.d/update-this-key-servers-wireguard-peers
+      content: "coding-agent ALL=(root) NOPASSWD: /usr/local/bin/update-this-key-servers-wireguard-peers \"\"\n"
+      owner: root
+      group: root
+      permissions_mode: "0440"
+      check_new_file:
+        shell:
+          script: visudo -c -f "$NEW_FILE"
+          dryrun: visudo -c -f "$NEW_FILE"
+          env: {NEW_FILE: "{{ .new_file.path }}"}
+  # Root-owned helper that renders server first-boot cloud-config with the
+  # fleet WireGuard preshared key from /etc/key-server/wireguard-server-psk,
+  # so coding-agent can enroll new servers without reading secrets_vault.age
+  # or the root-only PSK file directly.
+  - id: write_this_key_servers_wireguard_listen_port_for_first_boot_helper
+    file:
+      path: /etc/key-server/wireguard-listen-port
+      content: "{{ .inputs.wireguard_listen_port }}\n"
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: copy_the_reviewed_first_boot_cloud_config_template
+    file:
+      path: /usr/local/lib/key-server/server_first_boot.cloud-config.yml
+      source: ../../server_management_scripts/server_first_boot.cloud-config.yml
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: install_the_first_boot_helper_with_server_psk
+    file:
+      path: /usr/local/bin/render-server-first-boot-with-server-psk
+      source: files/render-server-first-boot-with-server-psk
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: allow_the_coding_agent_the_first_boot_helper_without_arguments
+    file:
+      path: /etc/sudoers.d/render-server-first-boot-with-server-psk
+      content: "coding-agent ALL=(root) NOPASSWD: /usr/local/bin/render-server-first-boot-with-server-psk \"\"\n"
+      owner: root
+      group: root
+      permissions_mode: "0440"
+      check_new_file:
+        shell:
+          script: visudo -c -f "$NEW_FILE"
+          dryrun: visudo -c -f "$NEW_FILE"
+          env: {NEW_FILE: "{{ .new_file.path }}"}
+  # The coding agent runs the account steps that need a secret only the
+  # person holds (a Backblaze key, the Cloudflare link token, a registry
+  # token) as root: sudo -n set-up-outside-services from-the-coding-agent
+  # COMMAND, with the secret on standard input. Reason: the commands write
+  # root-only files and the API proxy's token files, and the secret never
+  # appears in a command line or a shell history. The program checks its
+  # arguments strictly and refuses anything but its own command list before it
+  # reads standard input, so the * here lets through nothing else.
+  - id: allow_the_coding_agent_the_account_steps_command_through_sudo
+    file:
+      path: /etc/sudoers.d/set-up-outside-services-for-the-coding-agent
+      content: "coding-agent ALL=(root) NOPASSWD: /usr/local/bin/set-up-outside-services from-the-coding-agent *\n"
+      owner: root
+      group: root
+      permissions_mode: "0440"
+      check_new_file:
+        shell:
+          script: visudo -c -f "$NEW_FILE"
+          dryrun: visudo -c -f "$NEW_FILE"
+          env: {NEW_FILE: "{{ .new_file.path }}"}
+  - id: allow_only_the_mmx_button_through_sudo
+    file:
+      path: /etc/sudoers.d/servers-mmx
+      content: "coding-agent ALL=(servers-mmx) NOPASSWD: /usr/local/bin/run-mmx-on-the-servers *\n"
+      owner: root
+      group: root
+      permissions_mode: "0440"
+      check_new_file:
+        shell:
+          script: visudo -c -f "$NEW_FILE"
+          dryrun: visudo -c -f "$NEW_FILE"
+          env: {NEW_FILE: "{{ .new_file.path }}"}
+  - task_block:
+      id: production_ssh_agent
+      changes:
+        - id: install_the_persistent_ssh_agent
+          file: {path: /etc/systemd/system/key-server-ssh-agent.service, template: files/key-server-ssh-agent.service, owner: root, group: root, permissions_mode: "0644"}
+        - id: install_the_shared_socket_relay
+          file: {path: /etc/systemd/system/key-server-ssh-agent-relay.service, template: files/key-server-ssh-agent-relay.service, owner: root, group: root, permissions_mode: "0644"}
+      activate:
+        - id: load_the_ssh_agent_units
+          shell: {script: systemctl daemon-reload, dryrun: 'true'}
+        - id: start_the_persistent_ssh_agent
+          systemd_service: {name: key-server-ssh-agent, state: running, start_at_boot: true, refresh: restart}
+        - id: start_the_shared_socket_relay
+          systemd_service: {name: key-server-ssh-agent-relay, state: running, start_at_boot: true, refresh: restart}
+  - id: create_the_mmx_program_directory
+    directory:
+      path: /usr/local/lib/mmx
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: create_the_mmx_releases_directory
+    directory:
+      path: /usr/local/lib/mmx/releases
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: unpack_the_mmx_release
+    unpack_archive:
+      url: "{{ .inputs.mmx_release.download_url }}"
+      sha256: "{{ .inputs.mmx_release.sha256 }}"
+      path: "/usr/local/lib/mmx/releases/{{ .inputs.mmx_release.version }}"
+      unpack_without_wrapping_folder: true
+  - id: use_the_mmx_release_program
+    symlink:
+      path: /usr/local/bin/mmx
+      target: "/usr/local/lib/mmx/releases/{{ .inputs.mmx_release.version }}/mmx"
+
+  # The MMHotline program, for posting to the status page from the key server
+  # when util01 is down. No MMHotline server runs on the key server.
+  - id: create_the_mmhotline_program_directory
+    directory:
+      path: /usr/local/lib/mmhotline
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: create_the_mmhotline_releases_directory
+    directory:
+      path: /usr/local/lib/mmhotline/releases
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: unpack_the_mmhotline_release
+    unpack_archive:
+      url: "{{ .inputs.mmhotline_release.download_url }}"
+      sha256: "{{ .inputs.mmhotline_release.sha256 }}"
+      path: "/usr/local/lib/mmhotline/releases/{{ .inputs.mmhotline_release.version }}"
+      unpack_without_wrapping_folder: true
+  - id: use_the_mmhotline_release_program
+    symlink:
+      path: /usr/local/bin/mmhotline
+      target: "/usr/local/lib/mmhotline/releases/{{ .inputs.mmhotline_release.version }}/mmhotline"
+
+  # The Stack's command for the account and secret setup, which the person
+  # runs in their own terminal. It refuses to run as coding-agent.
+  - id: create_the_set_up_outside_services_program_directory
+    directory:
+      path: /usr/local/lib/set-up-outside-services
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: create_the_set_up_outside_services_releases_directory
+    directory:
+      path: /usr/local/lib/set-up-outside-services/releases
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: unpack_the_set_up_outside_services_release
+    unpack_archive:
+      url: "{{ .inputs.set_up_outside_services_release.download_url }}"
+      sha256: "{{ .inputs.set_up_outside_services_release.sha256 }}"
+      path: "/usr/local/lib/set-up-outside-services/releases/{{ .inputs.set_up_outside_services_release.version }}"
+      unpack_without_wrapping_folder: true
+  - id: use_the_set_up_outside_services_release_program
+    symlink:
+      path: /usr/local/bin/set-up-outside-services
+      target: "/usr/local/lib/set-up-outside-services/releases/{{ .inputs.set_up_outside_services_release.version }}/set-up-outside-services"
+  # The API proxy, the key server's one program between the coding agent
+  # and the outside APIs, in two services. provider-api-proxy.service, on
+  # 127.0.0.1:8081, adds the person's server provider token, or signs each
+  # request with the person's credential (provider_api_authentication other
+  # than token_in_a_header), and forwards the request to the provider's API
+  # address. cloudflare-api-proxy.service, on 127.0.0.1:8082, adds the
+  # key server's Cloudflare token and forwards the request to Cloudflare's API.
+  # Reason for two services: each starts once its own file exists. The setup
+  # creates the servers through the provider's port before the Cloudflare
+  # step makes the Cloudflare token, so one service that waited for both
+  # files kept the provider's port down.
+  # set-up-outside-services personal-token server-provider and cloudflare
+  # write the root-only files, root:root 0600, and restart the service that
+  # reads the file. systemd runs each service under an account of its own
+  # (DynamicUser) and hands it a copy of its files that only that account
+  # reads (LoadCredential). Reason: the coding agent uses the tokens without
+  # reading them, so a mistake or a leak of its conversation never carries
+  # them. Each unit names the release it runs (the provider's unit also the
+  # provider's address), so a new release or address restarts the service.
+  # A key server from the one-service release gets the new provider unit written over
+  # the old one: its restart frees port 8082 before the Cloudflare service
+  # starts, which is why the provider's block comes first.
+  # The key server's own server ID at the provider, root-owned, which the API proxy
+  # reads (systemd's LoadCredential). Reason: the proxy refuses a request
+  # other than GET that names this ID, so a cleanup never deletes or
+  # rebuilds the key server by mistake; the key server is managed by its own guide.
+  - id: write_the_key_servers_own_server_id_for_the_api_proxy
+    file:
+      path: /etc/key-server/key-server-id
+      content: "{{ .inputs.provider_server_id }}\n"
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: write_the_key_servers_own_server_name_for_the_api_proxy
+    file:
+      path: /etc/key-server/key-server-name
+      content: "{{ .inputs.provider_server_name }}\n"
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - task_block:
+      id: provider_api_proxy
+      changes:
+        - id: install_the_provider_api_proxy_service
+          file: {path: /etc/systemd/system/provider-api-proxy.service, template: files/provider-api-proxy.service, owner: root, group: root, permissions_mode: "0644"}
+      activate:
+        - id: load_the_provider_api_proxy_service
+          shell: {script: systemctl daemon-reload, dryrun: 'true'}
+        - id: restart_a_running_provider_api_proxy
+          systemd_service: {name: provider-api-proxy, state: do_not_start_or_stop, refresh: restart}
+  - task_block:
+      id: cloudflare_api_proxy
+      changes:
+        - id: install_the_cloudflare_api_proxy_service
+          file: {path: /etc/systemd/system/cloudflare-api-proxy.service, template: files/cloudflare-api-proxy.service, owner: root, group: root, permissions_mode: "0644"}
+      activate:
+        - id: load_the_cloudflare_api_proxy_service
+          shell: {script: systemctl daemon-reload, dryrun: 'true'}
+        - id: restart_a_running_cloudflare_api_proxy
+          systemd_service: {name: cloudflare-api-proxy, state: do_not_start_or_stop, refresh: restart}
+  # The key server keeps only the provider credential that its setting uses.
+  # Reason: after a move to another provider, a working credential for the
+  # account the team left would otherwise stay on the key server, unused and
+  # forgotten. The API proxy gets the new provider's token from
+  # set-up-outside-services personal-token server-provider.
+  - id: remove_the_api_signing_credential_when_the_provider_takes_a_token_in_a_header
+    when: {equals: ["{{ .inputs.provider_api_authentication }}", token_in_a_header]}
+    file: {path: /etc/key-server/provider-api-signing-credential.json, state: absent}
+  - id: remove_the_provider_api_token_when_the_provider_signs_requests
+    when:
+      not: {equals: ["{{ .inputs.provider_api_authentication }}", token_in_a_header]}
+    file: {path: /etc/key-server/provider-api-token.conf, state: absent}
+  - id: protect_the_provider_api_signing_credential
+    when: {path_exists: /etc/key-server/provider-api-signing-credential.json}
+    file: {path: /etc/key-server/provider-api-signing-credential.json, owner: root, group: root, permissions_mode: "0600"}
+  - id: protect_provider_api_token_conf
+    when: {path_exists: /etc/key-server/provider-api-token.conf}
+    file: {path: /etc/key-server/provider-api-token.conf, owner: root, group: root, permissions_mode: "0600"}
+  - id: protect_cloudflare_api_token_conf
+    when: {path_exists: /etc/key-server/cloudflare-api-token.conf}
+    file: {path: /etc/key-server/cloudflare-api-token.conf, owner: root, group: root, permissions_mode: "0600"}
+  # Each service starts once the file its unit hands it exists: the
+  # provider's token file or credential file, and Cloudflare's token file.
+  # A missing file leaves its service stopped, so its port never answers
+  # without its token, and the other service is not held back.
+  - id: keep_the_provider_api_proxy_stopped_until_its_file_is_ready
+    when:
+      not:
+        any:
+          - all:
+              - {equals: ["{{ .inputs.provider_api_authentication }}", token_in_a_header]}
+              - {path_exists: /etc/key-server/provider-api-token.conf}
+          - all:
+              - not: {equals: ["{{ .inputs.provider_api_authentication }}", token_in_a_header]}
+              - {path_exists: /etc/key-server/provider-api-signing-credential.json}
+    systemd_service: {name: provider-api-proxy, state: stopped, start_at_boot: false}
+  - id: start_the_provider_api_proxy_when_its_file_is_ready
+    when:
+      any:
+        - all:
+            - {equals: ["{{ .inputs.provider_api_authentication }}", token_in_a_header]}
+            - {path_exists: /etc/key-server/provider-api-token.conf}
+        - all:
+            - not: {equals: ["{{ .inputs.provider_api_authentication }}", token_in_a_header]}
+            - {path_exists: /etc/key-server/provider-api-signing-credential.json}
+    systemd_service: {name: provider-api-proxy, state: running, start_at_boot: true}
+  - id: keep_the_cloudflare_api_proxy_stopped_until_its_file_is_ready
+    when:
+      not: {path_exists: /etc/key-server/cloudflare-api-token.conf}
+    systemd_service: {name: cloudflare-api-proxy, state: stopped, start_at_boot: false}
+  - id: start_the_cloudflare_api_proxy_when_its_file_is_ready
+    when: {path_exists: /etc/key-server/cloudflare-api-token.conf}
+    systemd_service: {name: cloudflare-api-proxy, state: running, start_at_boot: true}
+  # The run fails when 127.0.0.1:8081 is not served by
+  # provider-api-proxy, or 127.0.0.1:8082 by cloudflare-api-proxy, or when
+  # either port is served by anything while that service's file is missing.
+  # Reason: a program that holds a port keeps running without the proxy, and
+  # systemd and MMX report the start as a success, so the coding agent would
+  # lose an API with nothing reported. It also fails while nginx runs or its
+  # settings file exists, so a key server review catches an nginx that the package
+  # removal above did not remove.
+  - id: check_which_program_serves_the_api_ports
+    shell:
+      script: |
+        set -eu
+        if systemctl is-active --quiet nginx.service || [ -e /etc/nginx/nginx.conf ]; then
+          printf 'nginx is still on this key server (running, or /etc/nginx/nginx.conf exists), but the API proxy serves 127.0.0.1:8081 and 127.0.0.1:8082 now. The package removal in this key server review did not remove it. Read this key server review'"'"'s output for remove_nginx_which_the_api_proxy_replaced, fix what it says, and run the key server review again.\n' >&2
+          exit 1
+        fi
+        if [ "$AUTHENTICATION" = token_in_a_header ]; then
+          provider_file=/etc/key-server/provider-api-token.conf
+        else
+          provider_file=/etc/key-server/provider-api-signing-credential.json
+        fi
+        # One port: its service when the file exists, nobody when it does not.
+        check_port() {
+          port=$1 service=$2 file=$3 what=$4
+          for _ in $(seq 30); do
+            listeners=$(ss -Hltnp "sport = :$port")
+            if [ ! -e "$file" ]; then
+              [ -n "$listeners" ] || return 0
+            else
+              main_pid=$(systemctl show --property MainPID --value "$service.service")
+              [ "$(printf '%s\n' "$listeners" | grep -c "pid=$main_pid,")" -eq 1 ] && [ "$(printf '%s\n' "$listeners" | wc -l)" -eq 1 ] && return 0
+            fi
+            sleep 1
+          done
+          if [ ! -e "$file" ]; then
+            printf '127.0.0.1:%s, where the coding agent reaches %s, should have no program yet, because %s is missing (key_server_provider_api_authentication is %s), but after 30 seconds this program listens there: %s\n' "$port" "$what" "$file" "$AUTHENTICATION" "$listeners" >&2
+          else
+            printf '127.0.0.1:%s, where the coding agent reaches %s, should be served by %s.service (key_server_provider_api_authentication is %s), but after 30 seconds the programs there are: %s\n' "$port" "$what" "$service" "$AUTHENTICATION" "${listeners:-none}" >&2
+          fi
+          printf 'Run the key server review again. If this repeats, read: journalctl -u %s --since -10min\n' "$service" >&2
+          return 1
+        }
+        check_port 8081 provider-api-proxy "$provider_file" "the server provider's API"
+        check_port 8082 cloudflare-api-proxy /etc/key-server/cloudflare-api-token.conf "Cloudflare's API"
+      dryrun: 'true'
+      changed_when: false
+      env: {AUTHENTICATION: "{{ .inputs.provider_api_authentication }}"}
+
+  - id: allow_exactly_the_allowed_laptops_ssh_keys
+    file:
+      path: "/home/{{ .inputs.person_unix_username }}/.ssh/authorized_keys"
+      template: files/laptop_authorized_keys
+      owner: "{{ .inputs.person_unix_username }}"
+      group: "{{ .inputs.person_unix_username }}"
+      permissions_mode: "0600"
+  # The coding agent on an allowed laptop logs in as coding-agent with the
+  # same laptop key and a phone code (files/sshd.conf). Its powers are the
+  # coding-agent account's: the relay socket, the buttons and the API proxy,
+  # never the production key or a token file.
+  - id: create_the_coding_agents_ssh_directory
+    directory: {path: /home/coding-agent/.ssh, owner: coding-agent, group: coding-agent, permissions_mode: "0700"}
+  - id: allow_the_allowed_laptops_ssh_keys_for_the_coding_agent
+    file:
+      path: /home/coding-agent/.ssh/authorized_keys
+      template: files/laptop_authorized_keys
+      owner: coding-agent
+      group: coding-agent
+      permissions_mode: "0600"
+  - id: create_the_root_owned_self_management_key
+    ssh_key_pair:
+      for_user_account: root
+      private_key_path: /root/.ssh/key_server_self_management_key
+      key_type: ed25519
+  - id: install_the_phone_code_setup_command
+    file:
+      path: /usr/local/bin/set-up-the-phone-code
+      template: files/set-up-the-phone-code
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  # The key server's one phone code, /etc/key-server/phone-code, which PAM asks
+  # for at every outside login of the person and of coding-agent
+  # (files/sshd_pam), so the person scans one QR code. set-up-the-phone-code
+  # writes it, root:root 0400; MMX supplies no secret and never copies it.
+  # Reason for a root-owned file: no program of the person's or the coding
+  # agent's can change or read it.
+  #
+  # An earlier key server kept the phone code in the person's home and marked its
+  # first finished run in first-key-server-playbook-run-finished. Carry both over
+  # before the door below reads the new file: the same secret, so the phone
+  # keeps working, and the lock, so the key server keeps asking for a code.
+  - id: carry_an_earlier_key_servers_phone_code_over
+    when:
+      all:
+        - {path_exists: "/home/{{ .inputs.person_unix_username }}/.google_authenticator"}
+        - not: {path_exists: /etc/key-server/phone-code}
+    shell:
+      script: |
+        set -eu
+        install -o root -g root -m 0400 -- "/home/$PERSON/.google_authenticator" /etc/key-server/phone-code
+        rm -f -- "/home/$PERSON/.google_authenticator"
+        printf 'Moved the phone code from /home/%s/.google_authenticator to /etc/key-server/phone-code.\n' "$PERSON"
+      dryrun: printf 'would move the phone code from /home/%s/.google_authenticator to /etc/key-server/phone-code\n' "$PERSON"
+      env: {PERSON: "{{ .inputs.person_unix_username }}"}
+  - id: delete_an_earlier_key_servers_second_phone_code
+    file: {path: "/home/{{ .inputs.person_unix_username }}/.google_authenticator", state: absent}
+  - id: carry_an_earlier_key_servers_lock_over
+    when:
+      all:
+        - {path_exists: /etc/key-server/first-key-server-playbook-run-finished}
+        - not: {path_exists: /etc/key-server/locked}
+    shell:
+      script: mv -- /etc/key-server/first-key-server-playbook-run-finished /etc/key-server/locked
+      dryrun: printf 'would record this earlier key server as locked in /etc/key-server/locked\n'
+  # PAM updates its rate and reuse state, so preserve all existing content.
+  - id: keep_the_phone_code_and_its_live_state
+    when: {path_exists: /etc/key-server/phone-code}
+    file:
+      path: /etc/key-server/phone-code
+      content: ""
+      if_file_exists: keep_existing_content
+      owner: root
+      group: root
+      # 0400, the mode set-up-the-phone-code and PAM write, so a run after a
+      # login reports no change.
+      permissions_mode: "0400"
+  # On a locked key server a missing phone code must never pass: PAM's nullok
+  # would let the laptop key alone in.
+  - id: require_the_phone_code_on_a_locked_key_server
+    when:
+      all:
+        - {path_exists: /etc/key-server/locked}
+        - not: {path_exists: /etc/key-server/phone-code}
+    assert:
+      that: false
+      message: >-
+        This key server is locked, but its phone code, /etc/key-server/phone-code,
+        is missing, so the laptop key alone would open the key server. Log in as
+        {{ .inputs.person_unix_username }} and run sudo set-up-the-phone-code
+        --emergency-codes-to ~/phone-code-emergency-codes, scan the QR code,
+        and type a code from your phone. Nothing else changed in this run.
+  - id: keep_the_wireguard_server_psk_root_only
+    when: {path_exists: /etc/key-server/wireguard-server-psk}
+    file:
+      path: /etc/key-server/wireguard-server-psk
+      content: ""
+      if_file_exists: keep_existing_content
+      owner: root
+      group: root
+      permissions_mode: "0600"
+  # The server peers that update-this-key-servers-wireguard-peers wrote, which
+  # wg0's file copies (files/wireguard_wg0.conf says why). Empty on a new
+  # key server until the coding agent's checkout holds a commit.
+  - id: keep_a_file_for_this_key_servers_server_peers
+    file:
+      path: /etc/key-server/wireguard-server-peers.conf
+      content: ""
+      if_file_exists: keep_existing_content
+      owner: root
+      group: root
+      permissions_mode: "0600"
+  # Fill that file from pushed main before this run rewrites wg0, with the
+  # peers command's own fetch and checks and this run's reviewed laptops.
+  # Reason: on a key server from an earlier Stack version, or a rebuilt key server, the
+  # file is empty, and a wg0 without the server peers cuts this key server, which
+  # is also MMX's controller here, off from the servers; MMX then restores
+  # the old wg0 and fails the run. A server value the command refuses stops
+  # the run here, before wg0 changes. Before the coding agent's checkout
+  # holds a commit, as at the bootstrap, the file stays as it is.
+  - id: write_this_key_servers_server_peers_from_pushed_main
+    shell:
+      script: exec /usr/local/bin/update-this-key-servers-wireguard-peers --only-write-the-server-peers-file "$ALLOWED_LAPTOPS"
+      dryrun: printf 'would write /etc/key-server/wireguard-server-peers.conf from the servers of pushed main\n'
+      success_exit_codes: [0, 2]
+      changed_when: {equals: ["{{ .this_node_task.exit_code }}", 2]}
+      env: {ALLOWED_LAPTOPS: "{{ .inputs.allowed_laptops }}"}
+  - id: read_this_key_servers_server_peers
+    read_file: {path: /etc/key-server/wireguard-server-peers.conf, content_is_secret: true}
+  # During initial laptop bootstrap (before key_server_wireguard_preshared_keys runs
+  # from the vault), preserve the laptop preshared key that first boot wrote
+  # into /etc/wireguard/wg0.conf so rewriting wg0.conf keeps the laptop's
+  # connection alive and start-the-systems-repository can save it into the vault.
+  - id: seed_this_key_servers_laptop_preshared_keys_from_first_boot
+    when: {not: {path_exists: /etc/key-server/wireguard-laptop-psks.json}}
+    shell:
+      script: |
+        python3 -I - <<'PYTHON'
+        import json, os, re
+        from pathlib import Path
+        target = Path('/etc/key-server/wireguard-laptop-psks.json')
+        wg0 = Path('/etc/wireguard/wg0.conf')
+        psks = {}
+        if wg0.is_file():
+            for section in re.split(r'(?m)^\[Peer\]\s*$', wg0.read_text())[1:]:
+                pub = re.search(r'(?m)^\s*PublicKey\s*=\s*(\S+)', section)
+                psk = re.search(r'(?m)^\s*PresharedKey\s*=\s*(\S+)', section)
+                if pub and psk:
+                    psks[pub.group(1)] = psk.group(1)
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as out:
+            json.dump(psks, out, sort_keys=True)
+            out.write('\n')
+        os.chmod(target, 0o600)
+        PYTHON
+      dryrun: printf 'would seed /etc/key-server/wireguard-laptop-psks.json from first-boot /etc/wireguard/wg0.conf\n'
+      output_is_secret: true
+  - id: read_this_key_servers_laptop_preshared_keys
+    read_file: {path: /etc/key-server/wireguard-laptop-psks.json, content_is_secret: true}
+  # WireGuard listens on wireguard_listen_port (inventories/servers.yml says
+  # why), and the outside world reaches it on UDP 443. The redirect and the
+  # key server firewall, which admits the real port, come before the
+  # wireguard_interface task below, which may change ListenPort: a peer that
+  # still sends to UDP 443 then never meets a closed port. The unit loads
+  # the redirect before wg-quick@wg0.service on every boot. The redirect is
+  # a table of its own, so it leaves the key server firewall's table alone.
+  - task_block:
+      id: wireguard_udp_443_redirect
+      changes:
+        # nftables is also installed with the key server's other packages above.
+        - id: write_the_udp_443_redirect
+          file:
+            path: /etc/wireguard/wireguard_udp_443_redirect.nft
+            template: ../../files_used_by_several_roles/wireguard_udp_443_redirect.nft
+            owner: root
+            group: root
+            permissions_mode: "0644"
+            check_new_file:
+              shell:
+                script: nft --check --file "$NEW_FILE"
+                dryrun: nft --check --file "$NEW_FILE"
+                env: {NEW_FILE: "{{ .new_file.path }}"}
+        # Servers and key servers reach each other on WireGuard's own port with no
+        # connection tracking (the file says why). It lists the public address
+        # of every inventory node, so a new server or key server joins with an
+        # ordinary run: every_server, and each key server's next key server review.
+        # The addresses the key server skips tracking for: only
+        # update-this-key-servers-wireguard-peers writes the file, with the server
+        # peers (the template says why). Empty on a new key server, until it runs.
+        - id: keep_a_file_for_this_key_servers_notrack_addresses
+          file:
+            path: /etc/key-server/wireguard-notrack-addresses.nft
+            content: ""
+            if_file_exists: keep_existing_content
+            owner: root
+            group: root
+            permissions_mode: "0600"
+        - id: write_the_wireguard_notrack_table
+          file:
+            path: /etc/wireguard/wireguard_notrack_between_servers_and_key_servers.nft
+            template: ../../files_used_by_several_roles/wireguard_notrack_between_servers_and_key_servers.nft
+            owner: root
+            group: root
+            permissions_mode: "0644"
+            check_new_file:
+              shell:
+                script: nft --check --file "$NEW_FILE"
+                dryrun: nft --check --file "$NEW_FILE"
+                env: {NEW_FILE: "{{ .new_file.path }}"}
+        - id: install_the_udp_443_redirect_unit
+          systemd_unit:
+            name: wireguard-udp-443-redirect.service
+            template: ../../files_used_by_several_roles/wireguard_udp_443_redirect.service
+        # MMX applies a changed ListenPort live, with systemctl reload. Linux
+        # picks NAT only for a flow's first packet, so a peer's keepalive flow
+        # to UDP 443 that began before the redirect stays unredirected and never
+        # recovers (seen on test servers). Forgetting those flows lets the next packet be
+        # redirected.
+        - id: install_conntrack
+          apt_package:
+            packages:
+              - {name: conntrack, version: newest_when_first_installed}
+        - id: forget_udp_443_flows_after_a_port_change
+          systemd_unit:
+            name: wg-quick@wg0.service
+            drop_in: forget_udp_443_flows_after_a_port_change.conf
+            content: |
+              # Managed by MMX. After WireGuard starts or reloads, forget the old
+              # UDP 443 flows (a flow keeps the NAT choice of its first packet).
+              # The leading "-" ignores exit 1 when no flow exists.
+              [Service]
+              ExecStartPost=-/usr/sbin/conntrack -D -p udp --orig-port-dst 443
+              ExecReload=-/usr/sbin/conntrack -D -p udp --orig-port-dst 443
+      activate:
+        - id: reload_the_systemd_units_for_the_wireguard_drop_in
+          shell: {script: systemctl daemon-reload, dryrun: 'true'}
+        - id: run_the_udp_443_redirect
+          systemd_service:
+            name: wireguard-udp-443-redirect.service
+            state: running
+            start_at_boot: true
+            refresh: restart
+  - task_block:
+      id: key_server_firewall
+      changes:
+        - id: write_the_key_server_firewall
+          file:
+            path: /etc/nftables.conf
+            template: files/firewall.nft
+            owner: root
+            group: root
+            permissions_mode: "0644"
+            check_new_file:
+              shell:
+                script: nft --check --file "$NEW_FILE"
+                dryrun: nft --check --file "$NEW_FILE"
+                env: {NEW_FILE: "{{ .new_file.path }}"}
+      activate:
+        - id: enable_the_key_server_firewall
+          systemd_service: {name: nftables, state: running, start_at_boot: true, refresh: reload}
+  - id: join_the_wireguard_network
+    wireguard_interface:
+      name: wg0
+      template: files/wireguard_wg0.conf
+  - task_block:
+      id: turn_off_multicast_name_resolution
+      changes:
+        - id: create_the_resolver_settings_directory
+          directory: {path: /etc/systemd/resolved.conf.d, owner: root, group: root, permissions_mode: "0755"}
+        - id: turn_off_llmnr_and_multicast_dns
+          file:
+            path: /etc/systemd/resolved.conf.d/50-key-server.conf
+            content: |
+              [Resolve]
+              LLMNR=no
+              MulticastDNS=no
+            owner: root
+            group: root
+            permissions_mode: "0644"
+      activate:
+        - id: restart_the_resolver_if_installed
+          when: {path_exists: /lib/systemd/system/systemd-resolved.service}
+          systemd_service: {name: systemd-resolved, state: running, refresh: restart}
+  - task_block:
+      id: phone_code_ban
+      changes:
+        - id: write_the_phone_code_filter
+          file: {path: /etc/fail2ban/filter.d/key-server-phone-code.conf, template: files/phone_code_filter.conf, owner: root, group: root, permissions_mode: "0644"}
+        - id: write_the_phone_code_jail
+          file: {path: /etc/fail2ban/jail.d/key-server-phone-code.local, template: files/phone_code_jail.conf, owner: root, group: root, permissions_mode: "0644"}
+      validate:
+        - id: check_fail2ban_settings
+          shell: {script: fail2ban-client -t, dryrun: fail2ban-client -t, changed_when: false}
+      activate:
+        - id: start_the_phone_code_jail
+          systemd_service: {name: fail2ban, state: running, start_at_boot: true, refresh: restart}
+
+  - id: refresh_package_lists_and_upgrade_every_day
+    file:
+      path: /etc/apt/apt.conf.d/20auto-upgrades
+      content: |
+        APT::Periodic::Update-Package-Lists "1";
+        APT::Periodic::Unattended-Upgrade "1";
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  - id: write_the_unattended_upgrades_settings
+    file:
+      path: /etc/apt/apt.conf.d/52unattended-upgrades-local
+      template: ../every_server/files/unattended_upgrades.conf
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  # needrestart restarts the services that still use an old library after an
+  # update. Debian does not install needrestart by default, so the package
+  # task above installs needrestart explicitly.
+  - id: create_the_needrestart_settings_directory
+    directory:
+      path: /etc/needrestart/conf.d
+      create_missing_parent_directories: true
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: write_when_needrestart_restarts_services
+    file:
+      path: /etc/needrestart/conf.d/50-monkeymaxxing-stack.conf
+      template: ../every_server/files/needrestart.conf
+      owner: root
+      group: root
+      permissions_mode: "0644"
+  # A new server's image can be months old, with a hundred security updates
+  # waiting. The new server's first MMX run installs waiting security updates
+  # at once, using the update settings in files/unattended_upgrades.conf
+  # and the service restart policy in files/needrestart.conf.
+  # The first MMX run does not leave the security updates to the next
+  # morning's timer. The reboot that an update asks for comes in the operating
+  # procedure that adds the server, right after its setup
+  # (operating_guides/add_a_server.md, step 7).
+  # time_limit 30m: a months-old image's hundred updates took 3 to 7
+  # minutes on Debian 13 on a small server, up to 15 on Ubuntu 26.04; 30
+  # leave room for a slow mirror and stop a run that hangs on the network.
+  # A new server runs apt by itself in its first minutes: cloud-init's
+  # first boot, then apt's daily timers, which a fresh image starts at
+  # once. unattended-upgrade stops at once while another program holds
+  # apt's lock (a newcomer test run, 2026-11-18, on a key server and on util01).
+  # So the script pauses apt's two timers, waits for cloud-init and for
+  # an apt run already going to end, installs, and starts the timers
+  # again. Each wait has its own bound, 5 minutes, and the install goes on
+  # after it: on a server one provider had reinstalled, `cloud-init status
+  # --wait` did not end within 15 minutes (a newcomer test run,
+  # 2026-11-18), while on a new server it ends within 2 minutes. The same script is in
+  # roles/every_server, which says more.
+  - id: install_the_waiting_security_updates_on_a_new_server
+    time_limit: 30m
+    shell:
+      script: |
+        systemctl stop apt-daily.timer apt-daily-upgrade.timer
+        trap 'systemctl start apt-daily.timer apt-daily-upgrade.timer' EXIT
+        if command -v cloud-init >/dev/null; then timeout 5m cloud-init status --wait >/dev/null 2>&1 || echo "cloud-init status --wait ended with exit $? (124: still running after 5 minutes); the install goes on"; fi
+        for _ in $(seq 60); do systemctl show --property ActiveState --value apt-daily.service apt-daily-upgrade.service | grep -qx -e active -e activating -e deactivating || break; sleep 5; done
+        apt-get update && unattended-upgrade
+      dryrun: printf 'would install the waiting security updates, the first time only\n'
+      run_only_once_marker_file: /var/lib/mmx/commands_run_once/security_updates_installed_on_a_new_server
+  - id: run_the_daily_package_list_refresh
+    systemd_service:
+      name: apt-daily.timer
+      state: running
+      start_at_boot: true
+  - id: run_the_daily_unattended_upgrade
+    systemd_service:
+      name: apt-daily-upgrade.timer
+      state: running
+      start_at_boot: true
+
+  - id: create_the_mmwatchdog_group
+    group:
+      name: mmwatchdog
+      system: true
+  # MMWatchdog runs its shell checks as the mmwatchdog user account.
+  - id: create_the_mmwatchdog_check_account
+    user:
+      name: mmwatchdog
+      system: true
+      primary_group: mmwatchdog
+      home: /var/lib/mmwatchdog-checks
+      create_home_directory: false
+  - id: create_the_home_of_the_mmwatchdog_check_account
+    directory:
+      path: /var/lib/mmwatchdog-checks
+      owner: mmwatchdog
+      group: mmwatchdog
+      permissions_mode: "0700"
+  - id: create_the_mmwatchdog_program_directory
+    directory:
+      path: /usr/local/lib/mmwatchdog
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: create_the_mmwatchdog_releases_directory
+    directory:
+      path: /usr/local/lib/mmwatchdog/releases
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  # MMWatchdog's modules of the project's own. The stack has none, and
+  # MMWatchdog needs /usr/local/lib/mmwatchdog/external_modules anyway.
+  - id: create_the_mmwatchdog_external_modules_directory
+    directory:
+      path: /usr/local/lib/mmwatchdog/external_modules
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: unpack_the_mmwatchdog_release
+    unpack_archive:
+      url: "{{ .inputs.mmwatchdog_release.download_url }}"
+      sha256: "{{ .inputs.mmwatchdog_release.sha256 }}"
+      path: "/usr/local/lib/mmwatchdog/releases/{{ .inputs.mmwatchdog_release.version }}"
+      unpack_without_wrapping_folder: true
+
+  - role: key_server_lockout
+
+  # The bootstrap's key server work, before the lock: the systems repository, its
+  # vault, and the first key server review recorded. Each step
+  # runs once; a rerun of an unfinished bootstrap finishes it.
+  - id: install_the_command_that_starts_the_systems_repository
+    file: {path: /usr/local/lib/key-server/start-the-systems-repository, source: files/start-the-systems-repository, owner: root, group: root, permissions_mode: "0700"}
+  - id: start_the_systems_repository
+    when: {not: {path_exists: /etc/key-server/locked}}
+    shell:
+      script: exec /usr/local/lib/key-server/start-the-systems-repository
+      dryrun: exec /usr/local/lib/key-server/start-the-systems-repository --dryrun
+      success_exit_codes: [0, 2]
+      changed_when: {equals: ["{{ .this_node_task.exit_code }}", 2]}
+      env: {KEY_SERVER: "{{ .node.name }}", PERSON: "{{ .inputs.person_unix_username }}"}
+  # The first key server review, recorded without a question (decision DT): the
+  # person has nothing to compare it with, and the bootstrap ran this very
+  # key server playbook from the same repository. Later key server reviews show only
+  # what changed since.
+  - id: record_the_first_key_server_review
+    when: {not: {path_exists: /etc/key-server/locked}}
+    shell:
+      script: exec /usr/local/bin/review-and-apply-the-key-server-settings --record-the-first-key-server-review
+      dryrun: printf 'would record the first key server review when this key server has none\n'
+      success_exit_codes: [0, 2]
+      changed_when: {equals: ["{{ .this_node_task.exit_code }}", 2]}
+
+  # The coding agent's shared login ends after
+  # coding_agent_login_longest_hours, used or not; sshd ends it after
+  # coding_agent_login_idle_minutes unused (files/sshd.conf). The settings
+  # give the reasons. Ending the login session ends its SSH connection;
+  # the coding agent's key server jobs run in its own systemd, outside the login,
+  # and keep running.
+  - id: end_the_coding_agents_long_logins
+    systemd_scheduled_job:
+      name: end-long-coding-agent-logins
+      run_as_user_account: root
+      systemd_calendar_schedule: "*:0/5"
+      env: {LONGEST_HOURS: "{{ .inputs.coding_agent_login_longest_hours }}"}
+      script: |
+        set -eu
+        now=$(date +%s)
+        loginctl list-sessions --no-legend | while read -r session _ user _; do
+          [ "$user" = coding-agent ] || continue
+          [ "$(loginctl show-session "$session" --property=Service --value)" = sshd ] || continue
+          started=$(date -d "$(loginctl show-session "$session" --property=Timestamp --value)" +%s)
+          if [ $((now - started)) -ge $((LONGEST_HOURS * 3600)) ]; then
+            loginctl terminate-session "$session"
+            printf 'Ended the coding agent'"'"'s login %s: it was open for more than %s hours.\n' "$session" "$LONGEST_HOURS"
+          fi
+        done
+
+  # The key server's own reboot for its installed updates, in the quiet hour at the
+  # start of maintenance_window, while automatic_weekly_maintenance is true.
+  # The program's comment lists when it waits: an open login, a key server job,
+  # an mmx run, or a lock-out on this key server. run_missed_job_after_downtime:
+  # false, so a key server that was off at that hour never reboots when it starts.
+  - id: install_the_reboot_of_this_key_server_after_updates
+    file:
+      path: /usr/local/sbin/reboot-this-key-server-after-updates
+      source: files/reboot-this-key-server-after-updates
+      owner: root
+      group: root
+      permissions_mode: "0700"
+  - id: reboot_this_key_server_after_updates_in_the_quiet_hour
+    when: "{{ .inputs.automatic_weekly_maintenance }}"
+    systemd_scheduled_job:
+      name: reboot_key_server_after_updates
+      run_as_user_account: root
+      systemd_calendar_schedule: "{{ .inputs.maintenance_window.weekday }} *-*-* {{ .inputs.maintenance_window.starts_at }}:00 UTC"
+      run_missed_job_after_downtime: false
+      script: exec /usr/local/sbin/reboot-this-key-server-after-updates
+  - id: remove_the_reboot_of_this_key_server_while_it_is_turned_off
+    when: {not: "{{ .inputs.automatic_weekly_maintenance }}"}
+    systemd_scheduled_job:
+      name: reboot_key_server_after_updates
+      state: absent
+      run_as_user_account: root
+
+  # Root logs in over SSH only with the key server's own self-management key, from
+  # loopback, once the key server is locked. Before the lock, the bootstrap's root
+  # login from the laptop keeps working: its key, which the provider put in
+  # root's authorized_keys, stays, beside the self-management key, and
+  # files/sshd_root_login_before_the_lock.conf admits root from the laptops'
+  # WireGuard addresses. The playbook's lock stage writes
+  # /etc/key-server/locked and closes both; these tasks keep them closed.
+  # Reason: the
+  # bootstrap does the whole key server setup as root before the lock, and after
+  # the lock nobody on a laptop is root on the key server.
+  - id: keep_the_laptops_root_login_until_the_lock
+    when: {not: {path_exists: /etc/key-server/locked}}
+    authorized_keys:
+      for_user_account: root
+      keys: ["{{ .node_tasks.create_the_root_owned_self_management_key.public_key }}"]
+      keys_not_listed: keep
+  - id: allow_only_the_self_management_key_for_root
+    when: {path_exists: /etc/key-server/locked}
+    authorized_keys:
+      for_user_account: root
+      keys: ["{{ .node_tasks.create_the_root_owned_self_management_key.public_key }}"]
+      keys_not_listed: remove
+      replace_options_of_listed_keys: true
+  - task_block:
+      id: phone_code_door
+      changes:
+        - id: write_the_phone_code_pam_policy
+          file: {path: /etc/pam.d/sshd, source: files/sshd_pam, owner: root, group: root, permissions_mode: "0644"}
+        - id: write_the_key_server_sshd_policy
+          file: {path: /etc/ssh/sshd_config.d/00-key-server.conf, template: files/sshd.conf, owner: root, group: root, permissions_mode: "0644"}
+        # sshd reads this file before 00-key-server.conf ("-" sorts before
+        # "."), so its root rule comes first. A Match block ends at the end
+        # of its file.
+        - id: admit_the_laptops_root_login_until_the_lock
+          when: {not: {path_exists: /etc/key-server/locked}}
+          file: {path: /etc/ssh/sshd_config.d/00-key-server-root-login-before-the-lock.conf, template: files/sshd_root_login_before_the_lock.conf, owner: root, group: root, permissions_mode: "0644"}
+        - id: close_the_laptops_root_login_at_the_lock
+          when: {path_exists: /etc/key-server/locked}
+          file: {path: /etc/ssh/sshd_config.d/00-key-server-root-login-before-the-lock.conf, state: absent}
+        - id: create_the_ssh_service_drop_in_directory
+          directory: {path: /etc/systemd/system/ssh.service.d, owner: root, group: root, permissions_mode: "0755"}
+        - id: start_ssh_after_wireguard
+          file:
+            path: /etc/systemd/system/ssh.service.d/wireguard.conf
+            content: |
+              [Unit]
+              Requires=wg-quick@wg0.service
+              After=wg-quick@wg0.service
+            owner: root
+            group: root
+            permissions_mode: "0644"
+      validate:
+        - id: check_the_sshd_policy
+          shell: {script: sshd -t, dryrun: sshd -t, changed_when: false}
+      activate:
+        - id: reload_the_systemd_units
+          shell: {script: systemctl daemon-reload, dryrun: 'true'}
+        - id: stop_socket_activation_of_ssh_if_installed
+          when: {path_exists: /lib/systemd/system/ssh.socket}
+          systemd_service: {name: ssh.socket, state: stopped, start_at_boot: false}
+        - id: reload_ssh_with_the_private_door
+          systemd_service: {name: ssh, state: running, start_at_boot: true, refresh: restart}
+
+  # The bootstrap's last line, before the lock, with the production public
+  # key that root_ssh_public_keys now holds, so the servers will let this
+  # key server in. No Git host gets this key: the key server reaches the main copy of
+  # the systems repository on util01 as root.
+  - id: say_that_the_key_server_is_ready
+    when: {not: {path_exists: /etc/key-server/locked}}
+    shell:
+      script: |
+        printf '\nThe key server is ready.\n\nThis key server'"'"'s production public key, which your servers will let in:\n\n'
+        cat /etc/key-server/production_key.pub
+      dryrun: "printf 'The bootstrap ends with the line The key server is ready.\\n'"
+      changed_when: false

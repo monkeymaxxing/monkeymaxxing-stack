@@ -1,0 +1,914 @@
+# MMX's project settings for this system. MMX finds the project root by
+# locating mmx_project_settings.yml. Values every server or role reads are
+# under vars. The playbook calling each role passes the required vars
+# values as role inputs.
+#
+# A setting with no value after its colon, with a comment that says
+# "the setup fills it", is a value that only this system's setup can know:
+# a name, an address, a key or an ID. The template ships it empty, so a
+# value copied from the template never looks real. While it is empty,
+# `mmx validate` stops and names it; the setup step named in the comment
+# fills it (playbooks/every_server.yml, refuse_values_the_setup_has_not_filled_in).
+project_name:                               # the setup fills it: chapter 1, such as acme_systems
+allow_role_calls_within_roles: true         # shared server/key server containment tasks
+default_inventory: servers                  # inventories/servers.yml: production, and staging01 when the team has it
+vault_file: secrets_vault.age
+run_history_retention: 30d                  # mmx results and --diff work for a month of runs
+vars:
+  # Every server schedule is in UTC, one clock for every server and every
+  # log. The coding agent picks these times during setup from the hours
+  # when most of your users are away (from where your servers are), and
+  # tells you the times in your local time. To see times in your local time
+  # afterward, add that instruction to AGENTS.md.
+  #
+  # nightly_work_starts_at: "01:00". The database's backups start at this
+  # UTC time. The uploads' copy follows one hour later. On weekly_work_day
+  # the restore drill follows two hours after it and the image cleanup three
+  # hours after it. The server settings comparison runs 3 hours 30 minutes
+  # after it, and the check for a leftover restore01 3 hours 45 minutes
+  # after it. The jobs' order and spacing are fixed: the drill needs the
+  # full backup, and the checks need the drill. "HH:MM", from 00:00 to
+  # 20:14, so all of them start before midnight UTC.
+  nightly_work_starts_at: "01:00"
+  # weekly_work_day: sunday by default. The day of the full database
+  # backup, the restore drill, and the image cleanup. Reason for Sunday:
+  # most apps have their fewest users on Sunday, and a failed drill warns
+  # before the working week starts. A team whose quiet day differs sets
+  # another day, such as saturday: commit, push, and run every_server,
+  # which moves the timers on every server. A full backup every week is
+  # fixed: the weekly restore drill needs a recent full backup.
+  weekly_work_day: sunday
+  # restore_drill_time_limit_hours: 6. The weekly restore drill stops after
+  # this many hours, from 1 to 24, and destroys restore01. Restore time grows with
+  # the database, so a team with a large database raises it. The maximum
+  # of 24 is because restore01 is paid by the hour and a drill must finish
+  # well before the next week's drill.
+  restore_drill_time_limit_hours: 6
+  # The weekly maintenance window, in UTC: the quiet night hours when the
+  # automatic weekly maintenance runs on util01 (automatic_weekly_maintenance
+  # below), and when a person runs a planned restart of a production pool's
+  # only server (operating_guides/update_and_restart_the_database_servers.md,
+  # operating_guides/reboot_servers_after_updates.md).
+  # Wednesday 03:00 for 120 minutes by default. Reason: it starts after the
+  # night's backups (nightly_work_starts_at, 01:00, and the uploads' copy an
+  # hour later) and on another day than the restore drill (weekly_work_day,
+  # sunday), so the maintenance never waits behind them, and most users are
+  # away at that hour. The coding agent picks the hour with you during the
+  # setup, from your users' quiet hours.
+  # The automatic weekly maintenance starts each server's turn only inside
+  # the window, so a run that takes long ends before the morning; a server
+  # it did not reach waits for the next week. reboot_servers_after_updates
+  # reboots a production pool's only server, whose users see the reboot,
+  # only inside the window, unless a person allows it for one run
+  # (roles/every_server/files/check-whether-a-reboot-may-run-now).
+  # length_minutes: from 30 to 1440. Reason for at least 30: one database
+  # server's turn takes up to about 20 minutes. At most 1440, one day: a
+  # longer window is no longer a quiet time the team chose.
+  maintenance_window:
+    weekday: wednesday
+    starts_at: "03:00"
+    length_minutes: 120
+  # automatic_weekly_maintenance: true. With true, util01 runs one weekly
+  # maintenance at the start of maintenance_window, and each key server
+  # reboots itself at the same hour when its updates wait for a reboot. The
+  # maintenance never takes the site down:
+  #   - It updates and restarts the database servers only when there are
+  #     two or more (db01 and db02), and only when one of them waits for a
+  #     security update, a restart for a library or a setting, or a reboot:
+  #     a replica takes over first, so writes pause for 2 to 6 seconds and
+  #     nothing fails. db01 alone is never restarted automatically.
+  #   - It reboots the servers whose updates wait for a reboot in pools of
+  #     two or more servers, one at a time, and staging01. A production
+  #     pool's only server, such as app001 alone, is never rebooted
+  #     automatically.
+  #   - Then util01 reboots itself when its updates wait for a reboot and no
+  #     incident is open.
+  # It gives way to the triage agent and to the team: when MMHotline waits
+  # for util01's lock, it finishes the server it works on and ends.
+  # A production pool's only server waits for a person, who restarts it in
+  # the maintenance window (MMWatchdog reminds after 30 days). false turns
+  # the automatic maintenance off, and a person runs it all by hand.
+  # Reason for true: every reboot it runs costs the users nothing, and
+  # updates that wait for weeks are a risk.
+  automatic_weekly_maintenance: true
+  # The come-back wait: the longest time reboot_servers_after_updates and
+  # reboot_util01_after_updates wait for a rebooted server to come back
+  # before the run fails, in whole minutes, such as 3m. 3m by default,
+  # measured: three reboots of a cloud server took 34, 54 and 56 seconds
+  # until the server answered and did its work, so 3m is the longest plus a
+  # clear margin. A dedicated server, which runs firmware checks before it
+  # boots, needs more: set it for one server, or for one group, under that
+  # server's or group's vars in inventories/servers.yml, such as
+  #   app001: {..., vars: {..., come_back_wait_after_a_reboot: 15m}}
+  # What follows from it: the reboot's alert pause lasts this wait plus 5
+  # minutes for the server's work check plus 2 minutes (10 minutes with 3m),
+  # and with routine_fixes_and_server_work the triage agent replaces a
+  # server that did not come back once this wait plus 2 minutes has passed
+  # since its last report. From 1m to 45m: MMHotline stops a run after one
+  # hour, and one server's turn takes this wait plus 5 minutes for its work
+  # check and the stages' start. Each reboot playbook refuses another value
+  # on the server before the reboot.
+  come_back_wait_after_a_reboot: 3m
+  # production_releases_wait_for_a_persons_approval: true. With true, the
+  # coding agent shows a person the tested version and waits for the
+  # person's yes before each release to production. With false, the coding
+  # agent releases a tested version without asking and reports the result.
+  # Staging releases and rollbacks never wait for approval. The coding agent
+  # follows this setting as "A release" in
+  # operating_guides/deploy_and_roll_back_an_app_release.md says; no
+  # server reads it. Reason for true: a release changes what customers see,
+  # so the person decides when it goes live. A team that releases often
+  # sets false, because the deploy's health check keeps users on the old
+  # version when the new version fails.
+  production_releases_wait_for_a_persons_approval: true
+  # The first release, when your site goes live at the end of the setup's
+  # five parts, asks for no approval while this is false. Reason: the
+  # person approved the app's changes in "Your app", the setup's first
+  # part, and the first release is that approved image.
+  # Setting it to true asks again, once, before the first release. Like the
+  # setting above, the coding agent follows it; no server reads it. Later
+  # releases follow production_releases_wait_for_a_persons_approval.
+  first_release_waits_for_a_persons_approval: false
+  # The inventory overrides this only while a database moves in. Removing
+  # the inventory block returns to this empty default.
+  database_moving_in: {}
+  # Set the key server name in inventories/servers.yml during a break-in.
+  # An empty string means everyone has their normal access.
+  everyone_locked_out_except_key_server: ""
+  send_app_requests_to_the_status_page: false
+  # false until the alerts part of the setup has put the two Pushover keys in the vault
+  # (pushover_application_token and mmwatchdog_pushover_user_or_group_key).
+  # While false, util01 and the other servers need no Pushover key: the fleet
+  # hub has no push destination, so no alert pretends to reach a phone.
+  # Reason: the site goes live without phone alerts, and a person who has
+  # no Pushover account yet should not have to make one to get the site up.
+  # The alerts part of the setup sets it to true in the same change that adds the keys.
+  phone_alerts_are_set_up: false
+  # Phone-code lockout on each key server. A person's laptop is locked
+  # out of the key server after wrong_codes_before_lockout wrong phone codes
+  # within ten minutes. For lockout_minutes the key server then refuses
+  # the laptop's address ("connection refused"), even with a correct code.
+  # One wrong code is only an info alert (a typo is normal). A lockout
+  # sends one alert with alert_severity_when_a_laptop_is_locked_out:
+  #   info: shown in MMHotline, nobody is notified.
+  #   warn: a person is told during the day (a stolen key keeps trying).
+  #   sos:  wakes the person on call. A team turns this on only if it wants
+  #         that; typing mistakes can also cause a lockout.
+  # Reasons for the defaults: five tries keep an honest typist from
+  # locking themselves out, and five minutes ends a lockout quickly
+  # while a thief still gets only a handful of guesses an hour.
+  # Both numbers are whole numbers of at least 1: fail2ban treats 0 or a
+  # negative ban time as no ban or a permanent ban.
+  phone_code_lockout:
+    wrong_codes_before_lockout: 5
+    lockout_minutes: 5
+    alert_severity_when_a_laptop_is_locked_out: warn
+  # How long the coding agent's shared login to a key server stays open.
+  # The coding agent on the laptop logs in to the key server as coding-agent with
+  # one phone code and shares that login for its later commands. While the
+  # login is open, any program on the laptop could use it, so the key server ends
+  # it, whatever the laptop's own settings say:
+  #   coding_agent_login_idle_minutes: after this many minutes with no
+  #     command. Reason for 60: a lunch break or a short sleep of the laptop
+  #     keeps the login, and a laptop left alone loses it within the hour.
+  #   coding_agent_login_longest_hours: after this many hours, used or not.
+  #     Reason for 10: one working day, so each day starts with a new code.
+  # The next command after either end needs one new phone code. Both are
+  # whole numbers of at least 1.
+  coding_agent_login_idle_minutes: 60
+  coding_agent_login_longest_hours: 10
+  # The public-address checks (MMWatchdog's public_sites check group on
+  # util01) request each app's health URL at its public host name and send
+  # an sos alert when the app does not answer. Until go-live the domain can
+  # still be Pending at Cloudflare and the app is not announced, so the
+  # checks would wake the person on call for a system that was never live.
+  # The coding agent sets this to true at go-live, after the first public check
+  # passes, and util01 applies it with every_server.
+  public_site_checks_run: false
+  status_page_host_name:                     # the setup fills it: chapter 1, such as status.acme.com
+  cloudflare_account_id:                     # the setup fills it: chapter 4, the 32-character account ID
+
+  # --- Custom extensions (start) ---
+  # custom holds the settings of the custom extensions, one key for each recipe.
+  # Keep these three boundary comment lines intact for clean upgrades.
+  custom: {}
+  # Keep these three boundary comment lines intact for clean upgrades.
+  # End of custom settings.
+  # --- Custom extensions (end) ---
+
+  apps:
+    shop:
+      image: ghcr.io/example/shop
+      web_ports: [8001, 8002]               # used in turn
+      # A deploy starts the new version on the unused port in web_ports.
+      health_url_path: /up
+      migration_command: bin/rails db:migrate
+      # The command that starts the app's background-job worker. Every app
+      # states it: write "" for an app with no background jobs. An app with
+      # "" gets no job container on any server, no job checks, and no job
+      # container is left running from an earlier setting. Reason for "":
+      # a missing key is a forgotten setting, so a missing jobs_command is
+      # refused, and the empty value says on purpose that there are no jobs.
+      # The app's checklist item shop_background_jobs_run_from_one_command
+      # is then deviated, with no background jobs as the reason.
+      jobs_command: bin/jobs
+      # How long a worker gets to finish its current job when its container
+      # stops, such as at a deploy, from 10 to 3600 seconds. Without this
+      # key the Stack uses 30. Set it to your longest job: a job that
+      # needs longer is killed and, in a job queue, runs again on every
+      # deploy, and a job with outside effects, such as sending an email,
+      # then runs twice. The web containers' 30 seconds are fixed: a
+      # request that takes longer than that is a bug.
+      seconds_a_job_gets_to_finish_when_stopped: 30
+      # The directory inside the image with the app's built files whose
+      # names carry a fingerprint, such as CSS and JavaScript. Each web
+      # container also serves the previous release's files, so a page the
+      # old release rendered still loads them after a deploy. "" for an app
+      # without such files. Never leave the key out: the run would stop at
+      # fill_the_asset_directory_of_the_first_web_container.
+      asset_directory: /rails/public/assets
+      # Every container of the app runs with a read-only file system, so a
+      # file the app writes to its own disk fails at once with "read-only
+      # file system", on staging01, or without staging01 at the production
+      # deploy, instead of vanishing at the next deploy.
+      # /tmp, /run and /dev are always writable (memory-backed). An app that
+      # writes scratch files elsewhere, such as Laravel's compiled views in
+      # /app/storage/framework/views, lists those directories here; each
+      # becomes a memory-backed directory, empty at every start. Leave the
+      # key out when the app needs none. The deploy's health check tests that
+      # the app starts and serves: on staging01, or without it in production,
+      # where a failed check keeps users on the running release. Do not list
+      # a directory that holds data that must last.
+      # writable_temporary_directories: [/app/storage/framework/views]
+      database_name: shop
+      # How many Postgres connections each of the app's web worker
+      # processes, and each job container, keeps open: a whole number from
+      # 1. Leave the key out for a Rails app: the Stack then counts
+      # RAILS_MAX_THREADS under env, or 3, Rails' own default. Set it for an
+      # app on another framework, to the size of the app's database pool in
+      # one process, such as 10 for node-postgres's default pool. Reason:
+      # adding an app server opens more connections, and the sum in
+      # operating_guides/add_an_app_server.md, which
+      # add_an_app_server_for_the_load does by itself, refuses an app server
+      # that would take Postgres past 70 of its 100 connections. A count
+      # that is too low lets that sum pass while the database refuses
+      # connections at the next deploy.
+      # database_connections_per_worker_process: 10
+      # The app's plain settings, written to every server that runs the
+      # app. Secrets come from the vault (secrets_from_vault below). Leave
+      # R2_BUCKET out: the Stack writes it from production_uploads_r2_bucket
+      # below, and on staging01 from staging_uploads_r2_bucket. Reason: the
+      # nightly copy of the uploads reads the same setting, so the app and
+      # the copy cannot name different buckets. every_server refuses an app
+      # whose env or staging_env names R2_BUCKET.
+      env:
+        RAILS_ENV: production
+        APP_ORIGIN: https://shop.example.com
+      # staging01's plain settings: on staging01, each name here replaces the
+      # same name in env. Write {} for none; staging01 then gets env as it is.
+      # Reason: a setting that names a place production owns must not reach
+      # staging01. APP_ORIGIN, the address in the links the app writes, is
+      # one. every_server refuses to configure staging01 when env has an
+      # APP_ORIGIN and staging_env has none of its own, or the same one. The
+      # refusal names the app and the line to add. A team without staging01
+      # changes nothing: no server reads staging_env.
+      staging_env:
+        APP_ORIGIN: https://staging.shop.example.com
+      # Each environment variable the app reads from the vault, and where
+      # its value comes from. The setup makes each one with
+      # generated_by_the_setup without a question: a random value, or for
+      # the two R2 key variables below, the key it makes at Cloudflare. For
+      # each one from an_outside_service, the coding agent shows the person
+      # what_it_is_for and steps_to_get_it, and the person copies the key;
+      # set-up-outside-services checks it when checked_with names a service
+      # it knows (stripe).
+      secrets_from_vault:
+        SECRET_KEY_BASE:
+          where_the_value_comes_from: generated_by_the_setup
+        STRIPE_API_KEY:
+          where_the_value_comes_from: an_outside_service
+          what_it_is_for: Stripe takes your customers' card payments with it.
+          steps_to_get_it:
+            - Open  https://dashboard.stripe.com/apikeys
+            - Press  Reveal live key,  then copy it.
+          checked_with: stripe
+        R2_ACCESS_KEY_ID:
+          where_the_value_comes_from: generated_by_the_setup
+        R2_SECRET_ACCESS_KEY:
+          where_the_value_comes_from: generated_by_the_setup
+      # jobs_connect_directly_to_postgres is read only for an app with a
+      # jobs_command; an app with "" can leave it false.
+      # Set jobs_connect_directly_to_postgres to true when the app's job
+      # worker needs a Postgres session across transactions.
+      # PgBouncer's transaction mode lends a Postgres connection for just
+      # one transaction. The worker can get a different connection for the
+      # next transaction.
+      #
+      # Workers that wait with LISTEN/NOTIFY or hold a session-level advisory
+      # lock need a session across transactions, as Rails' good_job does.
+      # A session-level advisory lock keeps cooperating workers from doing
+      # the same work at once, across transactions. The lock belongs to the
+      # Postgres session, so the worker needs the session between
+      # transactions.
+      #
+      # With jobs_connect_directly_to_postgres: true, the app's job container
+      # connects to Postgres directly, even after PgBouncer starts.
+      # Use false when the worker does each job's work inside transactions.
+      jobs_connect_directly_to_postgres: false
+      # The R2 bucket that holds the app's uploaded files in production,
+      # which util01 copies to the uploads' B2 bucket every night, or every
+      # backups.uploads_copy_every_hours hours (backups.uploads_bucket below); "" for an app that keeps no uploads.
+      # Staging's uploads aren't copied: staging holds seed data only.
+      production_uploads_r2_bucket: example-shop-uploads
+      # The R2 bucket that holds the app's uploaded files on staging01, apart
+      # from production's, so staging never reaches production's uploads.
+      # operating_guides/add_staging01.md sets it, such as
+      # example-shop-staging-uploads, for an app with
+      # production_uploads_r2_bucket; "" without staging01. staging01 gets it
+      # as R2_BUCKET. every_server refuses to configure staging01 for an
+      # app with a production bucket when this is "" or production's.
+      # Nothing copies it to B2: staging holds seed data only.
+      staging_uploads_r2_bucket: ""
+      # The two names in secrets_from_vault that hold the app's R2 key for
+      # production_uploads_r2_bucket. set-up-outside-services cloudflare
+      # makes the key and saves it in the vault as shop_R2_ACCESS_KEY_ID
+      # and shop_R2_SECRET_ACCESS_KEY. Leave it out for an app without
+      # uploads.
+      production_uploads_r2_key_variables:
+        access_key_id: R2_ACCESS_KEY_ID
+        secret_access_key: R2_SECRET_ACCESS_KEY
+      # restore_database runs each query read-only on the restored copy of
+      # the app's database. Every query must answer true. A restored copy
+      # with no data or old data fails the drill.
+      #
+      # the_migrations_came_back holds for any Rails app.
+      # an_order_from_the_last_two_days_came_back needs an order in the two
+      # days before each restore drill. Until a quiet app has such orders,
+      # leave out an_order_from_the_last_two_days_came_back.
+      # Write restore_drill_check_queries for the app's own tables.
+      restore_drill_check_queries:
+        - name: the_migrations_came_back
+          sql: select count(*) > 0 from schema_migrations
+        - name: an_order_from_the_last_two_days_came_back
+          sql: select max(created_at) > now() - interval '2 days' from orders
+
+  # The inventory group whose servers run each environment's apps: the
+  # deploy of an environment works on these servers.
+  app_server_group_of_environment:
+    production: app_servers
+    staging: staging_server
+
+  # The inventory groups whose servers may run each environment's Caddy.
+  # A deploy changes each running Caddy in the listed groups to send
+  # requests to the environment's new web containers.
+  # Production's app servers run Caddy until the load-balancer servers
+  # receive requests through the tunnel connector and send requests to app
+  # servers through Caddy.
+  groups_that_run_caddy_of_environment:
+    production: [app_servers, load_balancer_servers]
+    staging: [staging_server]
+
+  # The settings below enable jobs servers, load-balancer servers, and
+  # PgBouncer. See AGENTS.md, "When this happens, follow this operating
+  # procedure": "Add jobs servers", "Add load-balancer servers", and
+  # "Add PgBouncer".
+  # The roles and fleet stages for jobs servers, load-balancer servers, and
+  # PgBouncer are present from the initial setup. The roles and fleet stages
+  # change nothing until the matching operating guide adds the required
+  # servers or sets the required settings. The operating guide's
+  # commits set the matching settings in mmx_project_settings.yml to true.
+  # To return to the earlier setup, follow the jobs-server, load-balancer,
+  # or PgBouncer operating guide named below. The return steps include
+  # setting the jobs, load-balancer, or PgBouncer settings in
+  # mmx_project_settings.yml back to false.
+  #
+  # Jobs servers: after the jobs servers run every app's job containers, set
+  # job_containers_run_only_on_the_jobs_servers to true. The next run
+  # removes job containers from the app servers.
+  # See operating_guides/add_jobs_servers.md, "Adding jobs servers".
+  job_containers_run_only_on_the_jobs_servers: false
+  # Load-balancer servers: after lb01 and lb02 receive production's requests
+  # through the tunnel connector and Caddy, set
+  # tunnel_connector_and_caddy_run_only_on_the_load_balancer_servers to true.
+  # The run then removes the tunnel connector, Caddy, and WireGuard peering
+  # between app servers. staging01 always runs a tunnel connector and Caddy.
+  # See operating_guides/add_load_balancer_servers.md, "Adding
+  # load-balancer servers".
+  tunnel_connector_and_caddy_run_only_on_the_load_balancer_servers: false
+  # PgBouncer lets apps share Postgres connections. PgBouncer runs in front
+  # of Postgres on each database server and on staging01.
+  # See operating_guides/add_pgbouncer.md, "Adding PgBouncer".
+  #
+  # Use three commits in this order so the apps keep working:
+  # First, set pgbouncer_runs_in_front_of_postgres to true to install and
+  # start PgBouncer. Next, set apps_connect_through_pgbouncer.staging to true.
+  # Then, set apps_connect_through_pgbouncer.production to true.
+  # For each environment, DATABASE_URL and DATABASE_READ_URL then use
+  # PgBouncer's port, 6432, instead of Postgres's port, 5432.
+  pgbouncer_runs_in_front_of_postgres: false
+  apps_connect_through_pgbouncer:
+    staging: false
+    production: false
+
+  # Postgres 17 comes from Debian 13's own packages on the database
+  # servers, staging01, and util01's failover monitor. Debian 13 has no
+  # postgresql-18-auto-failover package. PGDG is PostgreSQL's separate apt
+  # repository. PGDG packages would sit outside the distribution,
+  # silently unchecked by MMWatchdog's
+  # apt_security_updates and vulnerability checks.
+  # Postgres 17 gets upstream minor releases, including security fixes,
+  # through Debian security until November 2029. Debian 13 has 17.11-0+deb13u1.
+  # A major upgrade comes only with a new Debian release. Replace a server
+  # (operating_guides/replace_a_server.md) alone cannot do one, because
+  # a replica must run the primary's Postgres major version. The Stack
+  # version that adds the new Debian release brings tested steps for
+  # moving the database servers.
+  postgresql_major_version: 17
+
+  # The B2 bucket that pgBackRest sends every change and the backups of
+  # production's database to, through B2's S3-compatible API at the
+  # endpoint and region of the buckets' B2 account. Each bucket keeps file
+  # versions. Object Lock prevents deletion of each backup for
+  # lock_backups_against_deletion_for_days. Compliance mode means even the
+  # B2 account's owner cannot delete a backup sooner.
+  # The database servers write with a key that can reach only the production
+  # bucket, in the vault as pgbackrest_b2_write_key_id and
+  # pgbackrest_b2_write_application_key. staging01 keeps no backups:
+  # staging holds only the seed command's invented data, which a new
+  # staging01 gets again from the seed command.
+  # Replace the example buckets, endpoint, and region.
+  #
+  # The apps' uploaded files live in R2, at Cloudflare. Every night, util01
+  # copies each app's production_uploads_r2_bucket into uploads_bucket, in
+  # a folder named after the app. The R2 key can only read the apps' buckets.
+  # The B2 key reaches only uploads_bucket. The vault holds the R2 key as
+  # uploads_r2_read_only_* and the B2 key as uploads_backup_b2_write_*.
+  #
+  # uploads_bucket is locked as the database's buckets are, and keeps each
+  # file's prior versions for keep_prior_file_versions_in_buckets_for_days.
+  # uploads_r2_s3_endpoint is the
+  # Cloudflare account's R2 address, https://ACCOUNT_ID.r2.cloudflarestorage.com.
+  #
+  # Use uploads_backup_runs_on: [util_server] to enable the nightly copy
+  # when any app keeps uploads. When no app keeps uploads, set
+  # uploads_backup_runs_on to []. With uploads_backup_runs_on: [], a run
+  # needs neither uploads_bucket nor the four keys. While
+  # uploads_backup_runs_on is [], nothing reads uploads_bucket or
+  # uploads_r2_s3_endpoint. Leave uploads_bucket and uploads_r2_s3_endpoint
+  # as "" while uploads_backup_runs_on is [].
+  #
+  # First create uploads_bucket and the keys. Then put the keys in the
+  # vault. Only then set uploads_backup_runs_on to [util_server]. See
+  # operating_guides/turn_on_nightly_backups_of_uploaded_files.md,
+  # "Turning the uploads' copy on". A run refuses an app with a
+  # production_uploads_r2_bucket while uploads_backup_runs_on is [].
+  # Reason it is a setting and not worked out from the apps' buckets: MMX
+  # picks a stage's servers from one value written before the run and
+  # loads the vault keys of every stage that picks a server, and an app
+  # names its bucket before its keys exist, so a worked-out value would
+  # stop every run in between for keys that are not there yet.
+  #
+  # Litestream copies MMHotline's database as the database changes, to a
+  # separate bucket in the B2 account used for pgBackRest's and uploads'
+  # backups. mmhotline_backup_replica_url gives Litestream the backup
+  # bucket, a folder, and the B2 account's endpoint and region.
+  # The MMHotline backup bucket's key is in the vault as
+  # mmhotline_backup_access_key_id and mmhotline_backup_secret_access_key.
+  # The MMHotline backup bucket is not locked, because Litestream cannot
+  # write into a locked bucket.
+  #
+  # How long backups are kept. Each setting has a minimum, and the Stack
+  # refuses a value below it, with the reason:
+  # keep_database_backups_for_days: 21. At least 14. A full database
+  #   backup runs every week, and the weekly restore drill needs the
+  #   previous full backup still present. pgBackRest keeps full backups for
+  #   this many days (repo1-retention-full-type=time).
+  # lock_backups_against_deletion_for_days: 14. From 8 up to
+  #   keep_database_backups_for_days. The uploads job makes a full copy
+  #   every 6 days and warns at 8 days, so a shorter lock could end before
+  #   the next full copy protects an unchanged file. Both locked buckets and
+  #   all three backup types use it. A team under a data-retention rule can
+  #   raise it. The lock is set when the bucket is created
+  #   (set-up-outside-services); a change reaches an existing bucket when
+  #   set-up-outside-services runs again.
+  # keep_prior_file_versions_in_buckets_for_days: 14. At least 1. The
+  #   lifecycle rule of both kinds of bucket, the database backups' buckets
+  #   and the uploads' bucket, deletes a replaced or hidden version of a
+  #   file this many days after the change. For uploads it is how long an
+  #   uploaded file can be restored after it is replaced or deleted.
+  #
+  # The uploads' copy, while uploads_backup_runs_on names util01:
+  # uploads_copy_every_hours: 24, one copy every night. One of 1, 2, 3, 4,
+  #   6, 8, 12 and 24, so the copies fall at the same hours every day; one
+  #   copy starts an hour after nightly_work_starts_at. Reason for 24: a
+  #   file uploaded since the last copy has no backup yet, and one night is
+  #   what a small team loses at most; a shorter interval loses less but
+  #   lists every file of every app's bucket that often, which costs
+  #   storage requests at R2 and B2. MMWatchdog warns when no copy passed
+  #   for this many hours plus 2.
+  # warn_when_one_uploads_copy_hides_more_than_percent_of_an_apps_files: 10.
+  #   A copy hides in B2 each file deleted or replaced in R2 since the copy
+  #   before. When one copy hides more than this share of the files an
+  #   app's folder held, MMWatchdog warns, naming the app and both numbers.
+  #   Reason for 10: an app that deletes or replaces a tenth of its files
+  #   in one night is unusual, and an intruder or a mistake that deletes
+  #   everything is far above any normal night. Reason for warn, not sos:
+  #   the files stay restorable for keep_prior_file_versions_in_buckets_for_days,
+  #   and a customer's own bulk delete would otherwise wake a person for
+  #   nothing.
+  # warn_about_hidden_uploads_only_when_an_app_has_at_least_files: 100.
+  #   No warning while an app's folder holds fewer files. Reason: a new app
+  #   with ten files deletes two on a normal day, a fifth of its files.
+  backups:
+    keep_database_backups_for_days: 21
+    lock_backups_against_deletion_for_days: 14
+    keep_prior_file_versions_in_buckets_for_days: 14
+    b2_s3_endpoint: s3.eu-central-003.backblazeb2.com
+    b2_region: eu-central-003
+    production_bucket:                       # the setup fills it: chapter 3, such as acme-systems-backups
+    uploads_bucket:                          # the setup fills it: chapter 3, such as acme-systems-uploads-backups, or "" without uploads
+    uploads_r2_s3_endpoint:                  # the setup fills it: chapter 4, https://ACCOUNT_ID.r2.cloudflarestorage.com, or "" without uploads
+    uploads_backup_runs_on: [util_server]
+    uploads_copy_every_hours: 24
+    warn_when_one_uploads_copy_hides_more_than_percent_of_an_apps_files: 10
+    warn_about_hidden_uploads_only_when_an_app_has_at_least_files: 100
+    # The setup fills it: chapter 3, such as
+    # s3://acme-mmhotline-backup/mmhotline?endpoint=https://s3.eu-central-003.backblazeb2.com&region=eu-central-003
+    mmhotline_backup_replica_url:
+
+  # The app servers pull the apps' images with a read-only login to the
+  # registry. container_registry_read_only_username names the registry
+  # account. The registry account's token is in the vault as
+  # container_registry_read_only_token. On GitHub's registry, ghcr.io, the
+  # account is the GitHub account that owns the token, and the token needs
+  # only the read:packages permission.
+  container_registry_read_only_username:     # the setup fills it: chapter 4, the registry account's login
+
+  # Normal root access on app, database, jobs, tools, staging, and load-balancer servers:
+  # one OpenSSH public key line each.
+  # During an incident, everyone_locked_out_except_key_server instead admits only
+  # the production_ssh_public_key of the key server that keeps access, from that key server's address.
+  # The list below is restored by undo.
+  # The comment at the end of each line says whose key it is. Root's
+  # authorized_keys holds exactly root_ssh_public_keys. Removing a key from
+  # root_ssh_public_keys removes the key's root SSH access on the next run.
+  # MMX logs in with the private keys matching root_ssh_public_keys too.
+  # Keep each key server's production key and the key of util01's
+  # mmhotline user, or MMX loses SSH access.
+  # The template ships the list empty. The key server's start writes the
+  # key server's production key here, in the key server's checkout (chapter 3), and
+  # chapter 7 adds util01's key. every_server refuses an empty list.
+  root_ssh_public_keys: []
+
+  # The public half of the triage agent's SSH key, which lives on util01.
+  # The triage agent logs in as the triage user, only from util01's
+  # WireGuard address.
+  # Chapter 7 writes the real key after util01's first run, which needs a
+  # value here; the template's key belongs to nobody, so until then no one
+  # logs in as the triage user.
+  triage_ssh_public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPsX9pp+bDzWfdnB2oQs5Hfkdg86mfoXg/fTLpSaAVrE util01, the triage agent
+
+  # The coding agent that the triage agent runs on util01: claude_code or
+  # codex; by default the vendor of the coding agent the team works with on
+  # the laptop. Reason for the default: the team already has an account
+  # with that vendor and trusts that agent. A team that wants the
+  # other one sets it here, has the person save the matching credential
+  # with set-up-outside-services secrets --replace
+  # mmhotline_triage_agent_credential, and runs every_server.
+  # mmhotline_settings.yml reads it for triage_agent.coding_agent, and
+  # set-up-outside-services secrets reads it to ask for the right credential.
+  # The util_server role installs Codex on util01 only when the value is
+  # codex, at the version pinned in stack_software.codex. Claude Code is
+  # installed either way. Reason: one setting decides both what MMHotline
+  # runs and what util01 installs, so the two cannot disagree.
+  triage_agent_coding_agent: claude_code
+
+  # MMHotline's private dashboard, protected by Cloudflare Access.
+  util01_private_page_host_names:
+    mmhotline:                               # the setup fills it: chapter 1, such as ops.acme.com
+
+  # The coding agent reaches the provider's API at 127.0.0.1:8081 on the
+  # key server, which sends each request here. Use the chosen provider guide's
+  # API URL, with its trailing slash. Guides for providers other than
+  # Hetzner Cloud and OVHcloud are in monkeymaxxing-recipes, providers/. Cloudflare has its own fixed API URL
+  # on 127.0.0.1:8082.
+  key_server_provider_api_url: https://api.hetzner.cloud/v1/
+  # How the key server adds the person's provider credential to each request, as
+  # the provider guide says: token_in_a_header (Hetzner Cloud, DigitalOcean,
+  # Vultr, Scaleway: the API proxy adds the token), or one where the
+  # same proxy signs the requests: ovhcloud_signed_requests (OVHcloud),
+  # aws_signed_requests (AWS EC2) or google_cloud_service_account_tokens
+  # (Google Compute Engine). Reason: OVHcloud and AWS sign each request with a
+  # secret, and Google Cloud takes short-lived tokens made from a key, which a
+  # header-adding proxy cannot do.
+  key_server_provider_api_authentication: token_in_a_header
+
+  # The team's main copy of this repository is a bare Git repository on
+  # util01, owned by root. Each key server pushes to it and pulls from it as
+  # root@UTIL01_PRIVATE_IP:PATH, over the root SSH it already has; util01's
+  # mmhotline user does the same as root@127.0.0.1:PATH. So the keys in
+  # root_ssh_public_keys decide who can change the repository, and no key
+  # of a key server or a server is registered at the Git host. The util_server
+  # role makes the empty repository; until it exists, the main copy is the
+  # first key server's checkout (initial_setup/07_install_everything_on_the_production_servers.md).
+  # The main copy refuses a force push and a branch deletion, and keeps a
+  # log of every change to main, so history only grows.
+  # backup_url_at_the_git_host is the private copy at the Git host, a backup
+  # only: the coding agent on the laptop pushes it with the person's own
+  # login, and nothing reads from it (AGENTS.md, "The main copy and the backup at the Git host").
+  # No server or key server reads backup_url_at_the_git_host.
+  systems_repository:
+    main_copy_path_on_util01: /var/lib/systems_repository.git
+    backup_url_at_the_git_host:              # the setup fills it: chapter 3, such as https://github.com/OWNER/acme_systems.git
+
+  # The weekly restore drill's server, restore01: util01 creates it at the
+  # server provider, with the team's provider scripts and util01's own token
+  # (util01_provider_api_token in the vault), restores production onto it,
+  # and destroys it. restore01 must match the database servers' size and
+  # location, so the database restore time that weekly_database_restore_drill
+  # records is the time a real database recovery takes.
+  # The person or coding agent updates restore_drill_server_type when a
+  # database server is replaced with a bigger server. When moving to
+  # another provider, the person or coding agent updates
+  # restore_drill_server_type, restore_drill_location, and server_image
+  # (operating_guides/replace_a_server.md, "Replacing a server", and
+  # operating_guides/move_the_servers_to_another_provider.md).
+  restore_drill_server_type: cx23
+  restore_drill_location: fsn1
+  # The provider's name for the Debian image of every server util01
+  # creates, restore01 included, in the provider's own words, such as
+  # debian-13 at Hetzner or "Debian 13" at OVHcloud.
+  # initial_setup/06_create_your_three_production_servers.md#the-server-image
+  # says which Debian releases the Stack supports.
+  server_image: debian-13
+  # The name under which util01's mmhotline user's public key is registered
+  # at the provider when the servers are set up. Every server util01 creates, restore01
+  # included, starts with that key, and MMX on util01 logs in with the
+  # mmhotline user's matching private key. Letters, digits and hyphens
+  # only: OVHcloud refuses a key name with a space or a comma.
+  util01_ssh_key_name_at_the_provider: util01-mmhotline-user
+
+  # The growth limits: the servers the coding agent adds without asking.
+  # The person approves them once, with "go" on the setup's first screen,
+  # which shows the most they may add a month, and sees them again before
+  # the servers are created. Inside the limits, when an operating
+  # procedure's trigger arrives, the coding agent adds a server to a pool,
+  # or replaces a server with a bigger type from the pool's list, at once,
+  # and then reports the new server and its monthly cost. The coding agent
+  # asks the person first for anything outside the limits: more servers in
+  # a pool, a type not in the pool's list, a new kind of server such as
+  # staging01, or a new outside account. Reason: a trigger such as busy app
+  # servers must never wait for a person to approve a price, and the
+  # person still decides how far the bill can grow.
+  # To change a limit, the person tells the coding agent, which edits it
+  # here and commits. The triage agent's server work reads the limits:
+  # replace_failed_servers refuses to replace a server in a pool that holds
+  # more than its largest number, or whose server type is not in the pool's
+  # list; add_an_app_server_for_the_load and remove_server, and util01's
+  # checks app_servers_to_add_for_the_load and
+  # app_servers_to_remove_for_the_load, read the app pool's limits.
+  # smallest_number_of_servers, app_servers only, 1 by default: the triage
+  # agent removes an app server for low load only while the pool keeps at
+  # least this many (remove_server, run without server_name). Reason for 1:
+  # the Stack starts with one app server. The growth item second_app_server
+  # raises it to 2, so the second server that keeps the site up while one
+  # fails is never removed for low load. From 1 to largest_number_of_servers:
+  # every_server refuses another value before it changes anything.
+  # largest_number_of_servers, by default:
+  #   app_servers: 4. Four app servers carry about four times the first
+  #     server's requests; a team that needs a fifth looks at the bill
+  #     again first.
+  #   database_servers: 2. db01 and its replica db02, the database's growth
+  #     step; a third database server is rare for a small team.
+  #   jobs_servers: 2, so the jobs keep running while one is replaced.
+  #   load_balancer_servers: 2: the operating guide adds the pair lb01
+  #     and lb02.
+  # server_types: the provider's types the pool may use, smallest first.
+  # The template's are Hetzner Cloud's, the setup's sizes and one bigger
+  # type each; the coding agent writes the team's provider's types when it
+  # creates the servers. A
+  # load-balancer server is at least an app server's size, because either
+  # one of the pair may carry every request alone
+  # (operating_guides/add_load_balancer_servers.md).
+  growth_limits:
+    app_servers: {smallest_number_of_servers: 1, largest_number_of_servers: 4, server_types: [cx23, cx33]}
+    database_servers: {largest_number_of_servers: 2, server_types: [cx23, cx33]}
+    jobs_servers: {largest_number_of_servers: 2, server_types: [cx33]}
+    load_balancer_servers: {largest_number_of_servers: 2, server_types: [cx33, cx43]}
+
+  # What the triage agent may do without asking a person. One of:
+  #   every_fix_waits_for_a_person: every fix the triage agent asks for waits
+  #     for a person's approval in MMHotline (MMHotline's preset
+  #     permission_for_every_fix).
+  #   routine_fixes: restarting a service that failed, freeing disk space
+  #     and pulling an image again run at once, and the triage agent reports
+  #     each one; anything else waits for a person
+  #     (routine_fixes_without_permission).
+  #   routine_fixes_and_server_work: routine fixes, plus the five playbooks
+  #     of server work, which run without a person: replace_failed_servers,
+  #     every_server and destroy_replaced_servers replace a failed server of
+  #     the pools that triage_agent_server_work names, at once; and
+  #     add_an_app_server_for_the_load and remove_server (run without
+  #     server_name) add and remove app servers with the load, each after a
+  #     warning that anyone on the team can stop. Database servers
+  #     and util01 still need a person, and so does any other playbook.
+  #     With this choice alone, util01 gets the checks
+  #     app_servers_to_add_for_the_load and
+  #     app_servers_to_remove_for_the_load, which start the triage agent
+  #     when the load calls for one more or one fewer app server.
+  # routine_fixes by default. Reason: a new team first sees what the triage
+  # agent does before it lets the agent create servers. Reboots for updates
+  # are not the triage agent's work at all: automatic_weekly_maintenance
+  # runs them.
+  # mmhotline_settings.yml reads this setting for
+  # rules_for_running_agent_playbooks. To change it, the person tells the
+  # coding agent, which edits this line, commits, and runs every_server.
+  what_the_triage_agent_may_do_without_a_person: routine_fixes
+  # The limits of the triage agent's server work. MMHotline lets the five
+  # playbooks run without a person only with
+  # routine_fixes_and_server_work; with the other two choices each run
+  # waits for a person's approval, and these limits still hold.
+  triage_agent_server_work:
+    # The pools whose failed servers replace_failed_servers replaces: any of
+    # app_servers, jobs_servers and load_balancer_servers. All three by
+    # default: their servers hold no data, and a new one starts from this
+    # repository and the vault alone, so a replacement loses nothing. A
+    # pool with no servers costs nothing listed. database_servers,
+    # util_server and staging_server are refused: a database server's
+    # replacement copies data and changes the failover formation, util01
+    # runs MMX itself, and staging01 holds staging's database. [] turns the
+    # replacement off.
+    pools_whose_failed_servers_the_triage_agent_replaces: [app_servers, jobs_servers, load_balancer_servers]
+    # 2 by default: a provider sometimes hands out a bad server, so one
+    # fresh try is cheap. A second bad server points to a cause that a new
+    # server does not reach. At least 1.
+    tries_to_replace_a_failed_server: 2
+    # 24 by default, the day of the triage rules' returning-fault rule: a
+    # pool that loses another server within a day of a replacement has a
+    # cause that a new server does not fix, so the playbook refuses and a
+    # person is woken. At least 0; 0 never refuses for this reason.
+    hours_after_a_replacement_in_which_another_failure_of_the_pool_needs_a_person: 24
+    # While the triage agent replaces a failed server, an urgent alert (SOS)
+    # that waits for the triage agent keeps waiting this many minutes from
+    # the replacement's start, instead of waking the person on call after
+    # sos_waits_for_the_agent_minutes in mmhotline_settings.yml. MMHotline
+    # sends one warning as the replacement starts, and wakes the person on
+    # call at once when a run of the replacement fails, the triage agent
+    # asks for a person, or a run waits for an approval; otherwise at this
+    # limit, unless the site answers again first. 7 by default. Reason: at
+    # Hetzner the triage agent alone took 2 minutes 21.5 seconds at most from
+    # the replacement's start to a serving site (2 m 21.5 s, 2 m 14.8 s,
+    # 2 m 11.4 s, measured on test servers); slower providers take longer, up to
+    # about 2 minutes more; with half again added that gives about 7. A
+    # failed replacement, a hand-over or an SOS report wakes the person at
+    # once whatever this says, so the limit only matters for a slow
+    # replacement that is still working. A team at a fast provider may lower
+    # it, a team at a slower one raises it. From 0 to 60: 0 turns the longer
+    # wait off, and 60 is MMHotline's own limit, because MMHotline stops an
+    # MMX run after one hour, so a replacement never runs longer. A
+    # replacement reads the value once, as it starts.
+    sos_waits_for_a_server_replacement_minutes: 7
+    # How long MMHotline holds each warning before it reaches people, while
+    # the triage agent looks first: a warning that starts a triage session
+    # and one that joins a running session alike. 15 by default, MMHotline's
+    # own default. Reason: a triage run takes 30 to 70 seconds, plus a queue
+    # behind another run or an MMX run that holds the systems repository's
+    # lock, and a warning is not urgent. A warning that the agent's report
+    # names reaches people as that report, often at info ("checked, does
+    # not affect you"); a playbook request that MMHotline tells a person
+    # about at once (an approval request, or a warning before a run) takes
+    # the warning over too. Nothing is dropped: a warning that nothing of
+    # the agent's run names reaches people when the run ends, at the end of
+    # the wait, and at once when the agent cannot run (not set up, its
+    # sandbox or MMHotline's copy of this repository is missing, its run
+    # fails, or its run limit is reached). From 0 to 30: 0 turns holding
+    # off, and 30 is MMHotline's own limit, because a warning held longer
+    # than half an hour no longer gives a person the news in time to plan
+    # the day's work.
+    warn_waits_for_the_triage_agent_minutes: 15
+    # Adding and removing app servers with the load, inside
+    # growth_limits.app_servers (smallest_number_of_servers to
+    # largest_number_of_servers). The app pool's CPU is each app server's
+    # reading of MMWatchdog's check cpu_is_below_the_app_pool_headroom_limit
+    # (mmwatchdog_checks/app_servers.yml), every 5 minutes, which util01's
+    # fleet hub keeps for 8 days. Both windows count only the readings since
+    # the pool reached its present size, so after any change the pool waits
+    # at least one whole window before the next change, and never flaps.
+    #
+    # How long MMHotline's warning waits before add_an_app_server_for_the_load
+    # or remove_server runs, so that someone can press Stop. 10 by default:
+    # a person who sees the warning on the phone can stop
+    # a server that costs money, and users of a busy site wait only minutes
+    # more. From 1 to 1440, the range MMHotline accepts for a warning's wait.
+    minutes_between_the_warning_and_adding_or_removing_an_app_server: 10
+    # An app server is added when, for this many minutes, the pool's CPU,
+    # spread over one server fewer, stayed above 70% (each app server's
+    # lowest reading, against the headroom limit of app_servers.yml). 15 by
+    # default, the same time the app servers' own CPU warning waits: a burst
+    # of a few minutes adds no server. At least 5, one reading.
+    minutes_of_high_load_before_an_app_server_is_added: 15
+    # An app server is removed when, for this many days, the smaller pool
+    # would have kept a server to spare below
+    # cpu_percent_below_which_the_app_pool_can_spare_a_server. 7 by
+    # default: a server costs cents a day, and each change costs a triage
+    # session and a few minutes of the team's attention, so only a drop
+    # that lasts through a whole week's peaks removes a server; a daily or
+    # weekend low never does. From 1 to 7: the fleet hub keeps 8 days of
+    # readings.
+    days_of_low_load_before_an_app_server_is_removed: 7
+    # The pool can spare a server when the busiest reading of each app server
+    # in those days, added up and spread over two servers fewer than the
+    # pool (at least one), stays below this percent: the smaller pool would
+    # still carry the week's peak with one server to spare. 50 by default:
+    # 20 points below the 70% at which a server is added, so the load must
+    # grow by 40% over the week's peak before the smaller pool asks for the
+    # server again. From 1 to 69: at 70 or more, the smaller pool would ask
+    # for a server at once.
+    cpu_percent_below_which_the_app_pool_can_spare_a_server: 50
+
+  # Releases from outside the distribution, each pinned by version and
+  # SHA-256. The release page of each program gives both: the archive's
+  # download address and its line in the release's SHA256SUMS. The servers
+  # are x86-64, so use each program's Linux x86-64 archive: linux-amd64, or
+  # linux-x86_64 for Litestream. A released Stack version pins a real
+  # release of each program here. A SHA-256 of zeros marks a copy of a
+  # Stack checkout that is not a release: every_server and the key server
+  # playbook refuse it before they change anything.
+  # A pin moves only for a reason (triage_agent_rules.md, "Upgrades and
+  # Stack releases"). mmx, mmwatchdog and mmhotline come with a Stack
+  # release; util01 warns when a Stack release fixes an exploited flaw
+  # (mmwatchdog_checks/util_server.yml).
+  stack_software:
+    mmx:
+      version: "0.1.0"
+      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.1.0/mmx-0.1.0-linux-amd64.tar.gz
+      sha256: "25dca14352768403c8a4a3c0d06484cd6f1f5324234c705c89ebe5b7e5d667bf"
+    # doubleshell runs only on the person's laptop, where the coding agent
+    # installs it at the start of the setup.
+    # download_url and sha256 are its linux-amd64 archive, as for every pin.
+    # laptop_archive_sha256 gives each laptop platform's archive,
+    # doubleshell-VERSION-PLATFORM.tar.gz beside download_url, from the
+    # release's SHA256SUMS. Reason: a pin, not the newest release, so every
+    # laptop runs the release this Stack version was tested with.
+    doubleshell:
+      version: "0.1.0"
+      download_url: https://github.com/monkeymaxxing/doubleshell/releases/download/v0.1.0/doubleshell-0.1.0-linux-amd64.tar.gz
+      sha256: "27f1b2574fae143634c643c685e2dec5e716f10cdc6c10d9a2daa30113c512f3"
+      laptop_archive_sha256:
+        linux-amd64: "27f1b2574fae143634c643c685e2dec5e716f10cdc6c10d9a2daa30113c512f3"
+        linux-arm64: "c5bab097b84ffdcd614e7c73b14f7ddc51fd4b3012479efaa82a2dc80fbee9cd"
+        macos-amd64: "62b5e2430b2e23b30757df0dac5e9ae1dfdcd2b51dc31fada99be64b48f63631"
+        macos-arm64: "d61ae83a3c66813664afed536d93ebb009e687e30f8d12d36cc7c8a1e611a985"
+    mmwatchdog:
+      version: "0.1.0"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.1.0/mmwatchdog-0.1.0-linux-amd64.tar.gz
+      sha256: "ff84b875e0429137348b66ad79c85f10d4b5ffae8af24b1595cc016b27ef3fab"
+    mmhotline:
+      version: "0.1.0"
+      download_url: https://github.com/monkeymaxxing/mmhotline/releases/download/v0.1.0/mmhotline-0.1.0-linux-amd64.tar.gz
+      sha256: "f4be4c9c6bc78ee5c74a02e409c029fcefce99b25f0c2a2a2d257dea3568514c"
+    # The Stack's command for the account and secret setup on the
+    # key server (initial_setup/04_set_up_your_accounts_and_lock_your_key_server.md).
+    # Its release is the Stack version's, built reproducibly by the Stack
+    # repository's set_up_outside_services/build_release_archive.sh, which
+    # writes this pin.
+    set_up_outside_services:
+      version: "0.1.0"
+      download_url: https://github.com/monkeymaxxing/monkeymaxxing-stack/releases/download/v0.1.0/set-up-outside-services-0.1.0-linux-amd64.tar.gz
+      sha256: "b64f86bc9578015582c11770b63c9bbcadeb74d3811073575e15524d2a4c75f0"
+    # MMHotline's backup: use the Litestream version named in the MMHotline
+    # repository's docs/how-to/back-up-and-restore-the-database.md, "Set up".
+    # Litestream calls its x86-64 archive linux-x86_64; the release's
+    # checksums.txt gives the SHA-256.
+    litestream:
+      version: "0.5.18"
+      download_url: https://github.com/benbjohnson/litestream/releases/download/v0.5.18/litestream-0.5.18-linux-x86_64.tar.gz
+      sha256: "d3687b9fd0f2e9426bbd3da828429ff3f1dfc5c9b74d54fdf028e4ee510e7dea"
+    # The nightly copy of the apps' uploads, on util01 while
+    # backups.uploads_backup_runs_on names it. rclone's own release, not
+    # Debian 13's 1.60. Debian 13's rclone 1.60 cannot sign in with
+    # bucket-restricted B2 keys and lacks the fix for reading a bucket as
+    # the bucket stood at a past time. See roles/uploads_backup/main.yml
+    # for the required versions.
+    # The release's SHA256SUMS gives the SHA-256 of the linux-amd64 zip.
+    rclone:
+      version: "1.75.2"
+      download_url: https://github.com/rclone/rclone/releases/download/v1.75.2/rclone-v1.75.2-linux-amd64.zip
+      sha256: "349ac8fba6ff65d6247043f1750cdcb518ec5d500ef91463a10d37c0ccdf3702"
+    # The triage agent's coding agent when triage_agent_coding_agent is
+    # codex; util01 downloads nothing for Codex otherwise. This pin is the
+    # team's own: move it whenever the team wants a newer model, as
+    # operating_guides/add_or_update_a_program_from_outside_the_distribution.md,
+    # "Moving Codex to a newer release", says. It must be at least the
+    # oldest Codex version MMHotline supports, 0.166.0, and it must know the
+    # model the triage agent uses: an older Codex starts each run with
+    # "Model metadata for MODEL not found" and runs with fallback settings.
+    # Codex's release package holds
+    # codex, its helper codex-code-mode-host, and rg. Codex's releases are
+    # tagged rust-vVERSION
+    # and publish no checksum file: the release page shows each file's
+    # SHA-256 beside its name.
+    codex:
+      version: "0.171.0"
+      download_url: https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-x86_64-unknown-linux-musl.tar.gz
+      sha256: "8391d67757496bfd14893eca6cbf0c96994bf2627566ff1f018f70600c9ef6b3"

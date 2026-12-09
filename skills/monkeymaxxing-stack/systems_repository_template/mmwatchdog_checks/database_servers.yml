@@ -1,0 +1,304 @@
+{{- /*
+  MMWatchdog's check groups for the database servers and staging01: the
+  triggers that name the database pool's operating guides, Postgres's health, and the
+  backups. This file is an MMX template: MMX renders it on each of those
+  servers into /etc/mmwatchdog/check_groups/database_servers.yml. It reads
+  the role inputs is_staging_server and pgbouncer_runs_in_front_of_postgres,
+  and the server's own facts. staging01 stays one server and keeps no
+  backups, so it gets the health checks only: no triggers and no backup
+  checks.
+*/ -}}
+{{- $staging := .inputs.is_staging_server -}}
+# Managed by MMX from mmwatchdog_checks/database_servers.yml in the systems repository.
+# To be woken for a check, set that check's alert_severity to sos. warn tells
+# a person during the day; sos wakes the person on call, which a small team
+# turns on check by check. The checks a careful team raises first: the
+# backups, write-ahead log archiving, and the restore drill. Each value below
+# has its reason beside it; change a value only with a reason of your own.
+check_groups:
+{{- if not $staging }}
+{{- /*
+  The disk device that holds Postgres's data directory,
+  /var/lib/postgresql/<version>/pg_auto_failover_node: the device of the
+  longest mount point that holds it, which is /, a directory above
+  /var/lib/postgresql, or /var/lib/postgresql/<version> or that data
+  directory itself. A server whose data is on no block device, such as a
+  filesystem of its own kind, records no disk reads.
+*/ -}}
+{{- $postgres_data_device := "" -}}
+{{- $longest_mount_point := 0 -}}
+{{- range .node.storage.block_devices -}}
+{{- $device := . -}}
+{{- if hasKey . "mount_points" -}}
+{{- range .mount_points -}}
+{{- $holds_the_data := or (eq . "/") (hasPrefix (printf "%s/" .) "/var/lib/postgresql/") (regexMatch "^/var/lib/postgresql/[0-9]+(/pg_auto_failover_node)?$" .) -}}
+{{- if and $holds_the_data (gt (len .) $longest_mount_point) -}}{{- $postgres_data_device = $device.path -}}{{- $longest_mount_point = len . -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+  # Each reading covers the 5 minutes since the previous reading. A warning
+  # goes out after 15 minutes past a limit.
+  database_server_capacity:
+    check_every: 5m
+    time_limit_per_run: 10s
+    alert_after_failing_for: 15m
+    recovered_after_healthy_for: 5m
+    checks:
+      # Operating guide: send reads to the replicas, or bigger database servers.
+      # Reason for 50%: reads can move to replicas only while there is room, and a failover
+      # puts the primary's work on one server. Reason for warn: slow, not down.
+      cpu_is_below_50_percent:
+        node_resource: cpu
+        fail_when_measurement_above:
+          cpu_used_percent: 50
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Database server CPU usage
+          title_when_failing: Database CPU is over 50%
+          title_when_ok_again: Database CPU is back below 50%
+          explanation: Sustaining over 50% CPU leaves little room for failover or spikes. Move reads to a replica or resize the database servers.
+      # Operating guide: bigger database servers.
+      # Reason for 70%: a database disk fills fast (write-ahead log, a long vacuum), and replacing a database
+      # server takes days. Reason for warn: nothing has stopped yet.
+      disks_are_below_70_percent_full:
+        every_disk_and_network_filesystem:
+          filesystems_to_ignore: []
+        fail_when_measurement_above:
+          space_used_percent: 70
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Database disk health and space
+          title_when_failing: Database disk needs attention (70% or mount)
+          title_when_ok_again: Database disk is healthy again
+          explanation: A database filesystem is over 70% full, read-only, or inaccessible. Database disks fill fast during heavy writes or vacuums, and replacing a database server takes time.
+      # Recorded, never alerting: the evidence for bigger database servers.
+      # The readings record the amount of data
+      # read from the disk storing Postgres's data, and how often programs
+      # had to wait for memory. Postgres's own cache share,
+      # cache_hit_percent, is recorded by every postgresql check in the
+      # postgres group below, and never alerts: a block missing from
+      # Postgres's buffers is often in the operating system's page cache,
+      # so a low share alone proves nothing.
+{{- if $postgres_data_device }}
+      postgres_data_disk:
+        only_record_readings: true
+        node_disk_device: {{ $postgres_data_device }}
+{{- end }}
+      memory_pressure:
+        only_record_readings: true
+        node_resource: memory_pressure
+
+{{- end }}
+
+  # The checks log in as the operating system account postgres, through the
+  # server's local socket.
+  postgres:
+    check_every: 1m
+    time_limit_per_run: 10s
+    alert_after_failing_for: 2m
+    recovered_after_healthy_for: 1m
+    checks:
+      # Reason for warn, not sos: with several database servers a failover handles a lost primary, and util01's
+      # public-site checks wake someone when users are hurt. A team with one database server may raise this to sos.
+      postgres_answers:
+        postgresql: {}
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres database
+          title_when_failing: Postgres is not responding
+          title_when_ok_again: Postgres is responding again
+          explanation: Postgres did not answer a local connection check on this server.
+      # Postgres numbers transactions. Near 100 percent, Postgres refuses
+      # every write until a long vacuum finishes, while reads keep working.
+      # A healthy server reads about 5 to 10, and Postgres's own emergency
+      # vacuum starts near 9. 50 leaves about a billion transactions:
+      # weeks on a busy server, time to find what blocks vacuum.
+      # A replica reads the primary's number.
+      # Reason for warn: there is time to act (see the numbers below) before writes stop.
+      transaction_ids_are_less_than_half_way_to_wraparound:
+        postgresql: {}
+        fail_when_measurement_above:
+          transaction_ids_used_before_wraparound_percent: 50
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres transaction ID wraparound
+          title_when_failing: Postgres transaction IDs are over 50% to wraparound
+          title_when_ok_again: Postgres transaction IDs are back below 50%
+          explanation: Near 100%, Postgres refuses writes until a long vacuum finishes. Find what is blocking vacuum before it gets close.
+        no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
+{{- if not $staging }}
+      # Operating guide: add PgBouncer.
+      # Reason for 70%: leaves room for a burst and for the apps' own connection pools. Reason for warn:
+      # new connections fail only near 100%.
+      connections_are_below_70_percent:
+        postgresql: {}
+        fail_when_measurement_above:
+          connections_used_percent: 70
+        alert_severity: warn
+        alert_after_failing_for: 15m
+        alert_text:
+          what_is_checked: Postgres connection usage
+          title_when_failing: Postgres connections are over 70% full
+          title_when_ok_again: Postgres connections are back below 70%
+          explanation: New database connections will fail near 100%. Consider adding PgBouncer or tuning app connection pools.
+        no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
+      # With synchronous replication, the primary confirms a write only
+      # after a replica holds the write too. A primary is 0 seconds behind.
+      # Reason for 30 seconds: with synchronous replication a healthy replica is nearly 0 seconds behind;
+      # 30 seconds means it is stuck. Reason for warn: the primary keeps serving.
+      replica_is_less_than_30_seconds_behind:
+        postgresql: {}
+        fail_when_measurement_above:
+          replication_lag_seconds: 30
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Postgres replica lag
+          title_when_failing: Database replica is more than 30 seconds behind
+          title_when_ok_again: Database replica is caught up
+          explanation: The replica is falling behind the primary. The primary still serves traffic, but failover would wait or lose recent writes.
+        no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
+{{- end }}
+{{- if .inputs.pgbouncer_runs_in_front_of_postgres }}
+
+  # PgBouncer lets many app connections share fewer Postgres connections on
+  # the database server or staging01 where the PgBouncer checks run.
+  # After a crash, systemd starts PgBouncer again.
+  # What to do: the triage agent finds out why PgBouncer stopped, hangs, or
+  # fails to restart when the local Postgres starts or changes role.
+  # Restarting PgBouncer makes clients reconnect and learn Postgres's current
+  # role. The Postgres checks above keep measuring Postgres itself through
+  # Postgres's local socket.
+  pgbouncer:
+    check_every: 1m
+    time_limit_per_run: 10s
+    alert_after_failing_for: 2m
+    recovered_after_healthy_for: 1m
+    checks:
+      # Reason for warn: systemd restarts PgBouncer after a crash; the warning means it did not stay up.
+      pgbouncer_runs:
+        systemd_unit_state:
+          systemd_unit: pgbouncer.service
+          fail_when: the_unit_is_not_active
+        alert_severity: warn
+        alert_text:
+          what_is_checked: PgBouncer service
+          title_when_failing: PgBouncer is not running
+          title_when_ok_again: PgBouncer is running again
+          explanation: PgBouncer stopped and did not stay running after systemd tried to restart it.
+      # A PgBouncer that runs but hangs doesn't answer its admin console,
+      # which the account postgres reaches through the local socket.
+      pgbouncer_answers:
+        shell:
+          script: psql -X -At -h /var/run/postgresql -p 6432 -U pgbouncer -d pgbouncer -c 'SHOW VERSION' > /dev/null
+          run_as_user_account: postgres
+          env: {PGCONNECT_TIMEOUT: "5"}
+        alert_severity: warn
+        alert_text:
+          what_is_checked: PgBouncer response
+          title_when_failing: PgBouncer is not responding
+          title_when_ok_again: PgBouncer is responding again
+          explanation: PgBouncer is running, but it did not answer its local admin socket.
+        no_alerts_or_recovery_actions_while_these_checks_fail: [pgbouncer/pgbouncer_runs]
+      # After a failover, PgBouncer must restart so clients learn Postgres's
+      # current role. A systemd path unit watches Postgres's data directory
+      # and triggers the restart (roles/pgbouncer/main.yml). The path unit is
+      # active while watching.
+      pgbouncer_follows_postgres:
+        systemd_unit_state:
+          systemd_unit: refresh_pgbouncer_when_postgres_starts_or_changes_role.path
+          fail_when: the_unit_is_not_active
+        alert_severity: warn
+        alert_text:
+          what_is_checked: PgBouncer failover watcher
+          title_when_failing: PgBouncer failover watcher is stopped
+          title_when_ok_again: PgBouncer failover watcher is running again
+          explanation: The systemd watcher that refreshes PgBouncer when Postgres changes role is inactive.
+{{- end }}
+{{- if not $staging }}
+
+  # What to do: rerun the backup. A replica archives nothing, so
+  # wal_archive_lag_seconds on a replica reports 0 seconds.
+  write_ahead_log_archiving:
+    check_every: 1m
+    time_limit_per_run: 10s
+    alert_after_failing_for: 0s
+    recovered_after_healthy_for: 1m
+    checks:
+      # Reason for 300 seconds: archive_timeout is 60 seconds, so 5 minutes means archiving is stuck.
+      # Reason for warn: nothing is lost yet, but every minute past the limit is a minute a restore cannot reach.
+      # A careful team raises this check to sos.
+      archived_within_5_minutes:
+        postgresql: {}
+        fail_when_measurement_above:
+          wal_archive_lag_seconds: 300
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Database backup streaming
+          title_when_failing: Database backup streaming is over 5 minutes behind
+          title_when_ok_again: Database backup streaming is caught up
+          explanation: Postgres write-ahead log archiving is stuck. Every minute behind is data a restore cannot recover yet.
+        no_alerts_or_recovery_actions_while_these_checks_fail: [postgres/postgres_answers]
+
+  # What to do: rerun the backup. pgBackRest takes a daily backup, and the check
+  # also fails on any problem pgBackRest reports.
+  backups:
+    check_every: 10m
+    time_limit_per_run: 1m
+    alert_after_failing_for: 15m
+    recovered_after_healthy_for: 0s
+    checks:
+      # Reason for 26 hours: a daily backup plus 2 hours for a slow one. Reason for warn: the earlier
+      # backups still restore. A careful team raises this check to sos.
+      latest_backup_is_less_than_26_hours_old:
+        pgbackrest:
+          stanza: main
+        fail_when_measurement_above:
+          latest_backup_age_hours: 26
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Daily database backup
+          title_when_failing: Daily database backup is overdue
+          title_when_ok_again: Daily database backup succeeded
+          explanation: No fresh pgBackRest backup completed in the last 26 hours, or pgBackRest reported an error. Earlier backups still restore.
+
+  # A database server never restarts a service by itself after an update:
+  # needrestart only lists the services that still use a library an update
+  # replaced (roles/every_server/files/needrestart.conf), so Postgres and
+  # PgBouncer keep the old library until update_database_servers restarts
+  # them. Such an update leaves no waiting package and no
+  # /var/run/reboot-required, so security_updates and no_reboot_waits in
+  # every_server.yml stay quiet; this check is the reminder.
+  # Reason for 30 days on db01 alone: its restart is a short outage, so a
+  # person runs it rarely, in the maintenance window
+  # (operating_guides/update_and_restart_the_database_servers.md); the
+  # servers have no open internet port, and known_exploited_flaws warns
+  # within hours when attackers exploit a flaw in a running library.
+  # Reason for 15 days with two or more: the automatic weekly maintenance
+  # restarts them every week without an outage, so 15 days means two weekly
+  # runs passed without it. Reason for warn: a risk, not an outage.
+  # As root: needrestart reads every process's memory maps. It only reads.
+  # A needrestart that fails fails the check too (exit 2), with its reason,
+  # so a broken needrestart never passes as "nothing waits".
+{{- $database_servers := len (index .inputs.inventory_groups "database_servers" | default list) }}
+  services_restarted_after_library_updates:
+    check_every: 1h
+    time_limit_per_run: 1m
+    alert_after_failing_for: {{ if lt $database_servers 2 }}30d{{ else }}15d{{ end }}
+    recovered_after_healthy_for: 0s
+    checks:
+      no_service_uses_a_replaced_library:
+        shell:
+          script: |
+            listed=$(needrestart -b -r l) || { printf 'needrestart failed (exit %s), so nobody can tell which services still use a replaced library\n' "$?"; exit 2; }
+            services=$(printf '%s\n' "$listed" | sed -n 's/^NEEDRESTART-SVC: //p' | tr '\n' ' ')
+            [ -z "$services" ] && exit 0
+            printf 'these services still use a library that an update replaced: %s\n' "$services"
+            exit 1
+          run_as_user_account: root
+        alert_severity: warn
+        alert_text:
+          what_is_checked: Services waiting for a restart after updates
+          title_when_failing: Database services need a restart after library updates
+          title_when_ok_again: All database services are using updated libraries
+          explanation: Security updates replaced libraries still held open by Postgres or PgBouncer. Run the database update procedure during a maintenance window.
+{{- end }}

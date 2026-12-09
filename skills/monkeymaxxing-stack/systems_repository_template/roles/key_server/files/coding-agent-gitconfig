@@ -1,0 +1,4 @@
+# Git's system-level settings for the coding agent, through GIT_CONFIG_SYSTEM,
+# which sshd sets for its logins (sshd.conf). Installed by the key_server role.
+[core]
+	sshCommand = ssh -F /etc/key-server/ssh.conf

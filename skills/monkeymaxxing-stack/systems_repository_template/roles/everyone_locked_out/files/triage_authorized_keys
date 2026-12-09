@@ -1,0 +1,3 @@
+{{ if not .inputs.everyone_locked_out_except_key_server -}}
+restrict,from="{{ .inputs.inventory_nodes.util01.vars.private_ip }}" {{ .inputs.triage_ssh_public_key }}
+{{ end -}}

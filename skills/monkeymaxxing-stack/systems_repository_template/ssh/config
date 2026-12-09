@@ -1,0 +1,13 @@
+# OpenSSH settings for this system's servers. MMX and util01 use this file
+# from the repository root. People use the key server's own SSH file from any
+# folder (initial_setup/03_make_your_server_account_and_your_key_server.md).
+Host *
+  # Trust only the host keys committed in this repository, so the key server and
+  # util01 always trust the same keys. The path starts at the repository root.
+  UserKnownHostsFile ssh/known_hosts
+  # Refuse a new or changed host key instead of asking: a key is trusted only
+  # once it is added to ssh/known_hosts and committed.
+  StrictHostKeyChecking yes
+  # Keep the addresses readable in ssh/known_hosts, so the entries of a
+  # replaced server can be found and deleted.
+  HashKnownHosts no

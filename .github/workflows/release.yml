@@ -1,0 +1,98 @@
+name: Publish the release archives
+
+# Pushing a version tag, such as v0.10.0, builds all five reproducible
+# release archives:
+#   - set-up-outside-services (1 Linux amd64 archive, for the key server)
+#   - set-up-single-server    (4 macOS/Linux amd64/arm64 archives, for laptops)
+# and attaches all five archives plus one unified SHA256SUMS to the GitHub
+# release of that tag. Both templates' checklists must hold the exact tag
+# version, and both mmx_project_settings.yml files must already pin the exact
+# SHA-256 of every archive built here.
+#
+# The release notes are generated. When the release fixes a flaw that
+# attackers exploit now, the person who releases adds one line for each
+# flaw to the notes by hand, right after this job made the release:
+#   Fixes an exploited flaw: <CVE or advisory id> in <program> <versions>
+# with gh release edit (docs/design.md, "A Stack release pins its own
+# programs", step 5). Every team's util01 warns about each such line in a
+# release newer than its own (stack_release_fixes_an_exploited_flaw).
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        env:
+          GOTOOLCHAIN: auto # Read the toolchain directive, even if the runner sets local.
+        with:
+          go-version-file: set_up_outside_services/go.mod
+          cache: false
+      - name: Confirm the tag is a version, such as v0.10.0
+        id: version
+        shell: bash
+        run: |
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "The tag $GITHUB_REF_NAME is not a Stack version such as v0.10.0." >&2; exit 1
+          fi
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Confirm both Go modules pin the same Go toolchain
+        shell: bash
+        run: |
+          outside_tc=$(awk '$1 == "toolchain" {print $2}' set_up_outside_services/go.mod)
+          single_tc=$(awk '$1 == "toolchain" {print $2}' set_up_single_server/go.mod)
+          test "$(go env GOVERSION)" = "$outside_tc"
+          test "$outside_tc" = "$single_tc"
+      - name: Confirm both templates match the tag version
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          multi_v=$(sed -n 's/^stack_version: *"\?\([^"]*\)"\?$/\1/p' skills/monkeymaxxing-stack/systems_repository_template/monkeymaxxing_stack_checklist.yml)
+          one_v=$(sed -n 's/^stack_version: *"\?\([^"]*\)"\?$/\1/p' skills/monkeymaxxing-stack/one_server/systems_repository_template/monkeymaxxing_stack_checklist.yml)
+          test "$multi_v" = "$RELEASE_VERSION"
+          test "$one_v" = "$RELEASE_VERSION"
+      - name: Build all five archives and compare with both templates' pins
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set_up_outside_services/build_release_archive.sh "$RELEASE_VERSION" "$RUNNER_TEMP/release"
+          set_up_single_server/build_release_archives.sh "$RELEASE_VERSION" "$RUNNER_TEMP/release"
+          if ! git diff --exit-code -- \
+            skills/monkeymaxxing-stack/systems_repository_template/mmx_project_settings.yml \
+            skills/monkeymaxxing-stack/one_server/systems_repository_template/mmx_project_settings.yml; then
+            echo "One or more archive SHA-256 pins differ from the tagged commit. Rebuild the release commit's archives and commit their pins before tagging." >&2
+            exit 1
+          fi
+          cd "$RUNNER_TEMP/release"
+          archives=( *.tar.gz )
+          if [ "${#archives[@]}" -ne 5 ]; then
+            echo "Expected 5 release archives, found ${#archives[@]}: ${archives[*]}" >&2
+            exit 1
+          fi
+          sha256sum -- *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - name: Attest all five release archives
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
+        with:
+          subject-path: ${{ runner.temp }}/release/*.tar.gz
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release/"*.tar.gz "$RUNNER_TEMP/release/SHA256SUMS" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Monkeymaxxing Stack $GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,8 @@
+# Managed by MMX from the systems repository (roles/util_server). Git's
+# settings for the triage agent's user on util01. MMHotline makes the agent's
+# copy of the systems repository for each run; the agent's commits there carry
+# this name. The address ends in .invalid, a name that no mailbox can have:
+# it only names the commits.
+[user]
+	name = util01, the triage agent
+	email = mmhotline-triage-agent@util01.invalid

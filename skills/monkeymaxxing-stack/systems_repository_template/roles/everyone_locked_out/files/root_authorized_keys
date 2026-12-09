@@ -1,0 +1,11 @@
+{{- $kept := .inputs.everyone_locked_out_except_key_server -}}
+{{- if $kept -}}
+{{- if not (has $kept .inputs.inventory_groups.key_servers) }}{{ fail "everyone_locked_out_except_key_server must name a node in key_servers. Nothing changed." }}{{ end -}}
+{{- $key_server := index .inputs.inventory_nodes $kept -}}
+{{- if not (hasKey $key_server.vars "production_ssh_public_key") }}{{ fail "The key server that keeps access needs vars.production_ssh_public_key in inventories/servers.yml. Nothing changed." }}{{ end -}}
+{{- if not (has $key_server.vars.production_ssh_public_key .inputs.root_ssh_public_keys) }}{{ fail "The production_ssh_public_key of the key server that keeps access must also appear in root_ssh_public_keys. Nothing changed." }}{{ end -}}
+from="{{ $key_server.vars.private_ip }}" {{ $key_server.vars.production_ssh_public_key }}
+{{ else -}}
+{{ range .inputs.root_ssh_public_keys }}{{ . }}
+{{ end -}}
+{{ end -}}

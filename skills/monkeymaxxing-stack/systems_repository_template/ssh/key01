@@ -1,0 +1,10 @@
+# This file belongs to key01. A second key server gets its own HostKeyAlias.
+Host *
+  HostKeyAlias key01
+  User root
+  IdentityFile /root/.ssh/key_server_self_management_key
+  IdentityAgent none
+  IdentitiesOnly yes
+  ForwardAgent no
+  UserKnownHostsFile ssh/known_hosts
+  StrictHostKeyChecking yes

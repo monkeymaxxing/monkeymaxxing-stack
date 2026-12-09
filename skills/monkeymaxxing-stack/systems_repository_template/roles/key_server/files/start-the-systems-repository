@@ -1,0 +1,250 @@
+#!/usr/bin/python3
+"""Start the systems repository on this key server, as root, at the bootstrap.
+
+The key server playbook runs it before the lock (roles/key_server/main.yml,
+start_the_systems_repository), after the bootstrap copied the systems
+repository from the laptop into the coding agent's checkout,
+/home/coding-agent/systems_repository. Nobody types anything:
+
+1. writes this key server's production public key, which the key server role made, into
+   root_ssh_public_keys and the key server's production_ssh_public_key, so the
+   servers will let this key server in;
+2. makes the vault passphrase, /etc/key-server/vault-passphrase
+   (root:servers-mmx 0640), which the buttons read and nobody sees;
+3. makes the vault, secrets_vault.age, which holds its own passphrase as
+   mmx_vault_passphrase, so util01 opens it for its runs;
+4. makes the checkout a Git repository on main and makes the first commit.
+
+It pushes nothing, and the checkout gets no origin: until util01 exists,
+this checkout is the team's main copy of the systems repository. Once
+util01 runs, the coding agent pushes main to the main copy on util01 and
+makes that origin (initial_setup/07_install_everything_on_the_production_servers.md).
+A rerun skips each step that is done, and does nothing once the first
+commit exists. Exit codes: 0 nothing to do, 2 changed, 1 stopped.
+--dryrun says what it would do and changes nothing.
+
+It starts a new team's repository only. It builds nothing for a key server that
+joins a team's existing repository, such as a new member's key server or a rebuilt
+key server: when the checkout already has commits but the vault passphrase file is
+missing, it stops and says the passphrase must come from the recovery bundle.
+"""
+import base64
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+
+REPOSITORY = Path('/home/coding-agent/systems_repository')
+PUBLIC_KEY = Path('/etc/key-server/production_key.pub')
+VAULT_PASSPHRASE = Path('/etc/key-server/vault-passphrase')
+SERVER_PSK = Path('/etc/key-server/wireguard-server-psk')
+LAPTOP_PSKS = Path('/etc/key-server/wireguard-laptop-psks.json')
+MMX = '/usr/local/bin/mmx'
+VAULT = 'secrets_vault.age'
+# The coding agent's Git, as its SSH logins get it from sshd (sshd.conf):
+# the relay socket reaches the servers and the main copy with the
+# production key.
+CODING_AGENT_ENVIRONMENT = {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': '/home/coding-agent', 'LANG': 'C.UTF-8',
+                            'SSH_AUTH_SOCK': '/run/key-server-ssh-agent/socket',
+                            'GIT_CONFIG_SYSTEM': '/etc/key-server/coding-agent-gitconfig'}
+CODING_AGENT_GIT = ['/usr/sbin/runuser', '-u', 'coding-agent', '--', 'git', '-c', 'core.hooksPath=/dev/null']
+
+
+class Stop(Exception):
+    """A reason to stop. A rerun skips what is done."""
+
+
+def say(text=''):
+    print(text, flush=True)
+
+
+def git(*arguments, check=True):
+    """Git as coding-agent in its checkout, with hooks off and no terminal:
+    standard input is /dev/null, and a new session has no controlling
+    terminal, as in the key server review's as_the_coding_agent, which says why."""
+    result = subprocess.run([*CODING_AGENT_GIT, *arguments], cwd=REPOSITORY, text=True, capture_output=True,
+                            stdin=subprocess.DEVNULL, start_new_session=True, env=CODING_AGENT_ENVIRONMENT)
+    if check and result.returncode:
+        raise Stop('git %s failed: %s' % (' '.join(arguments), (result.stderr or result.stdout).strip()))
+    return result
+
+
+def key_line(key_server, person):
+    """This key server's production public key, as the settings record it."""
+    parts = PUBLIC_KEY.read_text().split()
+    if len(parts) < 2:
+        raise Stop('%s holds no public key. The key server role makes it; run the bootstrap again.' % PUBLIC_KEY)
+    return '%s %s %s on %s' % (parts[0], parts[1], person, key_server)
+
+
+def set_root_ssh_public_keys(text, line, key_server):
+    """Puts this key server's key into root_ssh_public_keys in the project
+    settings, in place of an earlier key of this key server, keeping every other
+    key server's key and util01's."""
+    match = re.search(r'(?m)^(  root_ssh_public_keys:)[ \t]*(\[\])?[ \t]*\n((?:    - .*\n|[ \t]*#.*\n)*)', text)
+    if not match:
+        raise Stop('mmx_project_settings.yml has no root_ssh_public_keys list under vars.')
+    keys = [item[len('    - '):] for item in match.group(3).splitlines() if item.startswith('    - ')]
+    comments = [item for item in match.group(3).splitlines() if not item.startswith('    - ')]
+    kept = [key for key in keys if key.split()[:2] != line.split()[:2] and not key.endswith(' on ' + key_server)]
+    block = match.group(1) + '\n' + ''.join(item + '\n' for item in comments) + ''.join('    - %s\n' % key for key in [line, *kept])
+    return text[:match.start()] + block + text[match.end():]
+
+
+def set_key_server_production_key(text, line, key_server):
+    """Sets nodes.KEY_SERVER.vars.production_ssh_public_key in the inventory."""
+    node = re.search(r'(?m)^  %s:[ \t]*\n' % re.escape(key_server), text)
+    if not node:
+        raise Stop('inventories/servers.yml has no node %s. The laptop setup names this key server there.' % key_server)
+    end = re.compile(r'(?m)^  \S').search(text, node.end())
+    end = end.start() if end else len(text)
+    field = re.compile(r'(?m)^(\s+production_ssh_public_key:)[ \t]*.*$').search(text, node.end(), end)
+    if not field:
+        raise Stop('nodes.%s.vars in inventories/servers.yml has no production_ssh_public_key line.' % key_server)
+    return text[:field.start()] + field.group(1) + ' ' + line + text[field.end():]
+
+
+def write_the_vault_passphrase():
+    """A random passphrase, readable by root and the buttons' servers-mmx
+    group only. O_EXCL: an existing passphrase is never replaced."""
+    import grp
+    descriptor = os.open(VAULT_PASSPHRASE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, 'w') as out:
+        out.write(base64.b64encode(secrets.token_bytes(32)).decode() + '\n')
+    os.chown(VAULT_PASSPHRASE, 0, grp.getgrnam('servers-mmx').gr_gid)
+    VAULT_PASSPHRASE.chmod(0o640)
+
+
+def vault_keys():
+    listed = subprocess.run([MMX, 'secrets', 'list-keys'], cwd=REPOSITORY, text=True, capture_output=True,
+                            env={**os.environ, 'MMX_VAULT_PASSWORD_FILE': str(VAULT_PASSPHRASE)})
+    return listed.stdout.split() if listed.returncode == 0 else []
+
+
+def started():
+    return (REPOSITORY/'.git').exists() and git('rev-parse', '--verify', '--quiet', 'HEAD', check=False).returncode == 0
+
+
+def write_root_secret(path, value):
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, 'w') as out:
+        out.write(value + '\n')
+    os.chmod(path, 0o600)
+
+
+def generate_wireguard_psk():
+    while True:
+        raw = secrets.token_bytes(32)
+        if any(raw):
+            return base64.b64encode(raw).decode()
+
+
+def set_vault_key(key, value):
+    saved = subprocess.run([MMX, 'secrets', 'set', key], cwd=REPOSITORY, text=True,
+                           input=value, capture_output=True,
+                           env={**os.environ, 'MMX_VAULT_PASSWORD_FILE': str(VAULT_PASSPHRASE)})
+    if saved.returncode:
+        raise Stop('mmx secrets set %s failed: %s' % (key, (saved.stderr or saved.stdout).strip()))
+
+
+def sync_server_psk_from_vault():
+    """On a key server joining an existing repository (rebuild or new member), once
+    the vault passphrase is installed, extract wireguard_preshared_key into
+    SERVER_PSK if missing so update-this-key-servers-wireguard-peers can connect."""
+    if SERVER_PSK.exists() or not (REPOSITORY/VAULT).exists():
+        return False
+    if 'wireguard_preshared_key' not in vault_keys():
+        return False
+    read = subprocess.run([MMX, 'secrets', 'pipe-to', 'wireguard_preshared_key', '--', 'cat'],
+                          cwd=REPOSITORY, text=True, capture_output=True,
+                          env={**os.environ, 'MMX_VAULT_PASSWORD_FILE': str(VAULT_PASSPHRASE)})
+    if read.returncode:
+        raise Stop('mmx secrets pipe-to wireguard_preshared_key failed: %s' % (read.stderr or read.stdout).strip())
+    psk = read.stdout.strip()
+    if psk:
+        write_root_secret(SERVER_PSK, psk)
+        say('Installed %s from %s.' % (SERVER_PSK, VAULT))
+        return True
+    return False
+
+
+def main(arguments):
+    if arguments not in ([], ['--dryrun']):
+        raise Stop('Usage: start-the-systems-repository [--dryrun]')
+    dryrun = arguments == ['--dryrun']
+    if os.geteuid() != 0:
+        raise Stop('start-the-systems-repository runs as root, from the key server playbook.')
+    key_server, person = os.environ.get('KEY_SERVER', ''), os.environ.get('PERSON', '')
+    if not key_server or not person:
+        raise Stop('KEY_SERVER and PERSON must be set, as the key server playbook sets them.')
+    if not (REPOSITORY/'mmx_project_settings.yml').is_file():
+        raise Stop('%s holds no systems repository. The bootstrap copies it there from the laptop before the key server playbook runs.'
+                   % REPOSITORY)
+    if started():
+        if not VAULT_PASSPHRASE.exists():
+            raise Stop('%s has commits, but %s is missing. A key server that joins a team\'s repository gets the team\'s vault '
+                       'passphrase from the recovery bundle.' % (REPOSITORY, VAULT_PASSPHRASE))
+        if not dryrun and sync_server_psk_from_vault():
+            return 2
+        return 0
+    if dryrun:
+        say('would start the systems repository in %s: the production key into the settings, the vault passphrase, '
+            'the vault, and the first commit' % REPOSITORY)
+        return 2
+    import yaml  # python3-yaml, which the key server role installs
+
+    line = key_line(key_server, person)
+    for name, change in [('mmx_project_settings.yml', lambda text: set_root_ssh_public_keys(text, line, key_server)),
+                         ('inventories/servers.yml', lambda text: set_key_server_production_key(text, line, key_server))]:
+        path = REPOSITORY/name
+        text = path.read_text()
+        if change(text) != text:
+            path.write_text(change(text))
+            say('Wrote this key server\'s production key into %s.' % name)
+    written = yaml.safe_load((REPOSITORY/'inventories/servers.yml').read_text())['nodes'][key_server]['vars']
+    root_keys = yaml.safe_load((REPOSITORY/'mmx_project_settings.yml').read_text())['vars'].get('root_ssh_public_keys') or []
+    if written.get('production_ssh_public_key') != line or line not in root_keys:
+        raise Stop('The production key did not land where the settings read it. Check both files.')
+
+    if not VAULT_PASSPHRASE.exists():
+        write_the_vault_passphrase()
+        say('Made the vault passphrase, %s, readable by root and the buttons only.' % VAULT_PASSPHRASE)
+    existing = set(vault_keys()) if (REPOSITORY/VAULT).exists() else set()
+    if 'mmx_vault_passphrase' not in existing:
+        set_vault_key('mmx_vault_passphrase', VAULT_PASSPHRASE.read_text().strip())
+        say('Made the vault, %s, which holds its own passphrase as mmx_vault_passphrase.' % VAULT)
+    if 'wireguard_preshared_key' not in existing:
+        psk = SERVER_PSK.read_text().strip() if SERVER_PSK.exists() else generate_wireguard_psk()
+        if not SERVER_PSK.exists():
+            write_root_secret(SERVER_PSK, psk)
+        set_vault_key('wireguard_preshared_key', psk)
+        say('Made the server WireGuard preshared key, saved in %s and %s.' % (SERVER_PSK, VAULT))
+    elif not SERVER_PSK.exists():
+        sync_server_psk_from_vault()
+    if 'key_server_laptop_wireguard_preshared_keys' not in existing and LAPTOP_PSKS.is_file():
+        laptop_psks_text = LAPTOP_PSKS.read_text().strip()
+        if laptop_psks_text and laptop_psks_text != '{}':
+            set_vault_key('key_server_laptop_wireguard_preshared_keys', laptop_psks_text)
+            say('Saved this key server\'s laptop WireGuard preshared keys in %s.' % VAULT)
+    # Root wrote the vault and the settings; the checkout stays the coding agent's.
+    subprocess.run(['chown', '-R', '--no-dereference', 'coding-agent:coding-agent', '--', str(REPOSITORY)], check=True)
+
+    if not (REPOSITORY/'.git').exists():
+        git('init', '--quiet', '-b', 'main')
+    for key, value in [('user.name', 'coding-agent on %s' % key_server), ('user.email', 'coding-agent@%s' % key_server)]:
+        git('config', key, value)
+    git('add', '--all')
+    git('commit', '--quiet', '-m', 'Start the systems repository on %s' % key_server)
+    say('Made the first commit, %s. This checkout is the team\'s main copy '
+        'until util01 exists.' % git('rev-parse', '--short', 'HEAD').stdout.strip())
+    return 2
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Stop as stop:
+        print('Stopped: %s' % stop, file=sys.stderr)
+        sys.exit(1)
