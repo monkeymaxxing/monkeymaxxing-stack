@@ -388,7 +388,7 @@ const bundleDigestFileInfo = "bundle_sha256"
 // signInToTheBackupBucket signs in to Backblaze with a write key on the
 // production backup bucket and finds the bucket.
 func (e *environment) signInToTheBackupBucket(settings systemSettings, keyID, applicationKey string) (*backupBucket, error) {
-	client, err := authorizeB2(e.b2AuthorizeURL, keyID, applicationKey)
+	client, err := authorizeB2(e.client(), e.b2AuthorizeURL, keyID, applicationKey)
 	if err != nil {
 		return nil, err
 	}

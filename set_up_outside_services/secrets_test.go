@@ -97,6 +97,7 @@ func (h *harness) answerSecrets(hidden, visible []string) *[]string {
 }
 
 func TestSecretsSkipsSavedKeysMakesRandomOnesAndPushesASignedCommit(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	h.vault.referenced = templateKeys
 	h.vault.values["pushover_application_token"] = "saved-before"
@@ -180,6 +181,7 @@ func TestSecretsSkipsSavedKeysMakesRandomOnesAndPushesASignedCommit(t *testing.T
 }
 
 func TestSecretsRefusesARepositoryWithOtherChangesBeforeAsking(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = templateKeys
 	h.secretsRepository()
@@ -195,6 +197,7 @@ func TestSecretsRefusesARepositoryWithOtherChangesBeforeAsking(t *testing.T) {
 }
 
 func TestSecretsPullsTheTeamsMainBeforeItCommits(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = []string{"pg_auto_failover_replication_password"}
 	run, origin := h.secretsRepository()
@@ -214,6 +217,7 @@ func TestSecretsPullsTheTeamsMainBeforeItCommits(t *testing.T) {
 }
 
 func TestSecretsPushesAVaultChangeAnEarlierRunLeftAndRefusesUnpushedCommits(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = nil
 	run, origin := h.secretsRepository()
@@ -234,6 +238,7 @@ func TestSecretsPushesAVaultChangeAnEarlierRunLeftAndRefusesUnpushedCommits(t *t
 }
 
 func TestSecretsReplaceEntersOneSavedKeyAgain(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = templateKeys
 	for _, key := range templateKeys {
@@ -253,6 +258,7 @@ func TestSecretsReplaceEntersOneSavedKeyAgain(t *testing.T) {
 }
 
 func TestSecretsLeavesATypedKeyForLaterOnEnter(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = []string{"pushover_application_token", "pg_auto_failover_replication_password"}
 	run, origin := h.secretsRepository()
@@ -290,6 +296,7 @@ func TestSecretsLeavesATypedKeyForLaterOnEnter(t *testing.T) {
 }
 
 func TestSecretsSignedProviderSkipsOnlyOnFirstEmptyAnswer(t *testing.T) {
+	t.Parallel()
 	// Pressing Enter at the first OVHcloud prompt leaves util01_provider_api_token for later.
 	h := newHarness(t, false, false)
 	standIn := newOVHStandIn(t)
@@ -332,6 +339,7 @@ func TestSecretsSignedProviderSkipsOnlyOnFirstEmptyAnswer(t *testing.T) {
 }
 
 func TestSecretsRebasesAndPushesWhenOriginAdvancesDuringPrompts(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = []string{"pushover_application_token"}
 	run, origin := h.secretsRepository()
@@ -356,6 +364,7 @@ func TestSecretsRebasesAndPushesWhenOriginAdvancesDuringPrompts(t *testing.T) {
 }
 
 func TestSecretsReportsReconcileAdviceWhenVaultRebaseConflicts(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = []string{"pushover_application_token"}
 	run, origin := h.secretsRepository()
@@ -387,6 +396,7 @@ func TestSecretsReportsReconcileAdviceWhenVaultRebaseConflicts(t *testing.T) {
 }
 
 func TestCloudflareLeavesTheStatusPageWhileTheDomainIsPending(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, true)
 	h.cloudflare.ZoneStatus = "pending"
 	ranStatusPage := false
@@ -420,6 +430,7 @@ func TestCloudflareLeavesTheStatusPageWhileTheDomainIsPending(t *testing.T) {
 }
 
 func TestCloudflareMakesStagingsServiceTokenOnceIntoTheTokenFile(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatalf("cloudflare: %v\n%s", err, h.out)
@@ -481,6 +492,7 @@ func (h *harness) consolePasswordRun(arguments ...string) ([]string, string, err
 }
 
 func TestSecretsReplacesTheConsolePasswordAndSavesOnlyItsHash(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = []string{"shared_root_console_password_hash"}
 	// At the setup, lock-the-key-server makes it in the person's own window, so
@@ -542,6 +554,7 @@ func TestSecretsReplacesTheConsolePasswordAndSavesOnlyItsHash(t *testing.T) {
 }
 
 func TestSecretsAsksWhichTriageCredentialTypeAndGivesEachTypesSource(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct{ answer, credentialType, source, otherSource string }{
 		{"key", "api_key", "https://console.anthropic.com/settings/keys", "claude setup-token"},
 		{"subscription", "subscription_token", "claude setup-token", "console.anthropic.com"},
@@ -571,6 +584,7 @@ func TestSecretsAsksWhichTriageCredentialTypeAndGivesEachTypesSource(t *testing.
 // Before util01 exists the key server's checkout has no origin: it is the team's
 // main copy, so the vault is committed there, signed, and nothing is pushed.
 func TestSecretsCommitsInTheCheckoutWhileItIsTheMainCopy(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = []string{"pg_auto_failover_replication_password"}
 	run, _ := h.secretsRepository()
@@ -590,6 +604,7 @@ func TestSecretsCommitsInTheCheckoutWhileItIsTheMainCopy(t *testing.T) {
 // secrets --replace KEY makes that key again and asks for nothing else,
 // even while the vault lacks other keys, such as before chapter 8.
 func TestSecretsReplaceAsksForNothingElse(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.referenced = templateKeys
 	for _, key := range templateKeys {

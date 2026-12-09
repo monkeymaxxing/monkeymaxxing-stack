@@ -99,6 +99,8 @@ func (h *remakeHarness) bundleValue(key string) string {
 }
 
 func (h *remakeHarness) lockedCopies() int {
+	h.b2.Lock()
+	defer h.b2.Unlock()
 	copies := 0
 	for _, file := range h.b2.Files {
 		if strings.HasPrefix(file.Name, "recovery_bundle/") && file.Mode == "compliance" {
@@ -135,6 +137,7 @@ func (h *remakeHarness) requireNothingChanged() {
 // copied into the locked backup bucket, the vault is unchanged, and no
 // secret shows on the screen.
 func TestANewRecoveryBundleOpensWithTheNewPassphraseAndHoldsEveryItem(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	if err := runMakeANewRecoveryBundle(h.e); err != nil {
 		t.Fatalf("make-a-new-recovery-bundle: %v\n%s", err, h.out)
@@ -207,6 +210,7 @@ func TestANewRecoveryBundleOpensWithTheNewPassphraseAndHoldsEveryItem(t *testing
 // a new bundle names itself on the passphrase screen, in the bundle, in the
 // results file and in the commit, so a rebuild gives back key02.
 func TestANewRecoveryBundleNamesTheKeyServerItCovers(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	if got := h.bundleValue(bundleKeyServerName); got != "key01" {
 		t.Errorf("the lock's bundle names %q, want key01", got)
@@ -236,6 +240,7 @@ func TestANewRecoveryBundleNamesTheKeyServerItCovers(t *testing.T) {
 // more; a second wrong one stops the run before the passphrase screen, with
 // the rotation named, and changes nothing.
 func TestAWrongConsolePasswordTwiceChangesNothing(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	asked := 0
 	lockPrompt := h.e.prompt
@@ -263,6 +268,7 @@ func TestAWrongConsolePasswordTwiceChangesNothing(t *testing.T) {
 // whose lock-the-key-server finished but whose lock stage has not run is refused,
 // with lock-the-key-server named, before any screen.
 func TestANewRecoveryBundleWaitsForTheLock(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	h.e.keyServerIsLocked = func() bool { return false }
 	err := runMakeANewRecoveryBundle(h.e)
@@ -278,6 +284,7 @@ func TestANewRecoveryBundleWaitsForTheLock(t *testing.T) {
 // A rebuilt key server, or a teammate's, is locked by the lock stage alone and
 // never ran lock-the-key-server: it makes a new bundle too.
 func TestANewRecoveryBundleOnARebuiltKeyServer(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	if err := h.e.updateResults(func(r *setupResults) { *r = setupResults{} }); err != nil {
 		t.Fatal(err)
@@ -293,6 +300,7 @@ func TestANewRecoveryBundleOnARebuiltKeyServer(t *testing.T) {
 // A missing input stops the run before its first screen, and changes
 // nothing.
 func TestANewRecoveryBundleChecksEveryInputBeforeAScreen(t *testing.T) {
+	t.Parallel()
 	for _, stop := range []struct {
 		name, want string
 		cause      func(h *remakeHarness)
@@ -366,6 +374,7 @@ func (h *remakeHarness) requireTheRerunFinishes(copies int) {
 // run changes nothing live and keeps the bundle, and the rerun copies that
 // same bundle, with no new passphrase.
 func TestARefusedUploadKeepsTheBundleForTheRerun(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	h.b2.Failures["b2_upload_file"] = "malformed"
 	err := runMakeANewRecoveryBundle(h.e)
@@ -382,6 +391,7 @@ func TestARefusedUploadKeepsTheBundleForTheRerun(t *testing.T) {
 // Backblaze keeps the upload but its answer never arrives: the rerun finds
 // that copy by its name and SHA-256 and makes no second one.
 func TestAnUploadWhoseAnswerIsLostIsNotMadeTwice(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	h.b2.Failures["b2_upload_file"] = "drop"
 	if err := runMakeANewRecoveryBundle(h.e); err == nil {
@@ -401,6 +411,7 @@ func TestAnUploadWhoseAnswerIsLostIsNotMadeTwice(t *testing.T) {
 // finishes that bundle: no new screen, no second upload, and the phone's
 // codes are the uploaded bundle's.
 func TestAStopAfterTheUploadFinishesOnTheRerun(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	failedOnce := false
 	h.e.replaceEmergencyCodes = func(codes string) error {
@@ -425,6 +436,7 @@ func TestAStopAfterTheUploadFinishesOnTheRerun(t *testing.T) {
 // without giving the phone code the codes again, so a code the person used
 // meanwhile stays used.
 func TestAFailedPushFinishesOnTheRerunWithoutGivingTheCodesAgain(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	origin := h.origin
 	h.e.replaceEmergencyCodes = func(codes string) error {
@@ -447,6 +459,7 @@ func TestAFailedPushFinishesOnTheRerunWithoutGivingTheCodesAgain(t *testing.T) {
 // the phone code itself, sees only the bundle's codes there, and does not
 // give them again, so the used code stays used.
 func TestAStopRightAfterTheSwapNeverRevivesAUsedCode(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	h.e.replaceEmergencyCodes = func(codes string) error {
 		h.e.replaceEmergencyCodes = h.swapTheCodes
@@ -469,6 +482,7 @@ func TestAStopRightAfterTheSwapNeverRevivesAUsedCode(t *testing.T) {
 // A teammate pushes to main while the person is at the screens: the
 // publish lands on top of the teammate's commit.
 func TestATeammatesPushDuringTheScreensIsKept(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	remakePrompt := h.e.prompt
 	pushed := false
@@ -495,6 +509,7 @@ func TestATeammatesPushDuringTheScreensIsKept(t *testing.T) {
 // Two runs at once would share one folder, so the second is refused before
 // it changes anything.
 func TestANewRecoveryBundleOneRunAtATime(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	release, err := h.e.oneRunAtATime()
 	if err != nil {
@@ -514,6 +529,7 @@ func TestANewRecoveryBundleOneRunAtATime(t *testing.T) {
 // teammate pushed is in the bundle's check, so this key server, without staging's
 // Access token, is refused.
 func TestANewRecoveryBundleReadsTheSettingsAfterThePull(t *testing.T) {
+	t.Parallel()
 	h := newRemakeHarness(t)
 	teammate := t.TempDir()
 	h.git(teammate, "clone", "--quiet", h.origin, ".")
@@ -552,6 +568,7 @@ func TestCtrlCRemovesTheNewPassphrase(t *testing.T) {
 }
 
 func TestCtrlCRemovesTheNewPassphraseFromAScreen(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("mmx"); err != nil {
 		t.Skip("needs mmx on PATH")
 	}

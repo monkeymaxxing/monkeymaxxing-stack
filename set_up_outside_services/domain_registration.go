@@ -32,7 +32,7 @@ func lookUpRegistration(e *environment, domain string) registration {
 	var bootstrap struct {
 		Services [][][]string `json:"services"`
 	}
-	if _, err := doJSON("IANA", "the RDAP bootstrap file", http.MethodGet, e.rdapBootstrapURL, nil, nil, &bootstrap, readNoError); err != nil {
+	if _, err := doJSON(e.client(), "IANA", "the RDAP bootstrap file", http.MethodGet, e.rdapBootstrapURL, nil, nil, &bootstrap, readNoError); err != nil {
 		return found
 	}
 	topLevel := domain[strings.LastIndex(domain, ".")+1:]
@@ -54,7 +54,7 @@ func lookUpRegistration(e *environment, domain string) registration {
 			VCardArray []any    `json:"vcardArray"`
 		} `json:"entities"`
 	}
-	if _, err := doJSON("The registry", "an RDAP lookup", http.MethodGet, strings.TrimSuffix(server, "/")+"/domain/"+url.PathEscape(domain), nil, nil, &answer, readNoError); err != nil {
+	if _, err := doJSON(e.client(), "The registry", "an RDAP lookup", http.MethodGet, strings.TrimSuffix(server, "/")+"/domain/"+url.PathEscape(domain), nil, nil, &answer, readNoError); err != nil {
 		return found
 	}
 	if answer.SecureDNS != nil {

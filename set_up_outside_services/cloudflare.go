@@ -22,6 +22,7 @@ import (
 const cloudflareAPIURL = "https://api.cloudflare.com/client/v4"
 
 type cloudflareClient struct {
+	client    *http.Client
 	baseURL   string
 	token     string
 	accountID string
@@ -52,7 +53,7 @@ func (c *cloudflareClient) call(method, path string, body, result any) error {
 		Result json.RawMessage `json:"result"`
 	}
 	name := method + " " + strings.SplitN(path, "?", 2)[0]
-	_, err := doJSON("Cloudflare", name+" from "+c.who, method, c.baseURL+path, map[string]string{"Authorization": "Bearer " + c.token}, body, &envelope, readCloudflareError)
+	_, err := doJSON(c.client, "Cloudflare", name+" from "+c.who, method, c.baseURL+path, map[string]string{"Authorization": "Bearer " + c.token}, body, &envelope, readCloudflareError)
 	if err != nil {
 		return err
 	}
@@ -885,7 +886,7 @@ func (e *environment) askForTheLinkToken(settings systemSettings, accountID stri
 	if err := checkTokenValue("link token", value); err != nil {
 		return nil, err
 	}
-	link := &cloudflareClient{baseURL: e.cloudflareAPIURL, token: value, accountID: accountID, who: "the link token"}
+	link := &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: value, accountID: accountID, who: "the link token"}
 	if accountID == "" {
 		if link.accountID, err = findTheLinkTokensAccount(link); err != nil {
 			return nil, err
@@ -1068,7 +1069,7 @@ func (e *environment) ensureKeyServerToken(link *cloudflareClient, settings syst
 	held := tokenFileValue(path, keyServerTokenVariable)
 	heldID := ""
 	if held != "" {
-		heldClient := &cloudflareClient{baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your token file's Cloudflare token"}
+		heldClient := &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your token file's Cloudflare token"}
 		heldID, _ = heldClient.verifyAccountToken()
 	}
 	token, made, err := e.ensurePersonsToken(link, plan, ids, heldID, e.replaceKeys[keyServerTokenVariable], func(token cloudflareToken) error {
@@ -1093,11 +1094,11 @@ func (e *environment) ensureKeyServerToken(link *cloudflareClient, settings syst
 			return nil, fmt.Errorf("updating the rights of your key server's token %q (ID %s) failed: %v. It still works with its earlier rights; run this command again", plan.TokenName, token.ID, err)
 		}
 		e.say("  Your key server's token %q (ID %s) is in your token file and the API proxy already. Updated its rights to: %s. Its value stays the same.", plan.TokenName, token.ID, describePolicies(plan.Policies))
-		return &cloudflareClient{baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your key server's Cloudflare token"}, nil
+		return &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your key server's Cloudflare token"}, nil
 	}
 	if !made {
 		e.say("  Your key server's token %q (ID %s) is in your token file and the API proxy already. Unchanged.", plan.TokenName, token.ID)
-		return &cloudflareClient{baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your key server's Cloudflare token"}, nil
+		return &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your key server's Cloudflare token"}, nil
 	}
 	e.say("  Made your key server's token %q (ID %s): %s.", plan.TokenName, token.ID, describePolicies(plan.Policies))
 	e.say("  Saved it in the API proxy and in %s as %s.", path, keyServerTokenVariable)
@@ -1105,7 +1106,7 @@ func (e *environment) ensureKeyServerToken(link *cloudflareClient, settings syst
 		e.say("  Your token file held an earlier Cloudflare token that is not an account token of account %s, such as a token you made yourself.", accountID)
 		e.say("  This command cannot delete it. Delete it on your profile's API Tokens page if it is yours: https://dash.cloudflare.com/profile/api-tokens")
 	}
-	return &cloudflareClient{baseURL: e.cloudflareAPIURL, token: token.Value, accountID: accountID, who: "your key server's Cloudflare token"}, nil
+	return &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: token.Value, accountID: accountID, who: "your key server's Cloudflare token"}, nil
 }
 
 // ensureStatusPagePostingKey makes the person's own R2 key for the status
@@ -1388,7 +1389,7 @@ func (e *environment) withShortLivedToken(link *cloudflareClient, plan cloudflar
 		e.say("  Deleted the short-lived token %q at Cloudflare.", plan.TokenName)
 	}()
 	e.say("  Made the short-lived token %q (ID %s): %s.", plan.TokenName, short.ID, describePolicies(plan.Policies))
-	return job(&cloudflareClient{baseURL: e.cloudflareAPIURL, token: short.Value, accountID: link.accountID, who: who})
+	return job(&cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: short.Value, accountID: link.accountID, who: who})
 }
 
 // addAccessLoginMethodsAndStagingToken is ensureAccess's work with the

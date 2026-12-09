@@ -30,6 +30,7 @@ import (
 // Transferring Payload in a Single Chunk (AWS Signature Version 4)",
 // fetched 2026-11-12: its credentials, request and signature.
 func TestAWSSignatureMatchesAWSsPublishedExample(t *testing.T) {
+	t.Parallel()
 	request, _ := http.NewRequest(http.MethodGet, "https://examplebucket.s3.amazonaws.com/test.txt", nil)
 	request.Header.Set("Range", "bytes=0-9")
 	request.Header.Set("X-Amz-Content-Sha256", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
@@ -101,6 +102,7 @@ func newAWSStandIn(t *testing.T) *awsStandIn {
 }
 
 func TestAPIProxySignsForAWSWithTheRegionAndServiceOfItsAddress(t *testing.T) {
+	t.Parallel()
 	standIn := newAWSStandIn(t)
 	credential := signingCredential{Authentication: "aws_signed_requests", APIAddress: awsAPIAddress, Token: awsToken}
 	proxy, err := newAPIProxy(credential, signingAPIAddresses, clientThatReaches(standIn.server))
@@ -137,6 +139,7 @@ func TestAPIProxySignsForAWSWithTheRegionAndServiceOfItsAddress(t *testing.T) {
 }
 
 func TestAWSCredentialGoesOnlyToEC2(t *testing.T) {
+	t.Parallel()
 	for _, address := range []string{"https://ec2.eu-north-1.amazonaws.com.example.com/", "https://s3.eu-north-1.amazonaws.com/",
 		"http://ec2.eu-north-1.amazonaws.com/", "https://ec2.eu-north-1.amazonaws.com/other/"} {
 		_, err := newAPIProxy(signingCredential{"aws_signed_requests", address, awsToken}, signingAPIAddresses, &http.Client{})
@@ -154,11 +157,12 @@ func useSigningProvider(h *harness, authentication, apiAddress string, client *h
 	text = []byte(strings.Replace(string(text), "key_server_provider_api_authentication: token_in_a_header", "key_server_provider_api_authentication: "+authentication, 1))
 	writeFile(h.t, path, string(text))
 	h.e.signingAPIAddresses = signingAPIAddresses
-	httpClient = client
+	h.e.httpClient = client
 	h.commitAll("Use " + authentication)
 }
 
 func TestPersonalTokenForAWSTakesTwoValuesAndChecksThemSigned(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	standIn := newAWSStandIn(t)
 	useSigningProvider(h, "aws_signed_requests", awsAPIAddress, clientThatReaches(standIn.server))
@@ -271,6 +275,7 @@ func googleToken(keyFile []byte) string {
 }
 
 func TestAPIProxyMakesGoogleAccessTokensAndKeepsThemUntilTheyExpire(t *testing.T) {
+	t.Parallel()
 	standIn, keyFile := newGoogleStandIn(t)
 	credential := signingCredential{Authentication: "google_cloud_service_account_tokens", APIAddress: "https://compute.googleapis.com/compute/v1/", Token: googleToken(keyFile)}
 	proxy, err := newAPIProxy(credential, signingAPIAddresses, clientThatReaches(standIn.server))
@@ -307,6 +312,7 @@ func TestAPIProxyMakesGoogleAccessTokensAndKeepsThemUntilTheyExpire(t *testing.T
 }
 
 func TestGoogleKeyFileIsChecked(t *testing.T) {
+	t.Parallel()
 	_, keyFile := newGoogleStandIn(t)
 	for _, c := range []struct{ name, token, want string }{
 		{"not base64", "{not base64}", "not a key file's text in base64"},
@@ -321,6 +327,7 @@ func TestGoogleKeyFileIsChecked(t *testing.T) {
 }
 
 func TestPersonalTokenForGoogleCloudTakesThePastedKeyFile(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	standIn, keyFile := newGoogleStandIn(t)
 	useSigningProvider(h, "google_cloud_service_account_tokens", "https://compute.googleapis.com/compute/v1/", clientThatReaches(standIn.server))
@@ -344,6 +351,7 @@ func TestPersonalTokenForGoogleCloudTakesThePastedKeyFile(t *testing.T) {
 }
 
 func TestSecretsTakesUtil01sGoogleKeyFile(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	standIn, keyFile := newGoogleStandIn(t)
 	h.vault.referenced = []string{"util01_provider_api_token"}
@@ -358,6 +366,7 @@ func TestSecretsTakesUtil01sGoogleKeyFile(t *testing.T) {
 }
 
 func TestGoogleTokenFetchTimesOutOnStalledServer(t *testing.T) {
+	t.Parallel()
 	_, keyFile := newGoogleStandIn(t)
 	unblock := make(chan struct{})
 	stalled := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

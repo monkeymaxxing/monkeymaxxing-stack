@@ -1,0 +1,22 @@
+name: Build the pinned MMX release
+description: Builds the MMX release pinned in the multi-server template and adds it to PATH and GITHUB_ENV.
+
+runs:
+  using: composite
+  steps:
+    - name: Build the MMX release that the template pins
+      env:
+        GOTOOLCHAIN: auto # MMX's go.mod names its own toolchain.
+      shell: bash
+      run: |
+        settings=skills/monkeymaxxing-stack/systems_repository_template/mmx_project_settings.yml
+        mmx_version=$(awk '/^    mmx:$/ { found = 1; next } found && /version:/ { gsub(/"/, "", $2); print $2; exit }' "$settings")
+        if [ -z "$mmx_version" ]; then
+          echo "Cannot read stack_software.mmx.version from $settings." >&2; exit 1
+        fi
+        git clone --quiet --depth 1 --branch "v$mmx_version" https://github.com/monkeymaxxing/mmx "$RUNNER_TEMP/mmx"
+        # MMX reads official_extra_modules/ next to its binary, so the binary stays in the clone.
+        (cd "$RUNNER_TEMP/mmx" && CGO_ENABLED=0 go build -trimpath -o mmx ./cmd/mmx)
+        echo "MMX_BINARY=$RUNNER_TEMP/mmx/mmx" >> "$GITHUB_ENV"
+        echo "MMX_BIN=$RUNNER_TEMP/mmx/mmx" >> "$GITHUB_ENV"
+        echo "$RUNNER_TEMP/mmx" >> "$GITHUB_PATH"

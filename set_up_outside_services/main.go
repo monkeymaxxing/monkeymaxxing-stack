@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -313,6 +314,8 @@ type environment struct {
 	// git runs git in the systems repository, through the production key's
 	// agent socket, which reaches the main copy.
 	git func(arguments ...string) (string, error)
+	// httpClient overrides defaultHTTPClient in tests that use local TLS stand-ins.
+	httpClient *http.Client
 	// inTheCodingAgentsCheckout says the systems repository is the coding
 	// agent's checkout on the key server, which the person's account reaches
 	// only through sudo.
@@ -402,6 +405,10 @@ func (e *environment) named(command string) {
 	if e.forTheCodingAgent {
 		e.commandLine = "set-up-outside-services " + fromTheCodingAgentCommand + " " + command
 	}
+}
+
+func (e *environment) client() *http.Client {
+	return resolveHTTPClient(e.httpClient)
 }
 
 func (e *environment) say(format string, values ...any) {

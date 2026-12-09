@@ -100,6 +100,7 @@ func (h *lockHarness) passphraseFile() string {
 // item, is pushed with the vault, and is copied into the locked backup
 // bucket with the write key the backblaze command kept, which is then gone.
 func TestTheAccountsFromTheCodingAgentThenTheLock(t *testing.T) {
+	t.Parallel()
 	h := newLockHarness(t)
 	h.accounts()
 	if err := runLockTheKeyServer(h.e); err != nil {
@@ -186,6 +187,7 @@ func TestTheAccountsFromTheCodingAgentThenTheLock(t *testing.T) {
 // lock-the-key-server refuses before its first screen while an account command
 // has not run, and names each missing item with the command that makes it.
 func TestLockTheKeyServerRefusesBeforeItsFirstScreenWhileAnAccountIsMissing(t *testing.T) {
+	t.Parallel()
 	h := newLockHarness(t)
 	if code, out, errorOut := h.fromTheCodingAgent(h.addLinkToken()+"\n", "cloudflare"); code != 0 {
 		t.Fatalf("cloudflare: exit %d\n%s%s", code, out, errorOut)
@@ -203,6 +205,7 @@ func TestLockTheKeyServerRefusesBeforeItsFirstScreenWhileAnAccountIsMissing(t *t
 // A lock stopped at the phone code continues there, and the bundle keeps
 // what the first run put in it.
 func TestLockTheKeyServerContinuesWhereARunStopped(t *testing.T) {
+	t.Parallel()
 	h := newLockHarness(t)
 	h.accounts()
 	h.phoneCode = func(string) error {
@@ -238,6 +241,7 @@ func TestLockTheKeyServerContinuesWhereARunStopped(t *testing.T) {
 // lock-the-key-server says the key server is locked only when the lock stage ran: the
 // lock's record exists and root's login from the laptop is closed.
 func TestTheKeyServerIsLockedOnlyWithTheRecordAndWithoutTheRootLoginFile(t *testing.T) {
+	t.Parallel()
 	directory := t.TempDir()
 	locked, beforeTheLock := filepath.Join(directory, "locked"), filepath.Join(directory, "root-login-before-the-lock.conf")
 	for _, c := range []struct {
@@ -280,6 +284,7 @@ func (h *lockHarness) bundleCopies() int {
 // key, has recorded the upload: the rerun only removes what is left, never
 // uploads again and never asks to delete the bundle.
 func TestLockTheKeyServerRecordsTheUploadBeforeItRemovesTheKeptFiles(t *testing.T) {
+	t.Parallel()
 	h := newLockHarness(t)
 	h.accounts()
 	removeFileAsRoot := h.e.removeFileAsRoot
@@ -309,6 +314,7 @@ func TestLockTheKeyServerRecordsTheUploadBeforeItRemovesTheKeptFiles(t *testing.
 // that stops after the enrollment, before the bundle holds the emergency
 // codes, takes them from the kept file on the rerun, without enrolling again.
 func TestLockTheKeyServerKeepsTheEmergencyCodesUntilTheBundleHoldsThem(t *testing.T) {
+	t.Parallel()
 	h := newLockHarness(t)
 	h.accounts()
 	h.phoneCode = func(path string) error {
@@ -338,6 +344,7 @@ func TestLockTheKeyServerKeepsTheEmergencyCodesUntilTheBundleHoldsThem(t *testin
 // A bundle item the vault holds already is made again by its rotation, not
 // by the command that made it, which skips a key the vault holds.
 func TestAMissingBundleItemTheVaultHoldsNamesItsRotation(t *testing.T) {
+	t.Parallel()
 	vault := &savedKeys{names: map[string]bool{"pgbackrest_repository_cipher_passphrase": true, "pgbackrest_b2_read_only_key_id": true}}
 	err := refuseMissingItems([]string{"pgbackrest_b2_read_only_key_id", "pgbackrest_repository_cipher_passphrase", bundleCloudflareKeyServerToken}, vault, makeANewRecoveryBundleCommand)
 	for _, want := range []string{"then run " + makeANewRecoveryBundleCommand + " again", "pgbackrest_repository_cipher_passphrase (set-up-outside-services secrets --replace pgbackrest_repository_cipher_passphrase)",
@@ -354,6 +361,7 @@ func TestAMissingBundleItemTheVaultHoldsNamesItsRotation(t *testing.T) {
 // its ends. A copy that differs only in capital letters or spaces is
 // refused with a message that says so, because MMX would refuse it later.
 func TestTheRecoveryPassphraseScreenWantsTheExactPassphrase(t *testing.T) {
+	t.Parallel()
 	generated, err := newRecoveryPassphrase()
 	if err != nil {
 		t.Fatal(err)

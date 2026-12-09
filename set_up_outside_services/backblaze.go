@@ -34,6 +34,7 @@ var b2CapabilitiesNeeded = []string{"listBuckets", "writeBuckets", "readBucketRe
 	"listFiles", "writeFiles", "deleteFiles", "readFileRetentions", "listKeys", "writeKeys", "deleteKeys"}
 
 type b2Client struct {
+	client       *http.Client
 	accountID    string
 	apiURL       string
 	s3APIURL     string
@@ -51,13 +52,13 @@ func readB2Error(body []byte) (string, string) {
 }
 
 // https://www.backblaze.com/apidocs/b2-authorize-account
-func authorizeB2(authorizeURL, keyID, applicationKey string) (*b2Client, error) {
+func authorizeB2(client *http.Client, authorizeURL, keyID, applicationKey string) (*b2Client, error) {
 	request, err := http.NewRequest(http.MethodGet, authorizeURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	request.SetBasicAuth(keyID, applicationKey)
-	response, err := httpClient.Do(request)
+	response, err := resolveHTTPClient(client).Do(request)
 	if err != nil {
 		return nil, &networkError{Provider: "Backblaze", Call: "b2_authorize_account", Err: stripURLFromError(err)}
 	}
@@ -83,12 +84,12 @@ func authorizeB2(authorizeURL, keyID, applicationKey string) (*b2Client, error) 
 	if err := json.Unmarshal(body, &answer); err != nil || answer.AuthorizationToken == "" || answer.APIInfo.StorageAPI.APIURL == "" {
 		return nil, errors.New("Backblaze answered b2_authorize_account with something this command cannot read")
 	}
-	return &b2Client{accountID: answer.AccountID, apiURL: answer.APIInfo.StorageAPI.APIURL, s3APIURL: answer.APIInfo.StorageAPI.S3APIURL,
+	return &b2Client{client: resolveHTTPClient(client), accountID: answer.AccountID, apiURL: answer.APIInfo.StorageAPI.APIURL, s3APIURL: answer.APIInfo.StorageAPI.S3APIURL,
 		token: answer.AuthorizationToken, capabilities: answer.APIInfo.StorageAPI.Allowed.Capabilities}, nil
 }
 
 func (c *b2Client) call(name string, body, result any) error {
-	_, err := doJSON("Backblaze", name, http.MethodPost, c.apiURL+"/b2api/v4/"+name, map[string]string{"Authorization": c.token}, body, result, readB2Error)
+	_, err := doJSON(c.client, "Backblaze", name, http.MethodPost, c.apiURL+"/b2api/v4/"+name, map[string]string{"Authorization": c.token}, body, result, readB2Error)
 	return err
 }
 
@@ -314,7 +315,7 @@ func (c *b2Client) uploadFile(bucketID, fileName, contentType string, content []
 	for name, value := range info {
 		request.Header.Set("X-Bz-Info-"+name, url.PathEscape(value))
 	}
-	response, err := httpClient.Do(request)
+	response, err := resolveHTTPClient(c.client).Do(request)
 	if err != nil {
 		return b2File{}, &networkError{Provider: "Backblaze", Call: "b2_upload_file", Err: stripURLFromError(err)}
 	}
@@ -514,7 +515,7 @@ func runBackblaze(e *environment, arguments []string) error {
 // signInToBackblaze signs in with the master application key, and refuses
 // a key that lacks a capability this command uses, before anything changes.
 func (e *environment) signInToBackblaze(keyID, applicationKey string) (*b2Client, error) {
-	client, err := authorizeB2(e.b2AuthorizeURL, keyID, applicationKey)
+	client, err := authorizeB2(e.client(), e.b2AuthorizeURL, keyID, applicationKey)
 	if err != nil {
 		return nil, err
 	}

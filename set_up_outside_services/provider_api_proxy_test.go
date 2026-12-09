@@ -33,6 +33,7 @@ const (
 // printf '%s' 'SECRET+CONSUMER+METHOD+URL+BODY+TIME' | shasum -a 1,
 // from OVHcloud's formula in "First steps with the OVHcloud API".
 func TestOVHcloudSignatureFollowsOVHcloudsFormula(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ method, url, body, want string }{
 		{"GET", "https://api.us.ovhcloud.com/1.0/cloud/project/0123/instance?region=US-EAST-VA-1", "", "$1$c46024249d818ffb5904025bbf08c88f487cba58"},
 		{"POST", "https://api.us.ovhcloud.com/1.0/cloud/project/0123/instance", `{"name":"app001"}`, "$1$62bfe184bac721951e2eb02d6db5e3ac593af79a"},
@@ -119,6 +120,7 @@ func startAPIProxy(t *testing.T, standIn *ovhStandIn) string {
 }
 
 func TestAPIProxySignsEachRequestAndForwardsItToTheAPIAddress(t *testing.T) {
+	t.Parallel()
 	standIn := newOVHStandIn(t)
 	proxy := startAPIProxy(t, standIn)
 
@@ -158,6 +160,7 @@ func TestAPIProxySignsEachRequestAndForwardsItToTheAPIAddress(t *testing.T) {
 }
 
 func TestAPIProxyRefusesAWholeAddressAndAPathThatClimbsUp(t *testing.T) {
+	t.Parallel()
 	standIn := newOVHStandIn(t)
 	proxy := startAPIProxy(t, standIn)
 	for _, target := range []string{"http://example.com/cloud/project", "/cloud/project/0123/../../../me"} {
@@ -182,6 +185,7 @@ func TestAPIProxyRefusesAWholeAddressAndAPathThatClimbsUp(t *testing.T) {
 }
 
 func TestSigningCredentialGoesOnlyToAProviderGuidesAddress(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		credential signingCredential
@@ -210,11 +214,12 @@ func useOVHcloud(h *harness, standIn *ovhStandIn) {
 	text = []byte(strings.Replace(string(text), "key_server_provider_api_authentication: token_in_a_header", "key_server_provider_api_authentication: ovhcloud_signed_requests", 1))
 	writeFile(h.t, path, string(text))
 	h.e.signingAPIAddresses = standIn.addresses()
-	httpClient = standIn.server.Client()
+	h.e.httpClient = standIn.server.Client()
 	h.commitAll("Use OVHcloud")
 }
 
 func TestPersonalTokenForOVHcloudTakesThreeValuesChecksThemSignedAndFillsTheAPIProxy(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	standIn := newOVHStandIn(t)
 	useOVHcloud(h, standIn)
@@ -269,6 +274,7 @@ func TestPersonalTokenForOVHcloudTakesThreeValuesChecksThemSignedAndFillsTheAPIP
 // The error codes are those OVHcloud's own Python client reads (ovh/client.py);
 // only the two messages were seen from OVHcloud itself.
 func TestOVHcloudRefusalsSayWhichValueToCheck(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ errorCode, message, want string }{
 		{"", "Invalid signature", "Check the Application Secret first, then the Consumer Key"},
 		{"", "This call has not been granted", "its access rules do not cover"},
@@ -286,6 +292,7 @@ func TestOVHcloudRefusalsSayWhichValueToCheck(t *testing.T) {
 }
 
 func TestPersonalTokenRefusesAnAuthenticationSettingItDoesNotKnow(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	path := filepath.Join(h.e.directory, projectSettingsFile)
 	text, _ := os.ReadFile(path)
@@ -298,6 +305,7 @@ func TestPersonalTokenRefusesAnAuthenticationSettingItDoesNotKnow(t *testing.T) 
 }
 
 func TestSecretsTakesUtil01sOVHcloudCredentialAsThreeValues(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	standIn := newOVHStandIn(t)
 	h.vault.referenced = []string{"util01_provider_api_token"}
@@ -315,6 +323,7 @@ func TestSecretsTakesUtil01sOVHcloudCredentialAsThreeValues(t *testing.T) {
 }
 
 func TestOVHcloudClockFetchTimesOutOnStalledServer(t *testing.T) {
+	t.Parallel()
 	unblock := make(chan struct{})
 	stalled := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -360,6 +369,7 @@ func headerStandIn(t *testing.T) (*httptest.Server, *[]*http.Request) {
 }
 
 func TestHeaderTokenFileHoldsTheLineThePersonalTokenCommandWrites(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, c := range []struct{ line, header, value string }{
 		{`proxy_set_header Authorization "Bearer abc.DEF_123~+/=:-";` + "\n", "Authorization", "Bearer abc.DEF_123~+/=:-"},
@@ -382,6 +392,7 @@ func TestHeaderTokenFileHoldsTheLineThePersonalTokenCommandWrites(t *testing.T) 
 }
 
 func TestHeaderTokenProxyAddsTheTokenAndForwardsToTheProviderAddress(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ header, value string }{{"Authorization", "Bearer hetzner-token"}, {"X-Auth-Token", "scaleway-token"}} {
 		standIn, received := headerStandIn(t)
 		proxy := httptest.NewServer(newHeaderTokenProxy(standIn.URL+"/v1/", headerTokenSigner{c.header, c.value}, standIn.Client()))
@@ -418,6 +429,7 @@ func TestHeaderTokenProxyAddsTheTokenAndForwardsToTheProviderAddress(t *testing.
 }
 
 func TestCloudflareTokenGoesOnlyToCloudflaresAddressAndThePathStaysUnderIt(t *testing.T) {
+	t.Parallel()
 	standIn, received := headerStandIn(t)
 	// The test stands in for api.cloudflare.com/client/v4/ with its own address.
 	proxy := httptest.NewServer(newHeaderTokenProxy(standIn.URL+"/v1/", headerTokenSigner{"Authorization", "Bearer cloudflare-token"}, standIn.Client()))
@@ -455,6 +467,7 @@ func TestProxyRefusesAProviderAddressNoProviderGuideGives(t *testing.T) {
 // rebuild requests (Hetzner, DigitalOcean, Vultr, Scaleway, OVHcloud, AWS
 // and Google Cloud), with the key server's own server ID at the provider.
 func TestProxyRefusesARequestThatWouldChangeTheKeyServerItself(t *testing.T) {
+	t.Parallel()
 	const keyServerID = "4242424242"
 	standIn, received := headerStandIn(t)
 	proxy := newHeaderTokenProxy(standIn.URL+"/v1/", headerTokenSigner{"Authorization", "Bearer token"}, standIn.Client())

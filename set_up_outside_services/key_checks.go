@@ -71,7 +71,7 @@ func (e *environment) checkAKeyBeforeSaving(settings systemSettings, item secret
 			notes["container_registry_read_only_token_expires_at"] = check.expiresAt.Format(time.RFC3339)
 		}
 	case item.CheckedWith == "stripe":
-		if err := checkStripeKey(e.stripeAPIURL, value); err != nil {
+		if err := checkStripeKey(e.client(), e.stripeAPIURL, value); err != nil {
 			return fmt.Errorf("%v. Copy the whole key from Stripe's page, then give it again", err)
 		}
 		e.say("Stripe accepted the key.")
@@ -126,7 +126,7 @@ func (e *environment) checkTheRegistryToken(token, repository string) (registryT
 	}
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Accept", "application/vnd.github+json")
-	response, err := httpClient.Do(request)
+	response, err := e.client().Do(request)
 	if err != nil {
 		return check, &networkError{Provider: "GitHub", Call: "GET /user", Err: stripURLFromError(err)}
 	}
@@ -167,7 +167,7 @@ func (e *environment) checkTheRegistryToken(token, repository string) (registryT
 	if len(scopes) > 0 {
 		return check, fmt.Errorf("this token can do more than download your app: it can also use %s. Every server keeps it, so it may only read. %s", strings.Join(sortedNames(scopes), ", "), fromTheLink)
 	}
-	found, err := readImageTags(e.containerRegistryURL, repository, user.Login, token)
+	found, err := readImageTags(e.client(), e.containerRegistryURL, repository, user.Login, token)
 	var refusal *apiError
 	if errors.As(err, &refusal) {
 		return check, fmt.Errorf("this token cannot read your app's image ghcr.io/%s. Make the token while signed in to the GitHub account that owns the image", repository)
@@ -180,7 +180,7 @@ func (e *environment) checkTheRegistryToken(token, repository string) (registryT
 // does: a pull token for the repository, then its tag list. found is false
 // when the image is not built yet.
 // https://distribution.github.io/distribution/spec/auth/token/
-func readImageTags(registryURL, repository, login, token string) (bool, error) {
+func readImageTags(client *http.Client, registryURL, repository, login, token string) (bool, error) {
 	request, err := http.NewRequest(http.MethodGet, registryURL+"/token?service=ghcr.io&scope="+url.QueryEscape("repository:"+repository+":pull"), nil)
 	if err != nil {
 		return false, err
@@ -189,7 +189,7 @@ func readImageTags(registryURL, repository, login, token string) (bool, error) {
 	var pull struct {
 		Token string `json:"token"`
 	}
-	if err := registryCall(request, &pull); err != nil {
+	if err := registryCall(client, request, &pull); err != nil {
 		return false, err
 	}
 	request, err = http.NewRequest(http.MethodGet, registryURL+"/v2/"+repository+"/tags/list", nil)
@@ -197,16 +197,16 @@ func readImageTags(registryURL, repository, login, token string) (bool, error) {
 		return false, err
 	}
 	request.Header.Set("Authorization", "Bearer "+pull.Token)
-	err = registryCall(request, nil)
+	err = registryCall(client, request, nil)
 	if refusedWith(err, http.StatusNotFound) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-func registryCall(request *http.Request, result any) error {
+func registryCall(client *http.Client, request *http.Request, result any) error {
 	call := request.Method + " " + request.URL.Path
-	response, err := httpClient.Do(request)
+	response, err := resolveHTTPClient(client).Do(request)
 	if err != nil {
 		return &networkError{Provider: "The registry", Call: call, Err: stripURLFromError(err)}
 	}
@@ -234,7 +234,7 @@ func registryCall(request *http.Request, result any) error {
 // checkStripeKey reads the account's balance with a secret or restricted
 // key, which any working key may do.
 // https://docs.stripe.com/api/balance/balance_retrieve
-func checkStripeKey(stripeAPIURL, key string) error {
+func checkStripeKey(client *http.Client, stripeAPIURL, key string) error {
 	var refusal struct {
 		Error struct {
 			Code string `json:"code"`
@@ -245,7 +245,7 @@ func checkStripeKey(stripeAPIURL, key string) error {
 		return err
 	}
 	request.Header.Set("Authorization", "Bearer "+key)
-	response, err := httpClient.Do(request)
+	response, err := resolveHTTPClient(client).Do(request)
 	if err != nil {
 		return &networkError{Provider: "Stripe", Call: "GET /v1/balance", Err: stripURLFromError(err)}
 	}

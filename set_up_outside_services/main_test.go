@@ -169,9 +169,6 @@ func newHarness(t *testing.T, staging, uploads bool) *harness {
 		fmt.Fprint(w, `{"servers": []}`)
 	}))
 	t.Cleanup(h.provider.Close)
-	savedClient := httpClient
-	httpClient = h.provider.Client()
-	t.Cleanup(func() { httpClient = savedClient })
 
 	directory := t.TempDir()
 	text := strings.ReplaceAll(settingsYAML, "PROVIDER_URL", h.provider.URL+"/v1/")
@@ -188,6 +185,7 @@ func newHarness(t *testing.T, staging, uploads bool) *harness {
 	writeFile(t, filepath.Join(directory, inventoryFile), inventory)
 	h.e = &environment{
 		directory: directory, home: t.TempDir(), person: "alex", keyServerName: "key01", out: h.out, vault: h.vault,
+		httpClient: h.provider.Client(),
 		prompt: func(label string) (string, error) {
 			if len(h.answers) == 0 {
 				return "", errors.New("unexpected prompt " + label)
@@ -376,6 +374,7 @@ func bucketNamed(b *standins.B2, name string) *standins.B2Bucket {
 }
 
 func TestBackblazeCreatesLockedBucketsAndLimitedKeysAndSavesThem(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatalf("backblaze: %v\n%s", err, h.out)
@@ -452,6 +451,7 @@ func TestBackblazeCreatesLockedBucketsAndLimitedKeysAndSavesThem(t *testing.T) {
 }
 
 func TestBackblazeRerunCreatesNothingTwice(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatal(err)
@@ -471,6 +471,7 @@ func TestBackblazeRerunCreatesNothingTwice(t *testing.T) {
 }
 
 func TestBackblazeMakesOnlyWhatTheSystemUses(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatal(err)
@@ -486,6 +487,7 @@ func TestBackblazeMakesOnlyWhatTheSystemUses(t *testing.T) {
 }
 
 func TestBackblazeRefusesAKeyThatCannotDeleteBeforeChangingAnything(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.b2.Keys = append(h.b2.Keys, &standins.B2Key{ID: "limited-id", Secret: "limited-secret", Name: "limited", Capabilities: []string{"listBuckets", "writeBuckets", "writeKeys", "listFiles", "writeFiles"}})
 	h.answers = []string{"limited-id", "limited-secret"}
@@ -499,6 +501,7 @@ func TestBackblazeRefusesAKeyThatCannotDeleteBeforeChangingAnything(t *testing.T
 }
 
 func TestBackblazeStopsWhenTheLockDoesNotHold(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.b2.IgnoreLocks = true
 	err := h.runBackblaze()
@@ -511,6 +514,7 @@ func TestBackblazeStopsWhenTheLockDoesNotHold(t *testing.T) {
 }
 
 func TestBackblazeRevokesOnlyTheNewKeyWhenTheVaultFails(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.failOn["pgbackrest_b2_write_application_key"] = true
 	err := h.runBackblaze()
@@ -535,6 +539,7 @@ func TestBackblazeRevokesOnlyTheNewKeyWhenTheVaultFails(t *testing.T) {
 }
 
 func TestBackblazeNeverRevokesASavedWorkingKey(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatal(err)
@@ -550,6 +555,7 @@ func TestBackblazeNeverRevokesASavedWorkingKey(t *testing.T) {
 }
 
 func TestBackblazeRerunAfterALostAnswerLeavesOneKey(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.b2.Failures["b2_create_key"] = "drop"
 	err := h.runBackblaze()
@@ -569,6 +575,7 @@ func TestBackblazeRerunAfterALostAnswerLeavesOneKey(t *testing.T) {
 }
 
 func TestBackblazeExplainsWrongKeysTakenNamesAndUnreadableAnswers(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.answers = []string{masterKeyID, "wrong"}
 	if err := runBackblaze(h.e, nil); err == nil || !strings.Contains(err.Error(), "HTTP 401, code unauthorized") {
@@ -587,6 +594,7 @@ func TestBackblazeExplainsWrongKeysTakenNamesAndUnreadableAnswers(t *testing.T) 
 }
 
 func TestBackblazeRefusesTheTemplatesExampleBuckets(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	path := filepath.Join(h.e.directory, projectSettingsFile)
 	text, _ := os.ReadFile(path)
@@ -597,6 +605,7 @@ func TestBackblazeRefusesTheTemplatesExampleBuckets(t *testing.T) {
 }
 
 func TestTokenFileKeepsOtherLinesAndComments(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "acme_systems.env")
 	writeFile(t, path, "# This key server's token file\nexport MMX_VAULT_PASSWORD_FILE=\"$HOME/x\"\nexport CLOUDFLARE_API_TOKEN=''      # this person's Cloudflare API token\n")
 	if err := updateTokenFile(path, map[string]string{"CLOUDFLARE_API_TOKEN": "abc_123-XYZ", "CLOUDFLARE_ACCOUNT_ID": testAccountID}); err != nil {
@@ -616,6 +625,7 @@ func TestTokenFileKeepsOtherLinesAndComments(t *testing.T) {
 }
 
 func TestPersonalTokenChecksTheNewTokenBeforeChangingAnything(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.answers = []string{"not-a-working-token"}
 	if err := runPersonalToken(h.e, []string{"server-provider", "--server-listing-path", "servers"}); err == nil || !strings.Contains(err.Error(), "nothing changed") {
@@ -639,6 +649,7 @@ func TestPersonalTokenChecksTheNewTokenBeforeChangingAnything(t *testing.T) {
 }
 
 func TestBackblazeRotationKeepsTheOldKeyUntilThePersonDeletesIt(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatal(err)
@@ -676,6 +687,7 @@ func TestBackblazeRotationKeepsTheOldKeyUntilThePersonDeletesIt(t *testing.T) {
 }
 
 func TestBackblazeDeleteTheOldKeysAtOnce(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatal(err)
@@ -693,6 +705,7 @@ func TestBackblazeDeleteTheOldKeysAtOnce(t *testing.T) {
 }
 
 func TestProviderTokenInTheGuidesOwnHeader(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.answers = []string{providerToken}
 	if err := runPersonalToken(h.e, []string{"server-provider", "--server-listing-path", "servers", "--token-header", "X-Auth-Token"}); err != nil {
@@ -710,6 +723,7 @@ func TestProviderTokenInTheGuidesOwnHeader(t *testing.T) {
 // A pushed settings change can name any host. The typed token must reach
 // only a provider guide's address, and nothing must reach the other host.
 func TestProviderTokenGoesOnlyToAProviderGuidesAddress(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	received := 0
 	other := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -743,6 +757,7 @@ func TestProviderTokenGoesOnlyToAProviderGuidesAddress(t *testing.T) {
 }
 
 func TestStagingUploadsNeedTheirOwnBucketBeforeAnythingChanges(t *testing.T) {
+	t.Parallel()
 	for _, value := range []string{`""`, "acme-shop-uploads"} {
 		h := newHarness(t, true, true)
 		path := filepath.Join(h.e.directory, projectSettingsFile)
@@ -759,6 +774,7 @@ func TestStagingUploadsNeedTheirOwnBucketBeforeAnythingChanges(t *testing.T) {
 }
 
 func TestBackblazeRefusesBackupLengthsBelowTheirMinimumsBeforeChangingAnything(t *testing.T) {
+	t.Parallel()
 	keep := "    keep_database_backups_for_days: 30\n"
 	lock := "    lock_backups_against_deletion_for_days: 20\n"
 	prior := "    keep_prior_file_versions_in_buckets_for_days: 25\n"
@@ -788,6 +804,7 @@ func TestBackblazeRefusesBackupLengthsBelowTheirMinimumsBeforeChangingAnything(t
 }
 
 func TestAFailedCommandStartsWithOnePlainSentenceThenTheTechnicalLine(t *testing.T) {
+	t.Parallel()
 	var out, errorOut bytes.Buffer
 	if code := run([]string{"lock-the-key-server"}, &out, &errorOut); code != 1 {
 		t.Fatalf("exit code %d, want 1; output %q", code, errorOut.String())
@@ -806,6 +823,7 @@ func TestAFailedCommandStartsWithOnePlainSentenceThenTheTechnicalLine(t *testing
 }
 
 func TestAWrongCommandLineGetsNoFailureSentence(t *testing.T) {
+	t.Parallel()
 	var out, errorOut bytes.Buffer
 	if code := run([]string{"no-such-command"}, &out, &errorOut); code != 4 || strings.Contains(errorOut.String(), "stopped before it finished") {
 		t.Fatalf("exit code %d, output %q", code, errorOut.String())

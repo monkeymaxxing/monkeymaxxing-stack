@@ -20,6 +20,7 @@ func codexHarness(t *testing.T) *harness {
 }
 
 func TestSecretsCodexOffersThreeCredentialTypesAndGivesEachSource(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		answer, credentialType, source string
 	}{
@@ -62,6 +63,7 @@ func TestSecretsCodexOffersThreeCredentialTypesAndGivesEachSource(t *testing.T) 
 }
 
 func TestSecretsAccessTokenEndDateMustBeAFutureDate(t *testing.T) {
+	t.Parallel()
 	h := codexHarness(t)
 	h.answerSecrets([]string{"token-value"}, []string{"token", "February 6", "2020-01-01", "2999-02-06"})
 	if err := runSecrets(h.e, nil); err != nil {
@@ -75,6 +77,7 @@ func TestSecretsAccessTokenEndDateMustBeAFutureDate(t *testing.T) {
 }
 
 func TestSecretsChatGPTSignInSavesTheFileUnchangedAndChecksIt(t *testing.T) {
+	t.Parallel()
 	good := "{\n  \"auth_mode\": \"chatgpt\",\n  \"note\": \"a \\\"quoted\\\" word\"\n}\n"
 	directory := t.TempDir()
 	notJSON := filepath.Join(directory, "not_json")
@@ -114,6 +117,7 @@ func TestSecretsChatGPTSignInSavesTheFileUnchangedAndChecksIt(t *testing.T) {
 }
 
 func TestSecretsAsksWhichCodingAgentWhenTheSettingsDoNotSay(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.setTriageAgentCodingAgent(t, "")
 	h.commitAll("Remove the coding agent setting")

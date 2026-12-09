@@ -38,6 +38,7 @@ func (r failingReader) Read([]byte) (int, error) {
 }
 
 func TestTheCodingAgentsArgumentsAreCheckedBeforeStandardInput(t *testing.T) {
+	t.Parallel()
 	for _, arguments := range [][]string{nil, {"go-live"}, {"secrets"}, {"backblaze", "--replace-key", "pgbackrest_b2_write_key_id"},
 		{"cloudflare", "--replace-every-key"}, {"cloudflare", "--account-id", "not-an-id"}, {"cloudflare", "--account-id"},
 		{"save-a-key"}, {"save-a-key", "a key"}, {"save-a-key", "a", "b"}, {"random-secrets", "extra"}, {"lock-the-key-server"}} {
@@ -69,6 +70,7 @@ func TestTheCodingAgentsArgumentsAreCheckedBeforeStandardInput(t *testing.T) {
 // The command runs as root and works for the person the key server role names in a
 // root-only file, never for a name in the coding agent's own checkout.
 func TestTheKeyServersPersonComesFromTheRootOnlyFile(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	current, err := user.Current()
 	if err != nil {
@@ -99,6 +101,7 @@ func TestTheKeyServersPersonComesFromTheRootOnlyFile(t *testing.T) {
 // project_name becomes part of file names that root writes in the person's
 // home, so a name that could leave ~/.config/monkeymaxxing-stack is refused.
 func TestAProjectNameThatCouldLeaveItsFolderIsRefused(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	path := filepath.Join(h.e.directory, projectSettingsFile)
 	original := mustRead(t, path)
@@ -119,6 +122,7 @@ func TestAProjectNameThatCouldLeaveItsFolderIsRefused(t *testing.T) {
 // output, standard error, or in the results file. The stand-ins for GitHub
 // and Stripe repeat the refused key in their message, as a provider may.
 func TestNoCodingAgentCommandShowsAKey(t *testing.T) {
+	t.Parallel()
 	const dummy = "dummysecretvalue0000000000000042"
 	type run struct {
 		name     string
@@ -235,6 +239,7 @@ func TestNoCodingAgentCommandShowsAKey(t *testing.T) {
 
 // The region refusal saves nothing: no bucket, no key, no vault value.
 func TestABackblazeAccountInAnotherRegionChangesNothing(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.b2.S3APIURL = "https://s3.us-west-004.backblazeb2.com"
 	if code, _, _ := h.fromTheCodingAgent(masterKeyID+"\n"+masterKey+"\n", "backblaze"); code != 1 {
@@ -260,6 +265,7 @@ func mustRead(t *testing.T, path string) string {
 // The person's own save-a-key KEY, way B for one key: one hidden prompt,
 // for that key only, with no question about the vault's other missing keys.
 func TestThePersonsSaveAKeyAsksForTheOneKeyOnly(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.answers = []string{registryToken}
 	if err := runPersonsSaveAKey(h.e, []string{registryTokenVaultKey}); err != nil {
@@ -282,6 +288,7 @@ func TestThePersonsSaveAKeyAsksForTheOneKeyOnly(t *testing.T) {
 // the vault: a failed bundle write leaves the vault without it, so the rerun
 // makes it again and both hold the same value.
 func TestRandomSecretsSavesTheBundlesCopyFirst(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.rootFiles["/etc/key-server/provider-api-token.conf"] = `proxy_set_header Authorization "Bearer ` + providerToken + `";` + "\n"
 	const key = "pgbackrest_repository_cipher_passphrase"

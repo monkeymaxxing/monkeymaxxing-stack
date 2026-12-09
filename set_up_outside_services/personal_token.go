@@ -119,12 +119,12 @@ func tokenHeaders(header, token string) map[string]string {
 	return map[string]string{header: token}
 }
 
-func checkWithBearerToken(provider, url, token string, result any) error {
-	return checkWithToken(provider, url, "", token, result)
+func checkWithBearerToken(client *http.Client, provider, url, token string, result any) error {
+	return checkWithToken(client, provider, url, "", token, result)
 }
 
-func checkWithToken(provider, url, header, token string, result any) error {
-	_, err := doJSON(provider, "a check of the new token", http.MethodGet, url, tokenHeaders(header, token), nil, result, readCloudflareError)
+func checkWithToken(client *http.Client, provider, url, header, token string, result any) error {
+	_, err := doJSON(client, provider, "a check of the new token", http.MethodGet, url, tokenHeaders(header, token), nil, result, readCloudflareError)
 	return err
 }
 
@@ -185,11 +185,11 @@ func installServerProviderToken(e *environment, settings systemSettings, listing
 	if signs {
 		parts, _ := splitProviderToken(method, token)
 		var signer requestSigner
-		if signer, err = method.newSigner(apiURL, parts, httpClient); err == nil {
-			err = checkSignedRequest(method, signer, apiURL+listingPath)
+		if signer, err = method.newSigner(apiURL, parts, e.client()); err == nil {
+			err = checkSignedRequest(e.client(), method, signer, apiURL+listingPath)
 		}
 	} else {
-		err = checkWithToken("The server provider", apiURL+listingPath, tokenHeader, token, nil)
+		err = checkWithToken(e.client(), "The server provider", apiURL+listingPath, tokenHeader, token, nil)
 	}
 	if err != nil {
 		return fmt.Errorf("the new %s failed its check, so nothing changed: %v", noun, err)
@@ -266,7 +266,7 @@ func (e *environment) promptSignedProviderToken(method requestSigningMethod, ind
 
 // checkSignedRequest sends one signed GET and wants HTTP 200. A refusal
 // carries the method's advice on which typed value to check.
-func checkSignedRequest(method requestSigningMethod, signer requestSigner, address string) error {
+func checkSignedRequest(client *http.Client, method requestSigningMethod, signer requestSigner, address string) error {
 	request, err := http.NewRequest(http.MethodGet, address, nil)
 	if err != nil {
 		return err
@@ -274,7 +274,7 @@ func checkSignedRequest(method requestSigningMethod, signer requestSigner, addre
 	if err := signer.sign(request, nil); err != nil {
 		return stripURLFromError(err)
 	}
-	response, err := httpClient.Do(request)
+	response, err := resolveHTTPClient(client).Do(request)
 	if err != nil {
 		return stripURLFromError(err)
 	}
@@ -450,7 +450,7 @@ func writeFileAndRestartProxy(path string, content []byte, checkAddress, noun st
 func checkThroughProxy(address string, out io.Writer, noun string) error {
 	var lastErr error
 	for attempt := 0; attempt < 20; attempt++ {
-		response, err := httpClient.Get(address)
+		response, err := defaultHTTPClient.Get(address)
 		if err == nil {
 			io.Copy(io.Discard, response.Body)
 			response.Body.Close()

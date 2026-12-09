@@ -54,6 +54,7 @@ func (h *harness) onlyLiveToken(name string) *standins.CloudflareToken {
 // The person makes one token by the link; the command makes every other
 // token, saves each where it is used, and deletes the link token.
 func TestCloudflareMakesEveryTokenFromOneLinkToken(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatalf("cloudflare: %v\n%s", err, h.out)
@@ -177,6 +178,7 @@ func requireKeyServerTokenRights(t *testing.T, keyServer *standins.CloudflareTok
 // A key server set up by an earlier Stack, whose token lacks the zone rights the
 // key server token has now, gets them by one rerun: the same token, the same value.
 func TestARerunWidensAnEarlierKeyServerTokenAndKeepsItsValue(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatalf("cloudflare: %v\n%s", err, h.out)
@@ -206,6 +208,7 @@ func TestARerunWidensAnEarlierKeyServerTokenAndKeepsItsValue(t *testing.T) {
 // A rerun keeps every token that is saved where it is used and still
 // listed, and makes only what is missing, such as a new app's key.
 func TestCloudflareRerunCreatesNothingAndAddsANewAppsBucketToTheReader(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, true)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatal(err)
@@ -254,6 +257,7 @@ func TestCloudflareRerunCreatesNothingAndAddsANewAppsBucketToTheReader(t *testin
 // the only token of its name and the token file holds it. Otherwise a new
 // one is made, saved, and every other token of the name is deleted.
 func TestThePersonsTokensAreRemadeWhenTheTokenFileOrCloudflareDisagree(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	// A token the person made by hand before, which only the user verify
 	// call accepts, sits in the token file.
@@ -282,6 +286,7 @@ func TestThePersonsTokensAreRemadeWhenTheTokenFileOrCloudflareDisagree(t *testin
 // A failed write of the proxy's file keeps the proxy's old token, so the new
 // token is deleted and the token file keeps its line.
 func TestAFailedProxyWriteDeletesTheNewKeyServerToken(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.e.writeProxyFile = func(request proxyFileRequest) error { return errors.New("the proxy refused its settings") }
 	err := h.runCloudflare()
@@ -297,6 +302,7 @@ func TestAFailedProxyWriteDeletesTheNewKeyServerToken(t *testing.T) {
 }
 
 func TestCloudflareRevokesTheNewTokenWhenTheVaultFails(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.failOn["mmhotline_down_alarm_cloudflare_api_token"] = true
 	err := h.runCloudflare()
@@ -320,6 +326,7 @@ func TestCloudflareRevokesTheNewTokenWhenTheVaultFails(t *testing.T) {
 // A link token left by a run that stopped, such as one ended with Ctrl-C,
 // is deleted by the next run.
 func TestALinkTokenLeftByAStoppedRunIsDeleted(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.addLinkToken()
 	if err := h.runCloudflare(); err != nil {
@@ -349,6 +356,7 @@ func (h *harness) linkTokenOfThisRun() *standins.CloudflareToken {
 // made the run sets it to end by itself 24 hours later, keeping its name
 // and its one policy.
 func TestTheLinkTokenEndsByItselfAfter24Hours(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.e.now = func() time.Time { return time.Date(2026, 11, 12, 15, 30, 20, 0, time.UTC) }
 	if err := h.runCloudflare(); err != nil {
@@ -381,6 +389,7 @@ func TestTheLinkTokenEndsByItselfAfter24Hours(t *testing.T) {
 
 // A link token that ends sooner already is left as it is.
 func TestALinkTokenThatEndsSoonerIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.e.now = func() time.Time { return time.Date(2026, 11, 12, 15, 30, 0, 0, time.UTC) }
 	h.answers = []string{h.addLinkToken()}
@@ -399,6 +408,7 @@ func TestALinkTokenThatEndsSoonerIsLeftAlone(t *testing.T) {
 // When Cloudflare refuses the update, the run stops before it makes any
 // token, tunnel, or bucket, and says what to do.
 func TestARefusedLinkTokenEndStopsTheRunBeforeAnythingIsMade(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	h.cloudflare.Failures["PUT /accounts/"+testAccountID+"/tokens/"] = "refuse"
 	err := h.runCloudflare()
@@ -421,6 +431,7 @@ func TestARefusedLinkTokenEndStopsTheRunBeforeAnythingIsMade(t *testing.T) {
 }
 
 func TestCloudflareRefusesATokenThatIsNoLinkToken(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.cloudflare.AddToken("Alex's own token", "users-own-token-value-0001", true, standins.PermissionAccountAPITokensWrite)
 	h.answers = []string{"users-own-token-value-0001"}
@@ -447,6 +458,7 @@ func TestCloudflareRefusesATokenThatIsNoLinkToken(t *testing.T) {
 // list showed none: the command takes that as the login method being there
 // and still adds Passkeys.
 func TestOneTimePINThatExistsAlreadyIsSuccess(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.cloudflare.OneTimePINConflictsUnlisted = true
 	if err := h.runCloudflare(); err != nil {
@@ -460,6 +472,7 @@ func TestOneTimePINThatExistsAlreadyIsSuccess(t *testing.T) {
 // Without any Access login method missing and without staging01, no
 // short-lived Access token is made at all.
 func TestNoShortLivedTokenWhenAccessHasEverything(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.cloudflare.IdentityProviders = append(h.cloudflare.IdentityProviders,
 		&standins.IdentityProvider{ID: "pin", Name: "One-time PIN", Type: "onetimepin"},
@@ -475,6 +488,7 @@ func TestNoShortLivedTokenWhenAccessHasEverything(t *testing.T) {
 
 // An account that already has One-time PIN still gets Passkeys added on a rerun.
 func TestRerunAddsMissingPasskeysLoginMethod(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.cloudflare.IdentityProviders = append(h.cloudflare.IdentityProviders, &standins.IdentityProvider{ID: "pin", Name: "One-time PIN", Type: "onetimepin"})
 	if err := h.runCloudflare(); err != nil {
@@ -491,6 +505,7 @@ func TestRerunAddsMissingPasskeysLoginMethod(t *testing.T) {
 // Replacing a key truly replaces it: a new one where the old one was, and
 // the old one deleted at Cloudflare.
 func TestReplaceKeyMakesNewKeysAndDeletesTheOldOnes(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatal(err)
@@ -551,6 +566,7 @@ func TestReplaceKeyMakesNewKeysAndDeletesTheOldOnes(t *testing.T) {
 // No answer at the wait, as with Ctrl-C, keeps the old key working; the
 // next run asks again and deletes exactly that key.
 func TestAnUnansweredWaitKeepsTheOldKeyForTheNextRun(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, true)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatal(err)
@@ -575,6 +591,7 @@ func TestAnUnansweredWaitKeepsTheOldKeyForTheNextRun(t *testing.T) {
 
 // After a break-in the old keys go at once, without a question.
 func TestDeleteTheOldKeysAtOnce(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, true)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatal(err)
@@ -597,6 +614,7 @@ func TestDeleteTheOldKeysAtOnce(t *testing.T) {
 }
 
 func TestReplaceEveryKeyReplacesEachServersKey(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, true)
 	if err := h.runCloudflare(); err != nil {
 		t.Fatal(err)
@@ -621,6 +639,7 @@ func TestReplaceEveryKeyReplacesEachServersKey(t *testing.T) {
 }
 
 func TestReplaceKeyRefusesAnUnknownNameBeforeAsking(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.answers = []string{"unused"}
 	err := runCloudflare(h.e, []string{"--replace-key", "shop_R2_ACCESS_KEY_ID"})
@@ -635,6 +654,7 @@ func TestReplaceKeyRefusesAnUnknownNameBeforeAsking(t *testing.T) {
 // A remaining member deletes a leaving person's tokens by their names; the
 // remaining member's own tokens and the servers' tokens stay.
 func TestDeleteTokensOfPersonDeletesOnlyThatPersonsTokens(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.e.person = "sam"
 	if err := h.runCloudflare(); err != nil {
@@ -668,6 +688,7 @@ func TestDeleteTokensOfPersonDeletesOnlyThatPersonsTokens(t *testing.T) {
 }
 
 func TestAnAppWithUploadsNamesItsKeyVariables(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, true)
 	path := filepath.Join(h.e.directory, projectSettingsFile)
 	text, _ := os.ReadFile(path)
@@ -730,6 +751,7 @@ func (h *harness) useTheTemplatesAccountID() {
 // the domain, has Cloudflare copy its records, gives the account its
 // workers.dev address, and notes the registrar's facts for the domain's move.
 func TestCloudflareFindsTheAccountAddsTheDomainAndNotesTheRegistrar(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.useTheTemplatesAccountID()
 	h.cloudflare.ZoneStatus = ""
@@ -760,6 +782,7 @@ func TestCloudflareFindsTheAccountAddsTheDomainAndNotesTheRegistrar(t *testing.T
 // stops and says where the person reads the account's ID; the rerun with
 // --account-id and a new link token deletes the first link token.
 func TestCloudflareAsksForTheAccountIDWhenCloudflareDoesNotListIt(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.useTheTemplatesAccountID()
 	h.cloudflare.RefuseAccountsList = true
@@ -779,6 +802,7 @@ func TestCloudflareAsksForTheAccountIDWhenCloudflareDoesNotListIt(t *testing.T) 
 // status page waits with a note, and the rest of the run finishes, the
 // down alarm's token and the tunnels' tokens included.
 func TestCloudflareSkipsTheStatusPageWhileR2IsOffAndNoAppNeedsIt(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.cloudflare.R2Off = true
 	h.e.runMMHotlineStatusPageSetUp = func(accountID, hostName, token string) (statusPageSetUp, error) {
@@ -802,6 +826,7 @@ func TestCloudflareSkipsTheStatusPageWhileR2IsOffAndNoAppNeedsIt(t *testing.T) {
 // deletes it, so no token that can make tokens stays live when the person
 // never runs the command again.
 func TestCloudflareDeletesALinkTokenThatWorksInSeveralAccounts(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.useTheTemplatesAccountID()
 	h.cloudflare.TokenAlsoWorksIn = []string{"fedcba9876543210fedcba9876543210"}
@@ -818,6 +843,7 @@ func TestCloudflareDeletesALinkTokenThatWorksInSeveralAccounts(t *testing.T) {
 // and the page that turns it on. The rerun after the person turned it on
 // makes the upload buckets and keys.
 func TestCloudflareStopsWithR2sPriceWhileR2IsOff(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, true)
 	h.cloudflare.R2Off = true
 	code, _, errorOut := h.fromTheCodingAgent(h.addLinkToken()+"\n", "cloudflare")

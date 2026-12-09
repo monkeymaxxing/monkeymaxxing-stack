@@ -45,6 +45,7 @@ func (h *harness) requirePushedVaultCommit(command string) {
 }
 
 func TestBackblazeAndCloudflareCommitAndPushTheVaultSigned(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, true, true)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatalf("backblaze: %v\n%s", err, h.out)
@@ -71,6 +72,7 @@ func TestBackblazeAndCloudflareCommitAndPushTheVaultSigned(t *testing.T) {
 }
 
 func TestVaultRunsRefuseAnUnreadyRepositoryBeforeAnyAccountChange(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	writeFile(t, filepath.Join(h.e.directory, "inventories/servers.yml"), "groups: {}\n# an edit not committed\n")
 	h.answers = []string{masterKeyID, masterKey}
@@ -91,6 +93,7 @@ func TestVaultRunsRefuseAnUnreadyRepositoryBeforeAnyAccountChange(t *testing.T) 
 }
 
 func TestAVaultChangeLeftUncommittedIsPushedByTheNextRun(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.failOn["pgbackrest_b2_write_application_key"] = true
 	if err := h.runBackblaze(); err == nil {
@@ -111,12 +114,15 @@ func TestAVaultChangeLeftUncommittedIsPushedByTheNextRun(t *testing.T) {
 // once it has pulled the team's vault: a checkout behind origin can lack a
 // key the servers' vault holds.
 func TestALeftoverIsDeletedOnlyAfterTheTeamsVaultIsPulled(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.b2.Failures["b2_create_key"] = "drop"
 	if err := h.runBackblaze(); err == nil || !strings.Contains(err.Error(), "may have made the key") {
 		t.Fatalf("want the lost-answer message, got %v", err)
 	}
+	h.b2.Lock()
 	delete(h.b2.Failures, "b2_create_key")
+	h.b2.Unlock()
 	pushFromAnotherCheckout(t, h.git, h.e.directory)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatalf("rerun: %v\n%s", err, h.out)
@@ -134,6 +140,7 @@ func TestALeftoverIsDeletedOnlyAfterTheTeamsVaultIsPulled(t *testing.T) {
 }
 
 func TestAFailedRevokeNamesTheKeyAndWhereToDeleteIt(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	h.vault.failOn["pgbackrest_b2_write_application_key"] = true
 	h.b2.Failures["b2_delete_key"] = "drop"
@@ -159,6 +166,7 @@ func TestAFailedRevokeNamesTheKeyAndWhereToDeleteIt(t *testing.T) {
 }
 
 func TestTwoKeysWithOneNameAfterARotationAreNeverBothDeleted(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t, false, false)
 	if err := h.runBackblaze(); err != nil {
 		t.Fatal(err)

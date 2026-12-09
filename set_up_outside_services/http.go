@@ -9,10 +9,17 @@ import (
 	"time"
 )
 
-// httpClient is shared by the providers' clients. It uses the system's
-// certificate authorities and a time limit, so a stalled request fails with
-// a message instead of waiting forever.
-var httpClient = &http.Client{Timeout: 60 * time.Second}
+// defaultHTTPClient is used by provider clients when no test client is set.
+// It uses the system's certificate authorities and a time limit, so a stalled
+// request fails with a message instead of waiting forever.
+var defaultHTTPClient = &http.Client{Timeout: 60 * time.Second}
+
+func resolveHTTPClient(client *http.Client) *http.Client {
+	if client != nil {
+		return client
+	}
+	return defaultHTTPClient
+}
 
 // apiError is a provider's refusal, holding only the HTTP status and the
 // provider's own error code. It never holds a request, a response body, or
@@ -47,7 +54,7 @@ func (e *networkError) Error() string {
 // doJSON sends one request with a JSON body, or none, and decodes a JSON
 // answer into result. readError turns a refusal's body into a code; its
 // second answer, the provider's message, is never kept.
-func doJSON(provider, call, method, url string, headers map[string]string, body any, result any, readError func([]byte) (string, string)) (int, error) {
+func doJSON(client *http.Client, provider, call, method, url string, headers map[string]string, body any, result any, readError func([]byte) (string, string)) (int, error) {
 	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -66,7 +73,7 @@ func doJSON(provider, call, method, url string, headers map[string]string, body 
 	for name, value := range headers {
 		request.Header.Set(name, value)
 	}
-	response, err := httpClient.Do(request)
+	response, err := resolveHTTPClient(client).Do(request)
 	if err != nil {
 		return 0, &networkError{Provider: provider, Call: call, Err: stripURLFromError(err)}
 	}
