@@ -235,3 +235,12 @@ The contracts below state the required outcomes for changes to the stack.
   `MMHotline`, the AI triage agent, and VPS provider API server-creation
   scripts; those limits are stated plainly during recommendation and in
   `what_one_server_leaves_out` in `monkeymaxxing_stack_checklist.yml`.
+- **Opt-in friction and bug reporting:** The Stack never sends telemetry or
+  feedback automatically. When a person gets stuck, asks to report a problem,
+  or finishes a setup where the agent worked around a Stack bug or stale
+  provider step, `skills/monkeymaxxing-stack/reporting_feedback.md` guides the
+  agent to draft a scrubbed report, show the exact text and destination
+  (`https://monkeymaxxing.com/stack-feedback`), and send it with one visible
+  `curl` command only after an explicit yes (anonymous by default, optional
+  reply email, GitHub issues as public alternative, and GitHub's Security tab
+  for security vulnerabilities).

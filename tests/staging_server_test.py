@@ -205,6 +205,17 @@ class StagingSettingsStayOffProduction(unittest.TestCase):
         app = {'env': {'RAILS_ENV': 'production'}, 'production_uploads_r2_bucket': ''}
         self.assertEqual(self.lines(self.render_settings_file(True, app)), {'RAILS_ENV=production'})
 
+    def test_staging_env_empty_string_clears_inherited_production_env(self):
+        app = {
+            'env': {'APP_ORIGIN': 'https://shop.example.com', 'DIGEST_TO': 'owner@example.com'},
+            'staging_env': {'APP_ORIGIN': 'https://staging.shop.example.com', 'DIGEST_TO': ''},
+            'production_uploads_r2_bucket': '',
+            'staging_uploads_r2_bucket': '',
+        }
+        staging = self.lines(self.render_settings_file(True, app))
+        self.assertIn('DIGEST_TO=', staging)
+        self.assertNotIn('DIGEST_TO=owner@example.com', staging)
+
     def test_an_app_without_uploads_gets_no_bucket_on_staging01_or_production(self):
         app = dict(self.SHOP, production_uploads_r2_bucket='', staging_uploads_r2_bucket='')
         for is_staging_server in (True, False):

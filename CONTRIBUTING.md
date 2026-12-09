@@ -3,9 +3,23 @@
 Bug reports, ideas, and pull requests are welcome. `CONTRIBUTING.md` explains
 how bug reports, ideas, and pull requests become changes to the Stack.
 
-## Reporting a bug or asking for a feature
+## Reporting friction, a bug, or asking for a feature
 
-Open an issue on GitHub. For a bug, include:
+Pick whichever path is easiest for you:
+
+1. **Right inside your coding agent (fastest, no GitHub account needed):**
+   Tell your coding agent *"Report this to the Monkeymaxxing team."* The agent
+   drafts a short scrubbed report with your `stack_version`, `stack_commit`,
+   setup type, step, and coding agent, shows you the exact text, and sends it
+   to [monkeymaxxing.com/stack-feedback](https://monkeymaxxing.com/stack-feedback)
+   only after you say yes. Reports are anonymous by default; you can add an
+   optional reply email if you want a follow-up.
+2. **Web form (no GitHub account needed):**
+   Submit the same form directly at
+   [monkeymaxxing.com/stack-feedback](https://monkeymaxxing.com/stack-feedback).
+3. **Public GitHub issue:**
+   Open an issue on GitHub when you want a public thread others can find. For a
+   bug, include:
 
 - `stack_version` and `stack_commit` from your systems repository's
   `monkeymaxxing_stack_checklist.yml`;
@@ -21,11 +35,13 @@ Stack's decisions, and a proposal is compared with those reasons.
 
 ## Reporting a security problem
 
-Do not open an issue for a security problem: everyone can read issues. The
-Stack's instructions and playbooks run as root on your servers. Report the
-problem privately with **Report a vulnerability** on the repository's
-**Security** tab on GitHub. Only the Stack's maintainers see the report and
-reply in the private vulnerability report.
+Do not open a GitHub issue and do not use `monkeymaxxing.com/stack-feedback`
+for a security problem: GitHub issues are public, and `/stack-feedback` text is
+checked by an automated spam filter. The Stack's instructions and playbooks run
+as root on your servers. Report the problem privately with **Report a
+vulnerability** on the repository's **Security** tab on GitHub. Only the
+Stack's maintainers see the report and reply in the private vulnerability
+report.
 
 ## A pull request is a proposal
 

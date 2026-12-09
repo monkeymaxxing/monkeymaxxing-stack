@@ -161,9 +161,12 @@ problems fixed along the way.
   reason written beside the rule or default, in the guide or in the
   Stack's design. When no reason is written, say so plainly, and never
   invent one. A missing reason is a fault in the guide: offer once to
-  write it up for the Stack's maintainers, as the Monkeymaxxing Stack
-  repository's `CONTRIBUTING.md`, "Reporting a bug or asking for a
-  feature", says.
+  report it using [reporting feedback](reporting_feedback.md).
+- **Reporting friction or workarounds:** If the person gets stuck, asks to
+  report a bug, or if you had to work around a Stack rough spot or stale
+  provider step during setup, follow [reporting feedback](reporting_feedback.md).
+  Never send anything without showing the exact scrubbed text and getting the
+  person's explicit yes.
 
 ## Where the person is: the five parts
 

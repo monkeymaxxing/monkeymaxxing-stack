@@ -94,7 +94,12 @@ up again. Ask "why?" about anything.
 - **"why?"** at any point, about anything: answer in a few lines from the
   reason written beside the rule or default. When no reason is written, say
   so plainly, and never invent one. A missing reason is a fault in the Stack:
-  offer once to write it up as an issue, as the 1-server setup's `CONTRIBUTING.md` says.
+  offer once to report it using [reporting feedback](../reporting_feedback.md).
+- **Reporting friction or workarounds:** If the person gets stuck, asks to
+  report a bug, or if you had to work around a Stack rough spot or stale
+  provider step during setup, follow [reporting feedback](../reporting_feedback.md).
+  Never send anything without showing the exact scrubbed text and getting the
+  person's explicit yes.
 
 ## Where the person is: the four parts
 

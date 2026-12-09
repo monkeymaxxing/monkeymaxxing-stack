@@ -7,7 +7,7 @@ The Monkeymaxxing Stack is an open-source production system for web apps, websit
 Everything runs on commodity VPS or bare-metal servers you own, with compute 7-40x cheaper than hosting platforms (such as Heroku, Render, or Railway) and big cloud.
 
 > [!NOTE]
-> **This is an alpha version.** The system's design is solid. The setup may still have a few rough spots, but your coding agent can get you past them. If anything confuses you or breaks, please tell us: [how to report it](CONTRIBUTING.md). Thanks!
+> **This is an alpha version.** The system's design is solid. The setup may still have a few rough spots, but your coding agent can get you past them. If anything confuses you or breaks, tell your coding agent *"Report this to the Monkeymaxxing team"* (it shows you the exact scrubbed text before sending) or see [how to report it](CONTRIBUTING.md). Thanks!
 
 ## One system, two starting setups
 
