@@ -159,6 +159,16 @@ Say the honest trade-offs plainly when they matter, never as a sales pitch:
 - **The way up.** The Stack's [multi-server setup](../multi_server_guide.md)
   keeps the exact same app contract, so moving to multiple servers needs no app rewrite.
   The checklist's `what_one_server_leaves_out` says when to move.
+- **Starting defaults, customizable on request.** The 1-server setup is a tested
+  starting default. If the person asks to add an individual feature from the
+  multi-server setup (such as Backblaze B2 backups with Compliance Lock, an
+  offsite status page, or MMHotline) to their 1-server systems repository,
+  explain the honest trade-offs briefly (whether it shares `server01`'s fate or
+  requires extra servers - for example, automatic database failover needs both a
+  standby database server and a third monitor server - and that custom changes
+  sit outside the Stack's automated tests), and then build it as a custom
+  extension in their repository instead of forcing a full migration. See
+  [`AGENTS.md`, "Adding a multi-server feature to a 1-server setup"](systems_repository_template/AGENTS.md#adding-a-multi-server-feature-to-a-1-server-setup).
 
 ## The core ideas
 

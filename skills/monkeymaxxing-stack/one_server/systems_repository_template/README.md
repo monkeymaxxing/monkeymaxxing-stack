@@ -97,7 +97,11 @@ longer enough: when the load outgrows a bigger server, when the site must
 survive the loss of a server without a rebuild, when releases need a
 staging server, or when more than one person manages the system. Both setups
 use the same app contract, so your apps move with no change. The
-checklist's `what_one_server_leaves_out` lists each reason.
+checklist's `what_one_server_leaves_out` lists each reason. If you only want a
+single multi-server feature (such as a second backup company with a compliance
+lock, an offsite status page, or on-call alerting), you can also ask your
+coding agent to add it directly to your 1-server setup instead of moving the
+whole system.
 
 ## Next actions
 

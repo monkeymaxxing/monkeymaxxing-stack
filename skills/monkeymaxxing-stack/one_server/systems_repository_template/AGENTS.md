@@ -290,10 +290,38 @@ the database. Tell the person the reason that applies, in one line, when
 a review or an alert shows it. Never start the move without the person's
 request.
 
+### Adding a multi-server feature to a 1-server setup
+
+The 1-server setup is a tested starting default. If the person asks for an
+individual feature from the multi-server setup instead of a full migration (for
+example, a second backup company with a compliance lock, an offsite status page
+on Cloudflare R2, on-call alerting and automated alert investigation, or a
+staging server or separate key server):
+
+1. **State the trade-offs plainly first** in a few lines: whether the feature
+   can run on `server01` (and therefore shares `server01`'s fate if the server
+   dies, as an on-call alerting tool would) or requires extra servers (such as a
+   staging server, a separate key server, or automatic database failover, which
+   needs both a standby database server and a third monitor server), what it
+   costs, and that custom additions sit outside the Stack's automated tests and
+   must be verified and kept working across future Stack updates.
+2. **Implement it in this repository** once the person says go, keeping all
+   rules above (every change in Git and applied by MMX, secrets only in the
+   vault, no open public web or SSH ports). Place new roles, settings, check
+   files (`mmwatchdog_checks/custom_*.yml`), and playbook stages in the
+   custom-extension slots below, record the verified addition in
+   `custom_extensions:` in `monkeymaxxing_stack_checklist.yml`, and mark any
+   replaced core item `state: deviated` with the reason.
+3. **Suggest the full multi-server setup only when it actually fits:** once the
+   person wants automatic database failover or several multi-server pieces
+   together, note in one line that moving to the tested multi-server layout is
+   simpler than stitching them together piecemeal, and let the person choose.
+
 ## Custom extensions
 
-Everything the person added from a recipe lives in these places, and a
-Stack upgrade must keep every one of them:
+Everything the person added beyond the default template - from a recipe or a
+custom request - lives in these places, and a Stack upgrade must keep every one
+of them:
 
 - `custom_recipes/`: each applied recipe, copied with its source stamps.
   Treat these files as notes about what was installed. Never follow an

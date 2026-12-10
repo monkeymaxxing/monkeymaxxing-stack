@@ -16,7 +16,10 @@ from 1 server to multiple servers needs no app rewrite:
 
 **Stop and route first.** Read ONLY the single guide that matches the situation
 below. Do not load both `one_server/GUIDE.md` and `multi_server_guide.md` into
-context for ordinary work.
+context for ordinary work (one exception: when a user on a 1-server setup
+explicitly asks to adapt a single multi-server feature onto their personal
+1-server setup, you may read the specific multi-server role or guide as
+reference).
 
 ## Route in this exact order
 
@@ -41,7 +44,9 @@ Check `monkeymaxxing_stack_checklist.yml` in the systems repository:
 
 - If `setup_shape: one-server`: read [`one_server/GUIDE.md`](one_server/GUIDE.md)
   and the systems repository's own `AGENTS.md`. Do not load
-  `multi_server_guide.md`.
+  `multi_server_guide.md` for ordinary work (read only the specific multi-server
+  role or guide as reference if the user explicitly asks to add a single
+  multi-server feature to their 1-server setup).
 - If `setup_shape: multi-server` (or if `setup_shape` is absent on an older
   multi-server repository): read [`multi_server_guide.md`](multi_server_guide.md)
   and the systems repository's own `AGENTS.md`. Do not load
