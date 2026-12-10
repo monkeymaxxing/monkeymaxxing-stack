@@ -124,7 +124,7 @@ the live screen.
    "the setup fills it" in `README.md`: the site's addresses, the
    repository's link, the app's Actions page, the company's console, the
    alert destination, and the next actions with dates, such as the first
-   weekly local restore check. Commit ("The setup is finished") and push.
+   weekly local restore drill. Commit ("The setup is finished") and push.
 
    **Check:** `grep -n 'the setup fills it' README.md` lists nothing, and
    every `part: setup` item is `done` or `deviated`.
@@ -140,7 +140,7 @@ the live screen.
      ✓ 4. Alerts
 
    Your site is live at https://example.org.  Alerts reach your phone, your backups are locked
-   in Cloudflare, and the restore test passed.
+   in Cloudflare, and the restore drill passed.
 
    You have no regular duty: your server alerts you when something needs you.
    Alerts come in three levels: SOS wakes you for urgent problems, Warning sends a normal notification for daytime attention, and Info stays in your server's event log (`mmwatchdog events`) so routine activity does not disturb you.
@@ -171,9 +171,9 @@ but it cannot say that the server itself froze. The outside alarm runs in
 Cloudflare, so it alerts when `server01` goes silent or the site stops
 answering from the internet.
 
-**The finish screen names Monkeymaxxing updates.** A security fix for the 1-server setup
+**The finish screen names Monkeymaxxing updates.** A security fix for the Stack
 helps only a person who hears about the fix. The person reads the finish
-screen, and may never read the 1-server setup's own README, so the signup address is on
+screen, and may never read the Monkeymaxxing Stack README, so the signup address is on
 that screen.
 
 **The site goes live before alerts.** A person can see the site before

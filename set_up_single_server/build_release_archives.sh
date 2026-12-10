@@ -5,7 +5,7 @@
 # into one_server_software.set_up_single_server in the 1-server template's
 # mmx_project_settings.yml, for the release commit.
 #
-#   ./build_release_archives.sh 0.10.0 /tmp/release
+#   ./build_release_archives.sh 0.1.0 /tmp/release
 #
 # The version must match stack_version in the 1-server template's
 # monkeymaxxing_stack_checklist.yml. Run with GNU tar on Linux (or gtar on
@@ -13,7 +13,7 @@
 # write SHA256SUMS: the release workflow generates one unified SHA256SUMS
 # covering both set-up-outside-services and set-up-single-server.
 set -euo pipefail
-version=${1:?give the version, such as 0.10.0}
+version=${1:?give the version, such as 0.1.0}
 output_directory=${2:?give the output directory}
 source_directory=$(cd "$(dirname "$0")" && pwd)
 template="$source_directory/../skills/monkeymaxxing-stack/one_server/systems_repository_template"

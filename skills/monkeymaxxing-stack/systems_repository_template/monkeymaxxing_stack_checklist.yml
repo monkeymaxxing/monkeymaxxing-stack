@@ -42,7 +42,7 @@
 # Each app's <app>_seed_command_fills_test_data is a Later item, and
 # staging_server is a growth item: the Stack starts without staging01, and
 # operating_guides/add_staging01.md finishes both when the team adds
-# staging01, during the setup for a team that chose the fuller system.
+# staging01, including during setup for a team that chose to add staging01 right away.
 
 setup_shape: multi-server
 stack_version: 0.1.0
@@ -1071,7 +1071,7 @@ growth_and_improvement_items:
       lists only the formation production and staging01 holds no production
       secret. That staging's alerts go no higher than warn is in the optional
       check of the system's protections.
-    trigger: the team choosing the fuller system at setup, or wanting to test releases before production (operating_guides/add_staging01.md)
+    trigger: the team choosing to add staging01 at setup, or wanting to test releases before production (operating_guides/add_staging01.md)
 
   - id: second_app_server
     title: A second app server, app002

@@ -34,7 +34,7 @@ Cloudflare (free plan): your domain, a cache, an attack filter, a private tunnel
 - **Your backups are locked** for 14 days by R2's Bucket Lock, so nobody
   who breaks into `server01` can delete them. Once a week, `server01` restores
   the newest backup into a throwaway Postgres (no network port) and checks
-  your data: the restore test.
+  your data: the restore drill.
 - **MMWatchdog** watches disks, memory, services, Postgres, backups,
   security updates, and known exploited flaws. Alerts come in three levels:
   **SOS** wakes you for urgent problems, **Warning** sends a normal
@@ -87,16 +87,16 @@ Ask in your own words, from your laptop. For example:
 None. Every check that fails alerts you, so a healthy system needs nothing
 from you. When you want a look, say "Review my system": your coding agent
 reports the alerts since the last review, a waiting reboot, the restore
-test's result, and whether the 1-server setup still fits, in about 10 minutes. Once a
+drill's result, and whether the 1-server setup still fits, in about 10 minutes. Once a
 month is a good habit, and never required.
 
-## When to move to the Monkeymaxxing Stack
+## When to move to the multi-server setup
 
-The 1-server setup is one server. Move to the Monkeymaxxing Stack when one server is no
+The 1-server setup is one server. Move to the multi-server setup when one server is no
 longer enough: when the load outgrows a bigger server, when the site must
 survive the loss of a server without a rebuild, when releases need a
-staging server, or when more than one person manages the system. The Stack
-uses the same app contract, so your apps move with no change. The
+staging server, or when more than one person manages the system. Both setups
+use the same app contract, so your apps move with no change. The
 checklist's `what_one_server_leaves_out` lists each reason.
 
 ## Next actions

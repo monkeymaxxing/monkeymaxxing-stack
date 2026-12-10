@@ -25,7 +25,7 @@ Pick whichever path is easiest for you:
   `monkeymaxxing_stack_checklist.yml`;
 - the setup chapter or operating guide, and the step, where the problem
   happened;
-- the coding agent you use, such as Claude Code or Codex;
+- the coding agent you use, such as Claude Code, Codex, Gemini, or Grok;
 - what you expected, and what happened, with the output of the command that
   failed. Remove secrets, keys, and addresses you do not want to publish.
 

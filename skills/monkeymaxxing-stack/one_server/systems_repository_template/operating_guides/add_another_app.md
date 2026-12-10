@@ -131,7 +131,7 @@ another company.
    seeing it in the new app's container log on `server01`
    (`ssh -F ssh/config root@10.20.1.1 "journalctl -u 'blog-web-*' -n 50 --no-pager"`),
    then clear the pending DNS `notes` in `monkeymaxxing_stack_checklist.yml`,
-   commit, and push. The next restore test runs the new app's check
+   commit, and push. The next restore drill runs the new app's check
    queries. Mark the new app's checklist items `done` after their checks.
 
 8. **Tell the person** in one line, with the new address, and update the
@@ -140,5 +140,5 @@ another company.
 ## Why it works this way
 
 **One database and login for each app.** One app can never read or break
-another app's data, and each app moves to the Monkeymaxxing Stack on its
+another app's data, and each app moves to the multi-server setup on its
 own.

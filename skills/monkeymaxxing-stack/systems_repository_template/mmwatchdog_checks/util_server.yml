@@ -139,7 +139,7 @@ check_groups:
           what_is_checked: Weekly backup restore drill
           title_when_failing: Weekly backup restore drill has not passed in 8 days
           title_when_ok_again: Weekly backup restore drill passed
-          explanation: Your backups may still be fine, but no automated restore test passed this week. Check the restore drill logs on util01.
+          explanation: Your backups may still be fine, but no automated restore drill passed this week. Check the restore drill logs on util01.
 
   # Stack releases that fix a flaw attackers exploit now. A stable system
   # upgrades only for a reason, so a routine release of the Stack or of a

@@ -1,5 +1,5 @@
 # The checklist of this system: every setup and verification item of
-# The 1-server setup, in the order the system is built. The coding agent
+# the 1-server setup, in the order the system is built. The coding agent
 # works down the list during the setup and records the result of each check.
 # When the setup ends, every item is done, or deviated with its reason.
 #
@@ -10,7 +10,7 @@
 #                  deviation says what differs and why
 #
 # An item with `part: later_when_it_happens` waits for an event after the
-# setup: the first rollback, the first weekly restore check, or a secret
+# setup: the first rollback, the first weekly restore drill, or a secret
 # rotation. A later item that stays open is no gap in the setup.
 #
 # An item becomes done only after its verification passed, and stays done:
@@ -213,7 +213,7 @@ items:
       403, and changing the lock rules fails. Trade-off the person accepts:
       the Cloudflare account owner can still remove the lock rules.
   - id: the_weekly_local_restore_check_passes
-    title: The weekly local restore check restores the newest backup and passes
+    title: The weekly local restore drill restores the newest backup and passes
     state: open
     part: setup
     protects_against: a backup that cannot be restored, or a lost encryption passphrase
@@ -355,8 +355,8 @@ items:
 custom_extensions: []
 
 # What the 1-server setup leaves out. Informational: none of these is an open item, and
-# none is a gap in the setup. Each one is a reason to move to the Monkeymaxxing
-# Stack, which keeps the same app contract, so no app changes.
+# none is a gap in the setup. Each one is a reason to move to the multi-server
+# setup, which keeps the same app contract, so no app changes.
 what_one_server_leaves_out:
   title: "What the 1-server setup leaves out (when to move to the multi-server setup)"
   items:

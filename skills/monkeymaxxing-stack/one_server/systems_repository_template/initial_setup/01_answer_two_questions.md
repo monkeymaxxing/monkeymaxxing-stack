@@ -148,7 +148,7 @@ Then ask the first question in the same reply.
      Your server:        you create it yourself at the company you choose; I never get a key to your account there
      Backups:            every database change to Cloudflare's file storage, encrypted, locked for 14 days
                          so nobody who breaks into your server can delete them; free up to 10 GB
-     Restore test:       once a week your server proves that the newest backup restores
+     Restore drill:      once a week your server proves that the newest backup restores
      Outside alarm:      a small program in your Cloudflare account that alerts you when your server goes silent
      Your keys:          your server's SSH key and your secrets' passphrase stay on this laptop,
                          and the passphrase in your password manager too
@@ -176,7 +176,7 @@ Then ask the first question in the same reply.
    - **doubleshell:** the release that `one_server_software.doubleshell` pins,
      never a newer one. Download `doubleshell-VERSION-PLATFORM.tar.gz` for
      the laptop's platform from the folder of the pin's `download_url`,
-     such as `doubleshell-0.1.3-macos-arm64.tar.gz`, and check its SHA-256
+     such as `doubleshell-0.1.0-macos-arm64.tar.gz`, and check its SHA-256
      against `laptop_archive_sha256` for that platform. A SHA-256 that
      differs stops the install. Copy the binary to `~/.local/bin`, as
      [doubleshell installation](https://github.com/monkeymaxxing/doubleshell#install)
@@ -273,7 +273,7 @@ Then ask the first question in the same reply.
 - **The laptop lacks Git or OpenSSH** (step 4): name each missing tool and
   install it with the laptop's package manager, after the person's yes.
 - **A pin whose SHA-256 is all zeros** (step 4): the skill came from a
-  The 1-server setup checkout that is not a release. Stop, and tell the person to
+  Monkeymaxxing Stack checkout that is not a release. Stop, and tell the person to
   install a released Stack version.
 - **The person already has a server** with other software on it: the 1-server setup
   needs a new, empty Debian 13 server. Say so in one line, and go on.
@@ -284,7 +284,7 @@ Then ask the first question in the same reply.
 other value has a default that fits a side project, and the person sees
 each default once, with the cost.
 
-**Any company for the server.** the 1-server setup creates no server through a
+**Any company for the server.** The 1-server setup creates no server through a
 company's API, so the person keeps no company key on the laptop, and every
 company that sells a Debian 13 server works on day one.
 

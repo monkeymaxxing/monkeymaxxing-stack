@@ -504,9 +504,9 @@ chapter.
    **Check:** in the alerts part of the setup, `sudo mmwatchdog fleet` on `util01`
    lists `key01`.
 
-## Part 6: The fuller system
+## Part 6: Optional extra servers (`app002` and `staging01`)
 
-10. **The fuller system,** when chapter 1 (answer two questions) recorded it, and `trigger` of
+10. **Optional extra servers (`app002` and `staging01`),** when chapter 1 (answer two questions) recorded them, and `trigger` of
     `staging_server` and `second_app_server` in the checklist says so:
     follow [Add an app server](../operating_guides/add_an_app_server.md)
     for `app002`, with "The second app server's test" at its end, then
@@ -515,7 +515,7 @@ chapter.
     [chapter 3's price screen](03_make_your_server_account_and_your_key_server.md#the-real-price-approved-once). A check through a
     public host name, such as the second app server's test and the
     staging Access check, waits until the domain shows "Active", at the
-    latest until chapter 9 (go live). The smallest system skips this step.
+    latest until chapter 9 (go live). The 4-server base setup skips this step.
 
     **Tell the person:** no message here, because each of the two
     operating guides has its own messages.
@@ -523,7 +523,7 @@ chapter.
     **Check:** the checks of the two operating guides.
 
 **Tell the person when the chapter ends,** after step 8, or after step 10
-with the fuller system:
+when adding `app002` and `staging01`:
 
 > From now on, each change to a server goes the same way: I commit and push the change you approved, then run MMX on `util01` and check the result. Runs take turns.
 > Pushing alone changes no server. Nobody changes a server by hand, because a later run can undo an unrecorded change.

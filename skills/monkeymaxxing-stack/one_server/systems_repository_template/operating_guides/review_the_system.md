@@ -3,10 +3,10 @@
 **When:** the person asks, such as "Review my system" or "How is my
 system?", or at a monthly check-in the person chose. No review is
 required: every check that fails already sends an alert, security updates
-install every day, and the weekly local restore check proves the backups.
+install every day, and the weekly local restore drill proves the backups.
 
 **What this does:** you look at what happened since the last review: the
-alerts, a waiting reboot, the restore test's result, the backups, the disk
+alerts, a waiting reboot, the restore drill's result, the backups, the disk
 and memory, the open checklist items, and whether the 1-server setup still fits. You fix
 what you can, and the person decides the rest.
 
@@ -29,7 +29,7 @@ answers its questions.
    command above differs.
 
    **Check:** you know the alerts since the last review, the restore
-   test's result and date, the newest full backup, the free disk and
+   drill's result and date, the newest full backup, the free disk and
    memory, whether a reboot waits, and what updates wait.
 
 2. **Check the outside.** Each app's public health URL answers `200`. The
@@ -46,11 +46,11 @@ answers its questions.
    review with `what_one_server_leaves_out` in the checklist: memory near the
    limit at releases, an outage that a rebuild made too long, or a second
    person who manages the server. Name a reason to move to the
-   Monkeymaxxing Stack in one line, only when one applies.
+   multi-server setup in one line, only when one applies.
 
 5. **Report, in at most 15 lines,** in the person's words:
 
-   > Your system since the last review: no alerts, the restore test passed on Sunday, and the newest full backup is from Sunday 01:00 UTC.
+   > Your system since the last review: no alerts, the restore drill passed on Sunday, and the newest full backup is from Sunday 01:00 UTC.
    > A kernel update waits for a reboot. I reboot it in your window, Tuesday at 11 pm your time, unless you say otherwise.
    > Disk: 31% used. Memory at releases: enough room.
    > Nothing for you to do.

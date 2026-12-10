@@ -9,7 +9,7 @@
 # To be woken for a check, set that check's alert_severity to sos. warn tells
 # you during the day; sos wakes you, and Pushover repeats it until you
 # acknowledge it. The checks a careful team raises first: the backups,
-# write-ahead log archiving, and the weekly local restore check. Each value
+# write-ahead log archiving, and the weekly local restore drill. Each value
 # below has its reason beside it; change a value only with a reason of your
 # own.
 check_groups:

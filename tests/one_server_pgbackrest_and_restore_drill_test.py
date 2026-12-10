@@ -1,4 +1,4 @@
-"""pgBackRest's settings, and the weekly local restore check program.
+"""pgBackRest's settings, and the weekly local restore drill program.
 
 Part 1, pgbackrest.conf: the template files_used_by_several_roles/pgbackrest.conf
 writes /etc/pgbackrest/pgbackrest.conf for both the backups and a restore. The
@@ -31,7 +31,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-# Loading the restore check program must not write bytecode next to it in the template.
+# Loading the restore drill program must not write bytecode next to it in the template.
 sys.dont_write_bytecode = True
 
 import one_server_template_filler as template_filler
@@ -124,7 +124,7 @@ class PgbackrestSettingsTest(unittest.TestCase):
     def test_full_backups_are_kept_by_time_and_a_backup_holds_the_log_it_needs(self):
         self.assertRegex(self.text, r"(?m)^repo1-retention-full-type=time$")
         self.assertIn("repo1-retention-full={{ int $keep }}", self.text)
-        # The weekly restore check starts a restored copy from the backup's own files.
+        # The weekly restore drill starts a restored copy from the backup's own files.
         self.assertRegex(self.text, r"(?m)^archive-copy=y$")
 
     def test_the_stanza_main_names_the_data_directory_and_the_port(self):
@@ -242,7 +242,7 @@ class PgbackrestSettingsTest(unittest.TestCase):
             self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
 
 
-# ---- the weekly local restore check -------------------------------------------
+# ---- the weekly local restore drill -------------------------------------------
 
 def load_program():
     loader = importlib.machinery.SourceFileLoader("run_local_restore_check", str(RESTORE_CHECK_PROGRAM))

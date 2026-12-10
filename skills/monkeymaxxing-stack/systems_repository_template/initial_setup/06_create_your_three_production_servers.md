@@ -57,8 +57,8 @@ app, `db01` for its data, and `util01` for the system tools. After chapter
    | `app001` | `cx23` | 2 vCPU, 4 GB RAM, 40 GB disk |
    | `db01` | `cx23` | 2 vCPU, 4 GB RAM, 40 GB disk |
    | `util01` | `cx23` | 2 vCPU, 4 GB RAM, 40 GB disk |
-   | `staging01`, with the fuller system, created in chapter 7 | `cx23` | 2 vCPU, 4 GB RAM, 40 GB disk |
-   | `app002`, with the fuller system, created in chapter 7 | `app001`'s type | `app001`'s size |
+   | `staging01`, optional at setup, created in chapter 7 | `cx23` | 2 vCPU, 4 GB RAM, 40 GB disk |
+   | `app002`, optional at setup, created in chapter 7 | `app001`'s type | `app001`'s size |
 
    Use x86 servers for the template's x86 software releases and example
    image build. In Hetzner's US locations, use the CPX line instead:
@@ -91,8 +91,8 @@ app, `db01` for its data, and `util01` for the system tools. After chapter
 
 2. **The prices, checked against chapter 3's price screen.** Read each selected server
    type's current hourly and monthly prices in the chosen location from
-   the provider, through `http://127.0.0.1:8081/`. With the fuller system, the
-   servers include `staging01` and `app002`. The
+   the provider, through `http://127.0.0.1:8081/`. When the team chose to add
+   `staging01` and `app002` at setup, include those two servers too. The
    [provider guide](../provider_guides/README.md) names the request that gives its prices, such as
    OVHcloud's flavor plan codes and public catalog. At OVHcloud these servers stay, so they are VPS
    servers: follow [VPS or Public Cloud](../provider_guides/ovhcloud_public_cloud.md#vps-or-public-cloud-by-how-long-the-server-stays).

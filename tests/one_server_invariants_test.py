@@ -1,7 +1,7 @@
 """Facts about the single-server systems repository template that must always hold.
 
 These tests read the template's files as text (no mmx, no network) and keep
-The 1-server setup what its design says: one server named server01, pinned programs with real
+the 1-server setup what its design says: one server named server01, pinned programs with real
 checksums, no parts of the bigger Monkeymaxxing Stack, no placeholder
 addresses in live settings, every file a playbook or role names present, and
 nothing from a private lab in a public repository.

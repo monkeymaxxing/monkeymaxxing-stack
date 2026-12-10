@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The weekly local restore check of server01's database backups.
+"""The weekly local restore drill of server01's database backups.
 
 Managed by MMX from roles/postgres_and_backups/files/run_local_restore_check
 in the systems repository. Run by restore_drill.service (a systemd timer
@@ -319,7 +319,7 @@ def run_the_check(settings, run=run_command, sleep=time.sleep, clock=time.monoto
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description="The weekly local restore check of server01's database backups.")
+    parser = argparse.ArgumentParser(description="The weekly local restore drill of server01's database backups.")
     parser.add_argument("--settings", default=DEFAULT_SETTINGS_FILE, help="the settings file, JSON (default: " + DEFAULT_SETTINGS_FILE + ")")
     parser.add_argument("--print-plan", action="store_true", help="print the commands the check runs and run nothing")
     given = parser.parse_args(arguments)

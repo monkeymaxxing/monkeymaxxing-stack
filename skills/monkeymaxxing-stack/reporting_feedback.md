@@ -28,7 +28,7 @@ curl -sS -i -X POST https://monkeymaxxing.com/stack-feedback \
   -H 'Content-Type: application/json' \
   --data-binary @- <<'EOF'
 {
-  "stack_version": "v0.10.0",
+  "stack_version": "v0.1.0",
   "stack_commit": "",
   "setup_shape": "one-server",
   "step": "2. Your server and Cloudflare",

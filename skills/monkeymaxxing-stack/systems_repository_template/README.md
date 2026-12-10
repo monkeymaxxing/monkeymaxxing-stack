@@ -26,13 +26,13 @@ Code or Codex, that writes files and runs commands for you.
    passes the requests to your app servers through Cloudflare tunnels. A
    Cloudflare tunnel is a connection that a server opens out to Cloudflare.
    So no server has an open web port.
-2. **Production servers.** The smallest system has three production
+2. **Production servers.** The base multi-server setup has three production
    servers, one of each kind. The app server, `app001`, runs your app. The
    database server, `db01`, runs the Postgres database. The utility server,
    `util01`, runs the three tools that operate the servers: MMX, MMWatchdog,
    and MMHotline. More servers join later, as point 7 says. At setup, your
-   team chooses the smallest system or the fuller system. The fuller system
-   adds a second app server, `app002`, and a test server, `staging01`, where
+   team starts with that 4-server base (including the key server) or adds
+   a second app server, `app002`, and a test server, `staging01`, where
    every release runs first.
 3. **Changes.** Every change to the servers is a commit to your systems
    repository. The systems repository holds the server settings and the
@@ -69,7 +69,7 @@ Code or Codex, that writes files and runs commands for you.
 
 ## Three plain answers
 
-**What happens when a server fails at night?** The smallest system has one
+**What happens when a server fails at night?** The base multi-server setup has one
 app server and one database server. If `app001` or `db01` fails, your site
 stops until the failed server is replaced. MMWatchdog on `util01` checks
 your site. When your site stops answering, MMWatchdog sends an SOS, the

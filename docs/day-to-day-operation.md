@@ -11,7 +11,7 @@ setup writes, shows your values.
 
 ## What happens when a server fails at night
 
-The smallest system has one
+The base multi-server setup has one
 app server and one database server. If `app001` or `db01` fails, your site
 stops until the failed server is replaced. MMWatchdog on `util01` checks
 your site. When your site stops answering, MMWatchdog sends an SOS, the

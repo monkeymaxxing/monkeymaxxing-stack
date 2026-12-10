@@ -316,7 +316,7 @@ server's price. The coding agent does every step from the key server.
 
   > Every change made after 14:01 UTC on 3 November is lost: the orders, sign-ups and edits your customers made since then.
   > The site shows the status page from when I power off the old database servers until the restored database answers.
-  > That takes about 12 minutes on the smallest system, and longer for a larger database.
+  > That takes about 12 minutes on the 4-server base setup, and longer for a larger database.
 
   Reason for the figure: on test servers (`docs/testing.md` in the Stack's
   repository), the restore took 224 seconds and

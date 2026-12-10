@@ -274,8 +274,8 @@ account screen of step 1 is the opening.
    works, before anything is ordered, check the stock and read the price
    of every server of the plan, in one go: `key01`'s size in the key server's
    location, and each production server's size in production's location
-   (`app001`, `db01`, `util01`, and with the fuller system `staging01`
-   and `app002`), with the sizes of
+   (`app001`, `db01`, `util01`, plus `staging01`
+   and `app002` when the team chose to add them at setup), with the sizes of
    [chapter 6's table](06_create_your_three_production_servers.md#steps).
    Use the route this chapter already uses to read the provider before
    the key server exists: the provider scripts and the guide's read-only

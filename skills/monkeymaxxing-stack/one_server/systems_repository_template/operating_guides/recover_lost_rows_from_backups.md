@@ -32,7 +32,7 @@ approves each change to live data.
 ## Inspect a copy, and copy rows back
 
 1. **Restore a copy beside the live database.** On `server01`, as root,
-   restore into a scratch directory, the way the weekly restore test does,
+   restore into a scratch directory, the way the weekly restore drill does,
    but to the chosen moment. Then start the copy as a second Postgres with
    `server01`'s own Postgres 17 programs, which fetch the archived changes up
    to that moment from R2:
@@ -55,7 +55,7 @@ approves each change to live data.
    The copy listens on no network address, only on its own socket in
    `/var/lib/one-server-recovery`, and its archive is off, so it can never write
    to the live backups. Restoring the copy from R2 takes about as long as
-   the weekly restore test.
+   the weekly restore drill.
 
    **Check:**
    `runuser -u postgres -- psql --host=/var/lib/one-server-recovery --port=5433 --dbname=shop -c 'select count(*) from orders'`

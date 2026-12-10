@@ -272,7 +272,7 @@ the person's. Then you push the changes and watch the first build.
      `write_the_seed_command.md` explains how to build the seed command
      from the app's schema and existing seed tools, with a worked example.
 
-     The setup requires the seed command only for the fuller system,
+     The setup requires the seed command only when adding `staging01` at setup,
      because `staging01` needs invented data in its database. Otherwise the
      checklist item `<app>_seed_command_fills_test_data`, a Later item,
      waits until developers need test data or the team adds `staging01`.

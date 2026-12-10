@@ -85,7 +85,7 @@ up again. Ask "why?" about anything.
   needs it or asks.
 - **Guided,** after "guide me": before each of the four parts, say in at
   most about eight lines what is about to be built and why, in the person's
-  words, from the setup files and [the 1-server setup's design](https://github.com/monkeymaxxing/monkeymaxxing-stack/blob/main/docs/design.md).
+  words, from the setup files and [the Stack design](https://github.com/monkeymaxxing/monkeymaxxing-stack/blob/main/docs/design.md).
   Then ask "Any questions before I start this part?" and wait. After each
   part, say in three or four lines what now exists.
 - **Switching.** "go fast" returns to the default at once. Any wording that
@@ -156,8 +156,8 @@ Say the honest trade-offs plainly when they matter, never as a sales pitch:
 - **Backups locked in R2.** The R2 Bucket Lock stops a compromised `server01`
   from deleting its backups. The Cloudflare account owner can still remove
   the lock rule.
-- **The way up.** The [Monkeymaxxing Stack](https://github.com/monkeymaxxing/monkeymaxxing-stack)
-  keeps the exact same app contract, so moving to it needs no app rewrite.
+- **The way up.** The Stack's [multi-server setup](../multi_server_guide.md)
+  keeps the exact same app contract, so moving to multiple servers needs no app rewrite.
   The checklist's `what_one_server_leaves_out` says when to move.
 
 ## The core ideas
@@ -221,8 +221,8 @@ Introduce each idea when its first action comes, not all at once.
 
 ## Guides for your app
 
-The guides in Monkeymaxxing Recipes apply to the 1-server setup unchanged, because the 1-server setup and
-the Monkeymaxxing Stack use the same app contract. Read the one for the app's
+The guides in Monkeymaxxing Recipes apply to the 1-server setup unchanged, because both the 1-server setup and
+the multi-server setup use the same app contract. Read the one for the app's
 framework or its current host when you get an app ready, or add one:
 
 - [Framework guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/tree/main/frameworks):

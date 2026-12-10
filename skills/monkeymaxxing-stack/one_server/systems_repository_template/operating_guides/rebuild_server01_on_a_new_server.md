@@ -96,7 +96,7 @@ restore the database.
 
    The run closes the public SSH port, finds the backup history in the
    bucket, starts MMWatchdog and the check-in, the tunnel, and the apps at
-   their tags in `deployed_image_tags`, and runs the restore test until it
+   their tags in `deployed_image_tags`, and runs the restore drill until it
    passes.
 
    **Check:** each app's public health URL answers `200`, and the outside

@@ -2,7 +2,7 @@
 
 Read [the systems repository rules](../AGENTS.md#the-rules) first.
 
-**When:** the team chose the fuller system in
+**When:** the team chose to add `staging01` at setup in
 [chapter 1 (answer two questions)](../initial_setup/01_answer_two_questions.md),
 and chapter 7 (install everything on the production servers) sends you
 here; or, later, the team wants to try each release on a test server
@@ -43,7 +43,7 @@ explains each term.
   [chapter 6 (create your three production servers: app, database, and tools)](../initial_setup/06_create_your_three_production_servers.md),
   and that the person makes one more Cloudflare link token in step 3.
   `staging01` is outside the growth limits, so the person approves its
-  price before step 2. A team that chose the fuller system approved it in
+  price before step 2. A team that chose to add `staging01` at setup approved it in
   chapter 6.
 - **A push alone changes no server.** Apply each configuration change as
   [Making a change](../AGENTS.md#making-a-change)

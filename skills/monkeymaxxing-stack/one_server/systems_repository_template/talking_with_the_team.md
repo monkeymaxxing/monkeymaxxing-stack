@@ -108,7 +108,7 @@ tells the person nothing.
   | Containerfile, Dockerfile | "the file that says how your app is packaged for the server" |
   | image, image tag, commit ID | "your app's packaged version"; "your newest version" |
   | HTTP 200, a status code | "your site answers" |
-  | restore check, before it is explained | "the restore test, a weekly check that your backups really restore" |
+  | restore drill, before it is explained | "the restore drill, a weekly check that your backups really restore" |
   | system review, before it is explained | "a system review, a short look at alerts, updates and backups that I do when you ask" |
   | pgBackRest, WAL, archive | "your backups" |
   | Bucket Lock | "a lock that keeps each backup for 14 days, so nobody who breaks into your server can delete it" |
@@ -239,7 +239,7 @@ documentation.
 | Laptop | The person's own computer, where the coding agent, MMX, doubleshell, the SSH key, and the vault passphrase file live. Any computer the person develops on works the same way. |
 | Systems repository | The private Git repository with every server setting and the encrypted secrets, not app code. It lives on the laptop, with a copy at GitHub. |
 | App's repository | The files that hold the app's code and tests. |
-| the 1-server setup's repository | The source of the 1-server setup's instructions and template. It never changes a running system by itself. |
+| Monkeymaxxing Stack repository | The source of the Stack's instructions and templates (both the 1-server setup and the multi-server setup). It never changes a running system by itself. |
 | MMX | The program on the laptop that makes `server01` match the systems repository. |
 | Run | One time that MMX applies the systems repository to `server01`. |
 | Dryrun | A preview that shows what a run would change, without changing anything. |
@@ -253,7 +253,7 @@ documentation.
 | WireGuard | The encrypted private network between the laptop and `server01`. |
 | Operating guide | A tested file of steps for a planned change or recovery, in `operating_guides/`. |
 | Checklist | `monkeymaxxing_stack_checklist.yml`: each item's state (`done`, `open`, or `deviated`) and its evidence. |
-| System review | A look, on the person's request, at the alerts, a waiting reboot, the restore test's result, and open checklist items ([Review the system](operating_guides/review_the_system.md)). |
+| System review | A look, on the person's request, at the alerts, a waiting reboot, the restore drill's result, and open checklist items ([Review the system](operating_guides/review_the_system.md)). |
 | Maintenance window | The person's weekly UTC hour (`maintenance_window` in `mmx_project_settings.yml`) for reboots. |
 | Alert pause | MMWatchdog's own maintenance, during a reboot, so the reboot sends no false alert. Say "alert pause" so the pause is not confused with the maintenance window. |
 | MMWatchdog | The program on `server01` that checks disks, memory, services, Postgres, backups, security updates, and known exploited flaws, and alerts the person. |
@@ -270,7 +270,7 @@ documentation.
 | Bucket | A named storage area in R2. |
 | Bucket Lock | R2's rule that keeps each backup for `lock_backups_against_deletion_for_days` (14 by default). `server01`'s R2 key cannot remove the rule, but the Cloudflare account owner can. |
 | pgBackRest | The program that sends every database change and a nightly backup to R2, encrypted. |
-| Restore check | The weekly test on `server01` that restores the newest backup into a throwaway local Postgres (no network port), runs each app's check queries, and removes it. |
+| Restore drill | The weekly check on `server01` that restores the newest backup into a throwaway local Postgres (no network port), runs each app's check queries, and removes it. |
 | Container image | The app packaged with what it needs to run, so it runs the same everywhere. |
 | Image tag | The name of one image version: the app's full 40-character commit ID. |
 | CI | The Git host's automatic tests and build, which test, build, and push the app's image. |
@@ -281,7 +281,7 @@ documentation.
 | Postgres | The database on `server01`, one database and login for each app. |
 | Pushover | The phone app that gets alerts by default, with a one-time fee. |
 | Deviation | An intentional difference from the 1-server setup's design, recorded in the checklist with its reason. |
-| Monkeymaxxing Stack | the 1-server setup's bigger sibling: several servers, automatic database failover, and more. It uses the same app contract, so apps move with no change. |
+| Multi-server setup | The Monkeymaxxing Stack's multi-server setup: separate app, database, utility, and key servers, automatic database failover once a second database server is added, and on-call alerting. It uses the same app contract, so apps move from 1 server with no change. |
 
 ## Credits
 

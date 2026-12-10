@@ -555,7 +555,7 @@ fleet_stages:
             shop_R2_ACCESS_KEY_ID: "{{ .secrets.shop_R2_ACCESS_KEY_ID }}"
             shop_R2_SECRET_ACCESS_KEY: "{{ .secrets.shop_R2_SECRET_ACCESS_KEY }}"
 
-  # The weekly local restore check proves the newest backup restores. A new
+  # The weekly local restore drill proves the newest backup restores. A new
   # system would otherwise wait up to a week for its first proof, and
   # MMWatchdog's check of the result would warn meanwhile. This stage runs the
   # check now, and again on every run, until one has passed. Before starting

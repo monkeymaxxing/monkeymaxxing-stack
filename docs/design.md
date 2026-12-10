@@ -471,9 +471,9 @@ who knows the route can tell where they are and why a step comes when it
 does, and no chapter needs a fact or an account from a later one.
 
 - Chapter 1 (answer two questions) asks for the domain, where most users are, and whether the
-  team wants the smallest system or the fuller one, each question
+  team wants the base 4-server setup or also wants `staging01` and `app002` right away, each question
   separately. The server location and Backblaze's region depend on the
-  domain and where most users are. The fuller system's two servers come
+  domain and where most users are. Those two extra servers (`staging01` and `app002`) come
   in chapter 7 (install everything on the production servers), through the
   operating guides that add them on any later day.
   Three things are defaults, not questions: the weekly restore drill and full backup run on Sunday
@@ -1050,7 +1050,7 @@ phone before the agent's "does not affect you". The parts:
 
 - **Every warn waits for the agent** (above, in
   [What the triage agent may do without a person](#what-the-triage-agent-may-do-without-a-person)).
-- **One finding, one alert.** MMWatchdog 0.2.0's fleet hub keeps one open
+- **One finding, one alert.** MMWatchdog's fleet hub keeps one open
   incident per exact finding for every destination, and sends servers
   that join it in one update on a shared 6-hour tick
   (`send_newly_affected_nodes_every`, MMWatchdog's default, which the
@@ -3332,7 +3332,7 @@ look unfinished and turn a review into a reading of the whole file.
 
 `staging_server`, `second_app_server`, and each app's
 `<app>_seed_command_fills_test_data` are Later items for every team. A
-team that chooses the fuller system in chapter 1 (answer two
+team that chooses to add `staging01` and `app002` at setup in chapter 1 (answer two
 questions) gets their `waits_for` set to
 chapter 7's step that adds the two servers, and the operating guides
 that add the servers finish the items. Reason: the items move nowhere in
@@ -4519,8 +4519,8 @@ host names (`staging: {}`): each fleet stage of `every_server` that selects only
 coding agent omits staging deploys. A run loads only the secrets of the
 stages that select a server, so a system without `staging01` needs no
 `staging_` key in the vault, although `mmx secrets usage` lists them as
-not defined. Setup asks one question: the smallest system, or the fuller
-one, which adds `staging01` and `app002` in chapter 7 (install everything
+not defined. Setup asks one question: the 4-server base setup, or adding
+`staging01` and `app002` right away in chapter 7 (install everything
 on the production servers) with
 [Add staging01](../skills/monkeymaxxing-stack/systems_repository_template/operating_guides/add_staging01.md)
 and [Add an app server](../skills/monkeymaxxing-stack/systems_repository_template/operating_guides/add_an_app_server.md),
@@ -5134,15 +5134,13 @@ the type-back takes only that exact text, apart from spaces at its ends.
 A copy that differs only in capitals or spaces is refused with a message
 that says so. Reason: MMX opens the bundle only with the exact
 passphrase, so a looser check would pass a copy that fails at the
-recovery. Versions up to 0.4.0 showed two spaces between words, so a team
-may have saved such a copy, and a bundle may be encrypted with two: every
-procedure that takes a recovery passphrase from a person
+recovery. Every procedure that takes a recovery passphrase from a person
 (`with_recovery_passphrase` in `rebuild_a_key_server.md`, and the key server
 blocks that read it) tries it as typed with `mmx secrets list-keys`, which
-changes no file, and only when MMX refuses it turns a run of spaces into
-one. Reason for the order: an older team-departure procedure encrypted
-the bundle with the spacing the person typed, so squeezing first would
-refuse that bundle's right passphrase.
+changes no file, and only when MMX refuses it collapses any run of spaces
+into one. Reason for the order: a saved passphrase or bundle may contain
+extra spaces, so trying the exact input first avoids refusing a bundle
+whose passphrase kept those spaces.
 
 **Person mode stays.** `backblaze`, `cloudflare` and `secrets` keep their
 hidden prompts for the person: the paste window during the setup, a key
@@ -6948,7 +6946,7 @@ One `server01` server can host one app or several (`apps.<app>` in `mmx_project_
 - **Plain Postgres 17 + pgBackRest to Cloudflare R2 with 14-day Bucket Lock:** Eliminates a third storage account (Backblaze B2) while keeping backups off the VPS provider. Two prefix Bucket Lock rules lock WAL segments (`pgbackrest/archive/main/1`) and backup folders (`pgbackrest/backup/main/2`) for `lock_backups_against_deletion_for_days` days while leaving mutable index files writable; a scoped R2 token on `server01` can write objects but cannot alter Bucket Lock rules. Trade-off: backups share the Cloudflare account with the front door, and unlike B2 Compliance Lock, the Cloudflare account owner can remove a Bucket Lock rule.
 - **Weekly local restore drill (`restore_drill.timer`):** Restores the newest R2 backup into a scratch directory on `server01`, starts a throwaway Postgres on a private Unix socket using Debian's installed Postgres binaries (`/usr/lib/postgresql/<major>/bin`), runs each app's check query, then stops and cleans up. Proves backups and the cipher passphrase work with zero extra server cost.
 - **`doubleshell` over WireGuard (UDP 443 -> 51820) with 256-bit `PresharedKey`, port 22 closed:** Same SSH transport as the multi-server setup, independent of Cloudflare availability.
-- **Standalone `MMWatchdog` + Cloudflare Worker outside alarm (`skills/monkeymaxxing-stack/one_server/worker/outside_alarm_worker.js`):** Single-file, zero-dependency Worker using one SQLite-backed Durable Object (`OutsideAlarm`, token secret `OUTSIDE_ALARM_TOKEN`) for both the dead man's switch (`POST /check-in`, `POST /send-test`) and active edge `/health` checks (`scheduled()` Cron Trigger every 5 minutes).
+- **Standalone `MMWatchdog` + Cloudflare Worker outside alarm (`skills/monkeymaxxing-stack/one_server/worker/outside_alarm_worker.js`):** Single-file, zero-dependency Worker using one SQLite-backed Durable Object (`OutsideAlarm`, token secret `OUTSIDE_ALARM_TOKEN`) for both the missing-check-in outside alarm (`POST /check-in`, `POST /send-test`) and active edge `/health` checks (`scheduled()` Cron Trigger every 5 minutes).
 - **Separate laptop setup helper (`set_up_single_server/`):** Runs on macOS/Linux laptops (4 release archives) so key-server commands stay on Linux key servers and laptop commands stay on laptops. Packaged together with `set_up_outside_services` under one release tag and one unified `SHA256SUMS`. Trade-off: keys and the encrypted vault passphrase stay on the developer's laptop (never in AI chat), unlike the multi-server key server (`key01`).
 - **Real hostnames, OS CA store, zero test switches:** Every command connects to real service hostnames (`api.cloudflare.com`, `*.r2.cloudflarestorage.com`, `*.workers.dev`, `api.pushover.net`) using standard OS TLS verification.
 

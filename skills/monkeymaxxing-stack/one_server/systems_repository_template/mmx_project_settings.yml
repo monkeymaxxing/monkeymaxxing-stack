@@ -20,15 +20,15 @@ vars:
   #
   # nightly_work_starts_at: "01:00". The daily differential database backup
   # starts at this UTC time. On weekly_work_day the full database backup
-  # starts at this time, the weekly local restore check follows two hours
+  # starts at this time, the weekly local restore drill follows two hours
   # later, and the unused-image cleanup three hours later. "HH:MM", from
   # 00:00 to 20:59, so the last job starts before midnight UTC.
   nightly_work_starts_at: "01:00"
   # weekly_work_day: sunday by default. The day of the full database backup,
-  # the weekly local restore check, and the unused-image cleanup. Reason for
-  # Sunday: most apps have their fewest users then, and the restore check's
+  # the weekly local restore drill, and the unused-image cleanup. Reason for
+  # Sunday: most apps have their fewest users then, and the restore drill's
   # result is ready at the start of the week. A full backup every week is
-  # fixed: the restore check needs a recent full backup.
+  # fixed: the restore drill needs a recent full backup.
   weekly_work_day: sunday
   # The weekly window for planned reboots (playbooks/reboot_after_updates.yml).
   # No server reboots by itself. A waiting reboot can wait for a window:
@@ -119,7 +119,7 @@ vars:
           where_the_value_comes_from: generated_by_the_setup
         R2_SECRET_ACCESS_KEY:
           where_the_value_comes_from: generated_by_the_setup
-      # The weekly local restore check restores the newest backup into a
+      # The weekly local restore drill restores the newest backup into a
       # throwaway Postgres and runs each query read-only against the app's
       # database. Every query must answer true. A restore with no data fails.
       restore_drill_check_queries:
@@ -199,7 +199,7 @@ vars:
   # How long backups are kept. Each setting has a minimum, and the template
   # refuses a value below it:
   # keep_database_backups_for_days: 21. At least 14. A full backup runs every
-  #   week and the weekly restore check needs the previous full backup.
+  #   week and the weekly restore drill needs the previous full backup.
   #   pgBackRest keeps full backups for this many days.
   # lock_backups_against_deletion_for_days: 14. From 8 up to
   #   keep_database_backups_for_days, because pgBackRest must never try to
@@ -266,7 +266,7 @@ vars:
   # Keep these three boundary comment lines intact for clean upgrades.
   # Settings that a recipe adds for your own extensions go inside custom,
   # such as custom: {redis_max_memory_megabytes: 256}. The 1-server setup reads none of them.
-  # A the 1-server setup upgrade never changes the lines between these markers.
+  # A Stack upgrade never changes the lines between these markers.
   custom: {}
   # Keep these three boundary comment lines intact for clean upgrades.
   # End of custom settings.

@@ -404,7 +404,7 @@ test("a tab in a header value is allowed", async () => {
   assert.equal((await checkIn(new FakeStorage(), [tab], T)).status, 200);
 });
 
-// ------------------------------------------------------- Dead man's switch
+// ----------------------------------------------------------- Outside alarm
 
 test("the alarm sends each held message after its delay once check-ins stop", async () => {
   const storage = new FakeStorage();
@@ -1063,7 +1063,7 @@ test("health checks run while check-ins are silent, and alert on their own", asy
   await healthRun(storage, probe, services, T + 5 * minute);
   await healthRun(storage, probe, services, T + 10 * minute);
   assert.deepEqual(services.sent.map((r) => r.url), [alertUrl]);
-  assert.equal(storage.alarm, T + 10 * minute, "the dead man's switch alarm is unaffected");
+  assert.equal(storage.alarm, T + 10 * minute, "the outside alarm check-in timer is unaffected");
 });
 
 test("a run keeps inside the 50 outgoing requests of the Workers Free plan", async () => {

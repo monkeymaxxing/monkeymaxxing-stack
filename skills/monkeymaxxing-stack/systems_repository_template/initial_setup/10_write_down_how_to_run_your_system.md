@@ -76,7 +76,7 @@ and when.
      the system does not survive", with the current servers: the
      production servers in point 2 of "The system in seven points", and
      the servers in "What happens when a server fails at night?". Keep the
-     first page's other sentences. With the fuller system, say that the
+     first page's other sentences. If the team added `app002` and `staging01` at setup, say that the
      system has `app002` and `staging01`.
    - The app, alert dashboard, MMX history location, and status page links.
    - The app repository, image-build instructions, optional CI link, and

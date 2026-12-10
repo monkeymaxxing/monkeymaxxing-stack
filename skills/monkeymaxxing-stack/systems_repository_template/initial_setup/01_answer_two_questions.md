@@ -171,9 +171,9 @@ answers.
      so a production outage leaves the key server working. The separate place is
      a good default, not a must: when it costs more, chapter 3's price
      screen compares both places.
-   - **Size:** the smallest system, three production servers and one
-     key server. The fuller system adds `staging01`, a test server, and
-     `app002`, a second app server.
+   - **Size:** the 4-server base (three production servers and one
+     key server). Teams that want optional servers right away can also add
+     `staging01`, a test server, and `app002`, a second app server.
    - **Your app's address:** the domain the person named, as named, such
      as `example.com`. The domain itself is the default. Never choose a
      name such as `shop.example.com` yourself: offer it only when the
@@ -241,7 +241,7 @@ answers.
    Here is what I will set up.
 
      Servers near:       Falkenstein         (from your laptop's time zone; change it if your users are elsewhere)
-     Size:               the smallest system: 3 servers, and 1 key server
+     Size:               the 4-server base: 3 production servers, and 1 key server
                          (your key server is a small server of your own that holds your keys and secrets,
                           so neither your laptop nor I ever hold them; I work through it)
      Your app's address: example.com
@@ -332,7 +332,7 @@ answers.
    pins, never a newer one: download
    `doubleshell-VERSION-PLATFORM.tar.gz` for the laptop's platform from
    the folder of the pin's `download_url`, such as
-   `doubleshell-0.1.2-macos-arm64.tar.gz`, check its SHA-256 against
+   `doubleshell-0.1.0-macos-arm64.tar.gz`, check its SHA-256 against
    `laptop_archive_sha256` for that platform, and copy the binary to
    `~/.local/bin`, as
    [doubleshell installation](https://github.com/monkeymaxxing/doubleshell#install)
@@ -401,9 +401,9 @@ answers.
    - `stack_commit` in `monkeymaxxing_stack_checklist.yml`, from
      `git -C TEMPLATE_DIRECTORY rev-parse HEAD` when the template belongs
      to a clone. Without a source clone, remove `stack_commit`.
-   - With the fuller system, set `trigger` of `staging_server` and
+   - If the team chose to add `staging01` and `app002` at setup, set `trigger` of `staging_server` and
      `second_app_server` in `monkeymaxxing_stack_checklist.yml` to
-     `when your coding agent installs everything on your servers: the team chose the fuller system`.
+     `when your coding agent installs everything on your servers: the team chose to add staging01 and app002 at setup`.
      The person may read the checklist, so the value names no chapter.
    - What the triage agent may do,
      `what_the_triage_agent_may_do_without_a_person`, keeps the template's
@@ -457,9 +457,9 @@ answers.
 other value has a default that fits a small team, and the person sees each
 default once, with the cost.
 
-**The smallest system first.** The smallest system costs least and has the
-fewest parts to learn. Either extra server can be added on a later day with
-one operating guide.
+**The 4-server base first.** Starting with the base multi-server setup costs least and has the
+fewest parts to learn. Optional servers (`staging01`, `app002`, `db02`) can be added on a later day with
+one operating guide each.
 
 **The time zone stands for the users.** Most teams start near their users.
 The region line says how to change the place, because a team with users far

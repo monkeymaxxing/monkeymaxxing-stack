@@ -233,7 +233,7 @@ The system is described on one page,
 [What the Monkeymaxxing Stack builds](systems_repository_template/README.md#what-the-monkeymaxxing-stack-builds),
 at the top of the template's README. Each team's README opens with the
 same page for the team's own servers, followed by links and test results.
-The smallest system starts with one server of each kind: if `app001` or
+The base multi-server setup starts with one server of each kind: if `app001` or
 `db01` fails, the site stops until a replacement is ready. A second app
 server and a healthy database replica take over automatically once added;
 the checklist says when to add them.

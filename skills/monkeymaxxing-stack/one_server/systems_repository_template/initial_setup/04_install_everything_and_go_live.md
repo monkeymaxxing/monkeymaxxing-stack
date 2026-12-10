@@ -70,7 +70,7 @@ compact map already said it.
       apps, so a failed app still leaves MMWatchdog watching.
    5. Installs Caddy and `cloudflared`, runs each app's migrations, and
       starts each app's web and job containers.
-   6. Runs the restore test: the newest backup restores into a throwaway
+   6. Runs the restore drill: the newest backup restores into a throwaway
       Postgres on a private Unix socket, each app's check queries answer
       true, and that Postgres and its files are removed.
 
@@ -169,7 +169,7 @@ compact map already said it.
      Your site has no phone alerts yet: that is the next part.
 
    Your server has no open web port and no public SSH port.  Your database is backed up
-   to Cloudflare, locked for 14 days, and the restore test passed.
+   to Cloudflare, locked for 14 days, and the restore drill passed.
    ```
 
    Under it, at most four lines of what is still open, in the person's
@@ -246,7 +246,7 @@ compact map already said it.
   harmed. Read the app's log with
   `ssh -F ssh/config root@10.20.1.1 journalctl -u 'shop-web-*' -n 50`,
   fix the app or its settings, and run again.
-- **The restore test fails** (step 2): read
+- **The restore drill fails** (step 2): read
   `/var/lib/restore-drill/last-result.json` on `server01`. A check
   query that answers false on a new, empty app is the usual cause: change
   the query to one the app's first migration makes true.
@@ -260,7 +260,7 @@ one has.
 **Monitoring before the apps.** A failed app start must never leave the
 server unwatched.
 
-**A restore test before going live.** A backup is only proven by a restore,
+**A restore drill before going live.** A backup is only proven by a restore,
 so the site goes live with backups that are known to work.
 
 Next: [Turn on alerts](05_turn_on_alerts.md).

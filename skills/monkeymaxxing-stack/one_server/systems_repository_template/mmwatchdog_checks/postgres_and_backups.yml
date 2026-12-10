@@ -7,7 +7,7 @@
 # Managed by MMX from mmwatchdog_checks/postgres_and_backups.yml in the systems repository.
 # To be woken for a check, set that check's alert_severity to sos. The
 # checks a careful team raises first: the backups, write-ahead log
-# archiving, and the weekly local restore check.
+# archiving, and the weekly local restore drill.
 check_groups:
   # The checks log in as the operating system account postgres, through the
   # server's local socket.
@@ -107,7 +107,7 @@ check_groups:
           title_when_ok_again: Daily database backup succeeded
           explanation: No fresh pgBackRest backup completed in the last 26 hours, or pgBackRest reported an error. Earlier backups still restore.
 
-  # The weekly local restore check (/usr/local/sbin/run_local_restore_check)
+  # The weekly local restore drill (/usr/local/sbin/run_local_restore_check)
   # restores the newest backup into a throwaway Postgres and runs each
   # app's restore_drill_check_queries. It writes
   # /var/lib/restore-drill/last-result.json. The check below fails
@@ -126,24 +126,24 @@ check_groups:
           script: |
             file=/var/lib/restore-drill/last-result.json
             if [ ! -f "$file" ]; then
-              echo "no weekly local restore check result yet: $file does not exist"
+              echo "no weekly local restore drill result yet: $file does not exist"
               exit 1
             fi
             if [ -z "$(find "$file" -mmin -11520)" ]; then
-              echo "the last weekly local restore check result is older than 8 days"
+              echo "the last weekly local restore drill result is older than 8 days"
               exit 1
             fi
             python3 -I - "$file" <<'PYTHON'
             import json, sys
             result = json.load(open(sys.argv[1]))
             if result.get("result") != "passed":
-                print("the last weekly local restore check failed: " + str(result.get("error", "")))
+                print("the last weekly local restore drill failed: " + str(result.get("error", "")))
                 sys.exit(1)
-            print("the last weekly local restore check passed, backup " + str(result.get("backup_label", "")))
+            print("the last weekly local restore drill passed, backup " + str(result.get("backup_label", "")))
             PYTHON
         alert_severity: warn
         alert_text:
-          what_is_checked: Weekly backup restore test
-          title_when_failing: Weekly backup restore test failed or is overdue
-          title_when_ok_again: Weekly backup restore test passed
-          explanation: The latest automated restore test failed or has not passed in the last 8 days. Check the details below and the restore test logs on server01.
+          what_is_checked: Weekly backup restore drill
+          title_when_failing: Weekly backup restore drill failed or is overdue
+          title_when_ok_again: Weekly backup restore drill passed
+          explanation: The latest automated restore drill failed or has not passed in the last 8 days. Check the details below and the restore drill logs on server01.

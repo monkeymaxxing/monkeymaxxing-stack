@@ -20,10 +20,10 @@ notes name as a person's step.
 ## Steps
 
 1. **Read the release notes** of every version between `stack_version` and
-   the new one, at the 1-server setup's repository on GitHub. Note each step the notes
+   the new one, at the Monkeymaxxing Stack repository on GitHub. Note each step the notes
    name, such as a new setting, a new vault key, or a new Debian release.
 
-2. **Install the new skill version** as the 1-server setup's README says, and the new
+2. **Install the new skill version** as the Monkeymaxxing Stack README says, and the new
    `set-up-single-server`, as the initial setup's
    [Answer two questions](../initial_setup/01_answer_two_questions.md),
    step 4, does.
@@ -60,12 +60,12 @@ notes name as a person's step.
 5. **Show the plan, and ask.** List each change in one line in the person's
    words, with any downtime and any step for the person:
 
-   > the 1-server setup 0.2.0 has 3 changes for your system: a newer MMWatchdog, a check for a full disk earlier, and a new setting for the restore test's time. Nothing goes down. Upgrade now?
+   > Monkeymaxxing Stack 0.2.0 has 3 changes for your system: a newer MMWatchdog, a check for a full disk earlier, and a new setting for the restore drill's time. Nothing goes down. Upgrade now?
 
    **Check:** the person said yes.
 
 6. **Apply.** `mmx validate one_server`, then write the new `stack_version`
-   and `stack_commit` into the checklist. Commit ("Upgrade to the 1-server setup 0.2.0")
+   and `stack_commit` into the checklist. Commit ("Upgrade to Monkeymaxxing Stack 0.2.0")
    and push. Run `mmx dryrun one_server` and `mmx run one_server`.
 
    **Check:** the run ends with no failed node, each app's public health

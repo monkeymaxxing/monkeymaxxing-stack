@@ -130,7 +130,7 @@ The map gives the times. When the person asks for more, say:
 >   about a day, and nothing speeds it up. I keep working meanwhile. Your
 >   site goes live once the move is finished.
 > - "Install and go live" takes about 20 minutes: installing everything,
->   the first backup, and a restore test, a check that your backup really
+>   the first backup, and a restore drill, a check that your backup really
 >   restores. Keep your laptop awake: I work from it.
 >
 > If your app needs bigger changes first, such as moving from SQLite to

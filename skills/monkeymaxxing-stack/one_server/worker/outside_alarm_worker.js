@@ -3,7 +3,7 @@
 // your server from outside, so it still works when the server is frozen, out of
 // memory, or offline. It does two jobs:
 //
-// 1. Dead man's switch. Your server checks in every minute with its "held
+// 1. Outside alarm. Your server checks in every minute with its "held
 //    messages": ready-made HTTPS requests (to Pushover, Slack, Discord,
 //    Telegram, or any webhook), each with a delay. Every check-in moves the
 //    Durable Object's alarm. When the check-ins stop, the alarm sends each

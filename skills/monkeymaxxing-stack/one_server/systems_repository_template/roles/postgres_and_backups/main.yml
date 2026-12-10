@@ -1,7 +1,7 @@
 # Postgres on server01 and its backups: plain Debian Postgres, one cluster named
 # main; the apps' databases and their login roles; who may log in
 # (pg_hba.conf); pgBackRest, which sends every change and the backups to a
-# Cloudflare R2 bucket; and the weekly local restore check, which restores the
+# Cloudflare R2 bucket; and the weekly local restore drill, which restores the
 # newest backup into a throwaway Postgres on a private Unix socket and checks
 # the data.
 #
@@ -21,7 +21,7 @@ inputs:
   nightly_work_starts_at:                   # vars.nightly_work_starts_at: UTC "HH:MM"
     type: string
     required: true
-  weekly_work_day:                          # vars.weekly_work_day: the full backup and the restore check
+  weekly_work_day:                          # vars.weekly_work_day: the full backup and the restore drill
     type: string
     required: true
   apps:                                     # vars.apps from mmx_project_settings.yml
@@ -291,7 +291,7 @@ node_tasks:
       run_as_user_account: postgres
       script: exec /usr/local/sbin/back_up_the_database diff
 
-  # The weekly local restore check. Two hours after the full backup starts,
+  # The weekly local restore drill. Two hours after the full backup starts,
   # on weekly_work_day, the check restores the newest backup into a scratch
   # directory, starts a throwaway Postgres on it with the postgres program
   # that this role already installed (listening only on a Unix socket inside

@@ -18,7 +18,7 @@ into a new systems repository, `acme_stack_systems`.
 **Who acts:** you, the coding agent, read the 1-server setup's settings, build the
 Stack, and prepare `server01`. You run the copy and the switch, and change
 the DNS record through the key server. You reach `server01` from the laptop with
-The 1-server setup's own SSH settings, as the 1-server setup's `AGENTS.md` says. Only a person:
+the 1-server setup's own SSH settings, as the 1-server setup's `AGENTS.md` says. Only a person:
 
 - Announces the work in the team's chat, and agrees the maintenance window.
 - Copies each app secret from the 1-server setup's vault into the Stack's vault, in the
@@ -34,7 +34,7 @@ The 1-server setup's own SSH settings, as the 1-server setup's `AGENTS.md` says.
   `db02` when the team is ready for failover.
   `server01` keeps serving customers until step 5 switches live traffic.
   No step changes a customer's data on `server01`.
-- **The app needs no rewrite.** the 1-server setup and the multi-server setup share one app contract.
+- **The app needs no rewrite.** The 1-server setup and the multi-server setup share one app contract.
   The contract is the `Containerfile`, Postgres 17, and Cloudflare R2 for
   uploaded files. The contract also holds the `/health` URL, the `PORT` and
   `WEB_CONCURRENCY` settings, and separate migrate, web, and jobs commands.
@@ -54,13 +54,13 @@ The 1-server setup's own SSH settings, as the 1-server setup's `AGENTS.md` says.
   name differs from the 1-server setup's, such as `acme_stack_systems` beside the 1-server setup's
   `acme_systems`. Reason: both repositories live under `~/code/` on the
   laptop, and the Stack names its Cloudflare tunnels after `project_name`.
-- **the 1-server setup's MMX does not run from step 3 until `server01` is retired.** the 1-server setup's
+- **The 1-server setup's MMX does not run from step 3 until `server01` is retired.** The 1-server setup's
   MMX rewrites `server01`'s WireGuard settings and firewall. So a 1-server run
-  removes step 3's temporary changes on `server01`. A the 1-server setup
+  removes step 3's temporary changes on `server01`. A 1-server setup
   release also waits, because a release runs on `server01`. If a 1-server run
-  cannot wait, repeat step 3's WireGuard and firewall changes after the
-  The 1-server setup run.
-- **The Stack uses a different private network from the 1-server setup.** the 1-server setup's
+  cannot wait, repeat step 3's WireGuard and firewall changes after
+  the 1-server setup run.
+- **The Stack uses a different private network from the 1-server setup.** The 1-server setup's
   WireGuard network is `10.20.0.0/16`, and `server01` is `10.20.1.1`. The
   Stack's default network is also `10.20.0.0/16`, where `app001` is
   `10.20.1.1`. So `server01` could not reach `app001`. The Stack therefore
@@ -135,7 +135,7 @@ breaks.
      saves it into the Stack's vault as
      [Change the vault by hand](rotate_a_secret.md#change-the-vault-by-hand)
      says. Copy `shop_database_password` too, so the Stack's app and
-     The 1-server setup's app both log in to `server01`'s Postgres with one password.
+     the 1-server setup's app both log in to `server01`'s Postgres with one password.
      Leave out `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, because
      `set-up-outside-services cloudflare` makes the Stack's own R2 key for
      the bucket.
@@ -152,7 +152,7 @@ breaks.
    **Check:** the checks of chapters 1 to 6 pass, the Stack's servers have
    `10.21.` addresses, and the app's DNS record still points at the tunnel
    `server01`. The person confirmed that each app secret was copied from
-   The 1-server setup's vault.
+   the 1-server setup's vault.
 
 3. **Prepare `server01` for the move.** Follow
    [Prepare the old server](move_a_database_into_the_stack.md#prepare-the-old-server)
@@ -161,8 +161,8 @@ breaks.
    created each database with the `C.UTF-8` collation that the Stack uses.
    Each change below stays on `server01` until step 7 removes `server01`.
 
-   - **Step 1, the backup.** the 1-server setup's backups already run. Read the result
-     of the 1-server setup's last weekly restore drill on `server01`. Run a full the 1-server setup
+   - **Step 1, the backup.** The 1-server setup's backups already run. Read the result
+     of the 1-server setup's last weekly restore drill on `server01`. Run a full 1-server setup
      backup first if the last full backup is older than one day.
    - **Step 3, the key.** Skip key generation: `wg0` already has the 1-server setup's
      private key. Read `wg show wg0 public-key` on `server01` and record
@@ -180,7 +180,7 @@ breaks.
    - **Step 5, the UDP 443 redirect.** Skip step 5's redirect. `server01`
      already redirects UDP 443 to WireGuard's port 51820. Run step 5's
      check, `wg show wg0 allowed-ips`.
-   - **Step 6, the firewall.** the 1-server setup already allows UDP 51820. Add only the
+   - **Step 6, the firewall.** The 1-server setup already allows UDP 51820. Add only the
      three Postgres rules, with the `10.21.` ranges, such as
      `ufw allow in on wg0 from 10.21.1.0/24 to 10.21.11.1 port 5432 proto tcp`.
    - **Step 7, the Postgres settings.** Write the settings into a new
@@ -321,7 +321,7 @@ breaks.
    4. **The server.** After a safety wait the person chooses, such as
       seven days, delete `server01` at the provider. Check a fresh provider
       listing.
-   5. **the 1-server setup's backup bucket.** The bucket keeps each backup for the 1-server setup's
+   5. **The 1-server setup's backup bucket.** The bucket keeps each backup for the 1-server setup's
       `lock_backups_against_deletion_for_days`. Wait until that many days
       have passed since `server01` stopped. Also wait until the Stack's B2
       backups and a weekly restore drill pass. Then, if the person
@@ -343,7 +343,7 @@ breaks.
   Stack database holds the migrations' empty tables, never customer data.
   Tell the person, and drop and recreate the Stack database only with the
   person's approval.
-- **the 1-server setup's MMX ran on `server01` during the move:** the run removed step 3's
+- **The 1-server setup's MMX ran on `server01` during the move:** the run removed step 3's
   WireGuard and firewall changes, and `app001` lost `server01`'s database.
   Repeat step 3's WireGuard and firewall changes, then check
   `wg show wg0 allowed-ips` on `server01`.
@@ -354,7 +354,7 @@ breaks.
 - **The team already chose another network than `10.20.0.0/16` for the 1-server setup:**
   keep the Stack's default `10.20.0.0/16`, if the two networks do not
   overlap.
-- **the 1-server setup runs several apps:** move every app on `server01`'s Postgres
+- **The 1-server setup runs several apps:** move every app on `server01`'s Postgres
   together. List each app in the `apps` list of the `database_moving_in`
   block.
 

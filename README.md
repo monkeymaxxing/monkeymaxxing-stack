@@ -242,7 +242,7 @@ mkdir -p ~/.grok/skills
 cp -R ~/monkeymaxxing-stack/skills/monkeymaxxing-stack ~/.grok/skills/
 ```
 
-Copy the directory rather than symlinking it so coding agents in auto mode can read the skill without prompting on every file. Always use a tagged release (such as `v0.10.0`), not `main`: released tags pin verified software archives.
+Copy the directory rather than symlinking it so coding agents in auto mode can read the skill without prompting on every file. Always use a tagged release (such as `v0.1.0`), not `main`: released tags pin verified software archives.
 
 When GitHub is unavailable, clone from the GitLab mirror at [gitlab.com/monkeymaxxing/monkeymaxxing-stack](https://gitlab.com/monkeymaxxing/monkeymaxxing-stack).
 
