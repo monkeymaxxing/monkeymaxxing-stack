@@ -1,3 +1,5 @@
+<p><img src="docs/assets/logo.png" alt="" width="112"></p>
+
 # The Monkeymaxxing Stack
 
 **Simple, quiet production infrastructure your coding agent builds and runs in your own accounts - from one $6/mo server to thousands.**
