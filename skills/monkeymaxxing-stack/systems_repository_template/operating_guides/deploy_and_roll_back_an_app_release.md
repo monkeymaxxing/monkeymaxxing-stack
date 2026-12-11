@@ -51,7 +51,11 @@ without the memory check.
      Actions link if `gh` is not signed in), and exit 3 that the laptop
      cannot read the private image without a registry login (then
      `deploy`'s image pull on the servers verifies the tag exists before
-     changing anything). The image alone never proves tests ran unless the
+     changing anything). With a private registry reachable only over WireGuard
+     (such as Zot on `git001` from the `forgejo-git-server` recipe), the
+     laptop cannot reach the registry directly either: check the tag from
+     `util01`, or let `deploy`'s image pull confirm it before changing
+     anything. The image alone never proves tests ran unless the
      team's workflow gates the push on the tests.
      The key server has no registry login to check with, and needs none (see
      [Why the key server does not check the registry](#why-the-key-server-does-not-check-the-registry)).

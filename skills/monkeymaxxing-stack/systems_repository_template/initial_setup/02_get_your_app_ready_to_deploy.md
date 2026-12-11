@@ -497,6 +497,13 @@ the person's. Then you push the changes and watch the first build.
 - **Another CI service** (step 6): it follows the same six steps. Only the
   registry host, the login command, and the name of the publish-only token
   change.
+- **Self-hosted Git, CI, and container registry** (step 6): GitHub and GHCR
+  are the default and need no extra server. A multi-server team that wants
+  private code, CI runs, and container images on its own server can add a
+  dedicated `git001` server with the
+  [self-hosted Forgejo, CI, and Zot recipe](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/services/forgejo-git-server.md).
+  Keep `systems_repository.backup_url_at_the_git_host` on an independent Git
+  remote outside `git001`.
 - **GHCR refuses the first push of a brand-new package with `denied`**
   (step 7). The workflow's image label links the package to the
   repository, which normally prevents it. If it happens, rerun the failed
