@@ -864,9 +864,9 @@ vars:
       download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.1.0/mmwatchdog-0.1.0-linux-amd64.tar.gz
       sha256: "ff84b875e0429137348b66ad79c85f10d4b5ffae8af24b1595cc016b27ef3fab"
     mmhotline:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/mmhotline/releases/download/v0.1.0/mmhotline-0.1.0-linux-amd64.tar.gz
-      sha256: "f4be4c9c6bc78ee5c74a02e409c029fcefce99b25f0c2a2a2d257dea3568514c"
+      version: "0.2.1"
+      download_url: https://github.com/monkeymaxxing/mmhotline/releases/download/v0.2.1/mmhotline-0.2.1-linux-amd64.tar.gz
+      sha256: "35c3349be47f4acc81a690324f823fbd378b44888ec5f3344319fd51df4c665b"
     # The Stack's command for the account and secret setup on the
     # key server (initial_setup/04_set_up_your_accounts_and_lock_your_key_server.md).
     # Its release is the Stack version's, built reproducibly by the Stack
