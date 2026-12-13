@@ -2,126 +2,84 @@
 
 # The Monkeymaxxing Stack
 
-**Simple, quiet production infrastructure your coding agent builds and runs in your own accounts - from one $6/mo server to thousands.**
+**An open-source server ops framework your coding agent builds and runs in your own accounts - from one $6/mo server to thousands.**
 
-The Monkeymaxxing Stack is an open-source production system for web apps, websites, and APIs. Your coding agent - [Claude](https://claude.com/claude-code), [Codex](https://openai.com/codex/), [Gemini](https://geminicli.com/), or [Grok](https://x.ai/) - inspects your app, recommends the right starting setup for what is at stake, builds it in your own accounts on plain Debian Linux servers, and runs day-to-day operations through tested operating guides.
+The Monkeymaxxing Stack is an open-source server ops framework for web apps, websites, and APIs. Your coding agent - [Claude](https://claude.com/claude-code), [Codex](https://openai.com/codex/), [Gemini](https://geminicli.com/), or [Grok](https://x.ai/) - inspects your app, picks the right starting setup for what's at stake, builds it in your own accounts on plain [Debian](https://www.debian.org/) Linux servers, and handles day-to-day operations using 40+ tested operating guides.
 
-Everything runs on commodity VPS or bare-metal servers you own, with compute 7-40x cheaper than hosting platforms (such as Heroku, Render, or Railway) and big cloud.
+It runs on raw VPS or bare-metal servers you own, from one ~$6/mo server to thousands, at 10-40x lower server and database cost than hosting platforms (such as [Heroku](https://www.heroku.com/), [Render](https://render.com/), or [Railway](https://railway.com/)) and big cloud.
 
 > [!NOTE]
 > **This is an alpha version.** The system's design is solid. The setup may still have a few rough spots, but your coding agent can get you past them. If anything confuses you or breaks, tell your coding agent *"Report this to the Monkeymaxxing team"* (it shows you the exact scrubbed text before sending) or see [how to report it](CONTRIBUTING.md). Thanks!
 
-## One system, two starting setups
+## Why use a server ops framework when you already have a coding agent?
 
-Both starting setups share the same app requirements (Postgres, Cloudflare R2 for uploads, a `Containerfile`, `/health`, `PORT`, `WEB_CONCURRENCY`, and separate migrate, web, and jobs commands). Moving from 1 server to multiple servers needs no app rewrite.
+Claude or Codex can put your app on a server in an afternoon, so it's fair to ask why you need a framework at all. Still, you wouldn't ask a coding agent to invent a web framework from scratch for every project. You use Rails, Django, or Laravel because decades of security fixes, conventions, and hard lessons are already built in and tested.
 
-Your coding agent recommends a setup based on **what is at stake**, not how many people are on your team:
+Server ops is no different. Left to itself, an agent tends to copy Big Tech complexity while skipping the safeguards that keep a company alive. The Stack puts **25+ years of production experience, 300+ startup reviews, and 40+ tested operating guides** into plain Git files your coding agent can read, explain, and run - so it starts from proven decisions instead of inventing an untested setup from scratch.
 
-| Setup | Servers & typical cost | Accounts | When it fits | Honest limits |
-| --- | --- | --- | --- | --- |
-| **1-server setup** | 1 Debian 13 server (`server01`, ~$6/mo) | 2: any VPS provider + Cloudflare (Free + R2) | Side projects, prototypes, and early launches where one person administers the server and a rebuild outage is acceptable | If `server01` dies, the site is down until rebuilt from Git and R2 backups (~30 minutes). Encrypted vault and keys stay on your laptop (kept out of AI chat, no separate key server). The Cloudflare account owner can remove R2 Bucket Lock. Alerts go straight to you with no triage agent. |
-| **Multi-server setup** | 4 servers base (~$24/mo: `app001`, `db01`, `util01`, `key01`); 5 servers (~$30/mo) with spare Postgres `db02` for automatic failover; 6 servers (~$36/mo) with a second app server `app002`; +1 key server (~$6/mo) per extra teammate | 3: VPS provider + Cloudflare + Backblaze B2 | Paying customers, data you cannot afford to lose, more than one person needing server access, stolen-laptop protection, or 3 AM alert triage | The 4-server base has one app server and one database server; add `db02` for automatic Postgres failover and `app002` for zero-downtime app failover. |
+| An unguided coding agent | With the Monkeymaxxing Stack |
+| --- | --- |
+| Defaults to Big Tech bloat: premature Kubernetes, Terraform sprawl, and a dozen pricey cloud services | Gives your agent a first-principles layout with only the pieces you need and [documented reasons for every choice](docs/architecture-faq.md) |
+| Builds for imaginary scale while skipping locked backups, restore drills, and outside alarms | Wires in locked offsite backups, weekly restore drills, closed ports, and an outside alarm from day one (plus 3 AM alert triage on multi-server setups) |
+| Sticks you with steep cloud markups and monthly SaaS bills for monitoring, logs, and alerts | Runs at raw server prices and eliminates 10+ monthly SaaS bills, accounts, and vendor lock-in |
+| Leaves a tangled setup that future agents struggle to read or change safely | Keeps the whole system in plain Git files any coding agent understands in minutes |
 
-Both setups are tested starting defaults, and your Stack configuration lives as plain files in your own Git repository. If you start on the 1-server setup and later want a multi-server feature that fits on the same server (such as Backblaze B2 backups with Compliance Lock, an offsite status page, or MMHotline), ask your coding agent to add it. Features that require extra servers - such as a staging environment, a separate key server, or automatic database failover (which needs both a standby database and a third monitor server) - mean adding those servers. Once you want several multi-server features together, moving to the full multi-server setup is usually simpler because it is tested end to end as one system.
+## Ten production jobs, already wired together
 
-## What you get
+Every row below is a job a growing company normally has to research, pay for, wire up, and maintain.
 
-- Built and run by your coding agent (tested end-to-end on Claude, Codex, Gemini, and Grok)
-- Plain Debian Linux, Postgres, Caddy, WireGuard, and SSH
-- Opinionated defaults with documented reasons for every choice
-
-**Cost and portability**
-
-- Compute 7-40x cheaper than hosting platforms (Heroku, Railway, Render, Replit) and big cloud (especially bare-metal NVMe IOPS)
-- Fully open source (Apache 2.0)
-- 1-server setup goes live in under an hour (~10-15 minutes of your time); multi-server setup goes live in as fast as 2 hours (~30-35 minutes of your time)
-- Migration guides for nearly 20 platforms (Heroku, Railway, Replit, Vercel, Render, Fly.io, Kubernetes, and more)
-- Working example apps for major frameworks (Rails, Django, FastAPI, Laravel, Express, Next.js, Go, Rust, and more)
-- Runs on any Linux VPS or bare-metal provider; switch providers anytime from Git and backups
-
-**Deploys and scaling**
-
-- Zero-downtime, health-checked deploys with instant rollback
-- Every server change is a Git commit applied by MMX (full audit trail, rebuildable from scratch)
-- Tested operating guides for common day-2 jobs (add a server, replace a failed server, lost laptop, point-in-time database restore, move from 1 server to multiple servers)
-- Automatic app-server scaling within limits you set (multi-server setup)
-- Automatic Postgres failover once you add `db02` (multi-server setup)
-- Scales from 1 server to thousands without a container orchestrator
-
-**Security**
-
-- Zero open web ports (all traffic enters through post-quantum Cloudflare Tunnel)
-- Zero open SSH ports (`doubleshell` carries SSH over WireGuard with a preshared key, no laptop VPN)
-- Secrets stay out of AI chat in both setups (entered at local hidden prompts or generated directly into an encrypted `age` vault)
-- Multi-server setup adds a locked **key server** (`key01`, 2FA phone-code login, no production keys on laptops), encrypted server-to-server WireGuard mesh, and an emergency break-in lock-out button
-
-**Alerting**
-
-- Built-in monitoring and alerting on every server (`MMWatchdog`)
-- Outside alarm in Cloudflare that wakes you even if your server goes completely offline
-- Multi-server setup adds `MMHotline` (on-call schedules, an AI triage agent that investigates before waking you, and an offsite status page)
-
-**Backups**
-
-- Continuous Postgres WAL archiving and nightly backups (point-in-time recovery to any minute)
-- Locked backups that a compromised server cannot delete (R2 Bucket Lock on 1-server; Backblaze B2 Compliance Lock on multi-server, which even the account owner cannot delete early)
-- Automated weekly restore drill that actually restores your latest backup and runs your verification queries
-- Multi-server setup also copies user uploads nightly from R2 to Backblaze B2
-
-Your team owns every account, every server, and all the data.
-
-To see working apps built for the Stack, browse the
-[app framework examples](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/frameworks/README.md) in
-[Monkeymaxxing Recipes](https://github.com/monkeymaxxing/monkeymaxxing-recipes).
+| The job | Without the Stack | With the Stack |
+| --- | --- | --- |
+| **Setting up and changing servers** | Write and maintain fragile scripts or complex config tools yourself | Repeatable server configuration management via `MMX`: roll out changes across every server, audit for drift, or rebuild any box from scratch |
+| **Zero-downtime deploys and scaling** | Pay steep hosting-platform markups, or babysit a Kubernetes cluster | Health-checked deploys with instant rollback and optional load-based autoscaling |
+| **Keeping your database up if a server dies** | Pay steep cloud markups for managed Postgres, or wire up failover yourself | Optional spare Postgres server (`db02`) takes over automatically if the main one fails |
+| **Backups you know actually restore** | Hope untested backups still work, or build restore drills yourself | Continuous Postgres WAL archiving to locked offsite storage, verified automatically by a weekly restore drill |
+| **Watching every server and website** | Pay another monthly bill for Datadog, Pingdom, or UptimeRobot | Built-in server, service, and website monitoring (`MMWatchdog`) |
+| **Waking the right person on call** | Pay per-seat bills to PagerDuty or incident.io every month | Built-in on-call schedules and phone alerts at $0 per seat (`MMHotline`, multi-server setup) |
+| **Handling 3 AM alerts** | Get woken up at 3 AM for every alert, or build your own triage bot | A separate AI triage agent investigates and runs pre-approved fixes before waking anyone (multi-server setup) |
+| **Status page and outside alarm** | Two more monthly subscriptions to manage (Statuspage, Healthchecks.io) | Outside alarm runs free in your Cloudflare account (both setups), and the offsite status page runs in Cloudflare R2 (multi-server setup), keeping alerts working during a full hosting-provider outage |
+| **Locking down access and secrets** | Wrestle with firewalls, laptop VPNs, and server keys scattered on laptops | Closed web ports (Cloudflare Tunnel) and closed SSH ports (`doubleshell`), plus encrypted WireGuard mesh and production keys kept off laptops on a 2FA-locked key server (multi-server setup) |
+| **Security updates and emergency guides** | Patch Linux by hand and scramble during outages or break-ins | Automatic security patches, urgent exploit alerts, and 40+ step-by-step operating guides |
+| **Bottom line** | **Months of decisions, hundreds of engineering hours, and 10+ separate paid accounts** | **One Git repository your coding agent builds and runs (4 open-source tools, 40+ operating guides, $0 license or seat fees)** |
 
 ## The Monkeymaxxing tools
 
-The Stack combines four focused, open-source tools:
+The Stack combines four focused, open-source tools with plain Debian Linux, Postgres, Caddy, WireGuard, and SSH:
 
 | Tool | What it does |
 | --- | --- |
-| [MMX](https://github.com/monkeymaxxing/mmx) | Sets up your servers from your systems repository and applies every later change |
-| [MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog) | Watches your servers, restarts failed services, and sends alerts |
-| [MMHotline](https://github.com/monkeymaxxing/mmhotline) | Routes urgent alerts to the person on call and lets a triage agent investigate first (multi-server setup) |
-| [doubleshell](https://github.com/monkeymaxxing/doubleshell) | Carries SSH over WireGuard so you can close port 22 to the internet without a laptop VPN |
-| **Monkeymaxxing Stack** (this repository) | The coding-agent skill, system templates, setup helpers, and operating guides that put these tools together |
+| [MMX](https://github.com/monkeymaxxing/mmx) | Sets up your servers from your systems repository, audits for drift, and applies every later change |
+| [MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog) | Watches your servers, services, and websites, restarts failed services, and sends alerts |
+| [MMHotline](https://github.com/monkeymaxxing/mmhotline) | Routes urgent alerts by on-call schedule and lets a triage agent investigate first ($0/seat, multi-server setup) |
+| [doubleshell](https://github.com/monkeymaxxing/doubleshell) | Runs a per-session userspace WireGuard tunnel via SSH `ProxyCommand`, so you can close port 22 to the internet without a laptop VPN |
+| **Monkeymaxxing Stack** (this repository) | The coding-agent skill, system templates, setup helpers, and 40+ operating guides that wire these tools together |
 
-Each tool also works on its own. You do not need to learn them before starting: your coding agent installs the pinned releases and runs them for you.
+Each tool also works on its own. You do not need to learn them before starting: your coding agent installs the pinned releases and runs them for you. To see working apps built for the Stack, browse the [app framework examples](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/frameworks/README.md) in [Monkeymaxxing Recipes](https://github.com/monkeymaxxing/monkeymaxxing-recipes).
 
-## Why the Stack
+## One simple shape, from $6 to thousands of servers
 
-### Why a tested system instead of one your coding agent invents
+Learn one plain server layout once, and scale it with zero app rewrites as real load or business stakes grow:
 
-A coding agent can put a web app on a server in an hour. The site answers, so nothing shows you what is missing:
+| Stage | Typical cost | What runs |
+| --- | --- | --- |
+| **1 server** | ~$6/mo | App and Postgres share `server01`, with locked Cloudflare R2 backups, weekly restore drills, closed ports, and a Cloudflare outside alarm |
+| **4 servers (multi-server base)** | ~$24/mo | Dedicated `app001`, `db01`, `util01` (monitoring hub, MMHotline, 3 AM triage agent), and `key01` (2FA-locked key server so production keys stay off laptops), plus Backblaze B2 Compliance Lock backups |
+| **5-6 servers (failover)** | ~$30-$36/mo | Adds standby Postgres `db02` for automatic database failover (5 servers, ~$30/mo) and a second app server `app002` for zero-downtime app failover (6 servers, ~$36/mo) |
+| **20+ app servers** | Raw VPS prices | Your agent adds dedicated load balancers (`lb01`, `lb02`), enables connection pooling, and adds read replicas and dedicated job workers |
+| **100s-1,000+ servers** | Raw bare metal | Same layout on raw bare-metal hardware at list price, with no cluster control plane to babysit |
 
-- Do the backups actually restore? Nobody knows until someone restores one.
-- Who hears about an outage at 3 AM, and what if the server itself is frozen?
-- If an intruder gets into the app, can they delete the backups?
-- What changed on the server last month, and could you rebuild it from scratch?
-- How do you grow when one server is no longer enough?
+### Two starting setups, same app contract
 
-The Stack answers every one of these with tested templates and repeatable operating guides:
+Both starting setups share the same app contract (Postgres, a `Containerfile`, `/health`, `PORT`, `WEB_CONCURRENCY`, separate migrate, web, and optional jobs commands, and Cloudflare R2 if the app handles uploads). Moving from 1 server to multiple servers needs no app rewrite.
 
-- **Alerted:** `MMWatchdog` monitors every server, and an offsite alarm in Cloudflare wakes you even if your servers go silent. In the multi-server setup, `MMHotline` runs a triage agent first so your phone rings only when a person must act.
-- **Recoverable:** `pgBackRest` streams every Postgres write to locked offsite storage (Cloudflare R2 on 1-server; Backblaze B2 Compliance Lock on multi-server). Every week, an automated restore drill restores the newest backup and runs your app's check queries.
-- **Secured:** Zero open web ports and zero open SSH ports from first boot. Secrets never enter AI chat. The multi-server setup moves production keys off laptops onto a 2FA-locked key server (`key01`).
-- **Recorded:** Every server setting lives in your private Git systems repository. Your coding agent can rebuild any server from Git and backups.
-- **Scalable:** Start on one $6/mo server or go straight to 4+ servers, and grow with tested operating guides triggered by real load or business milestones.
-- **Understood:** Your coding agent explains what happens and why at each step, and writes an operating overview in your systems repository's README.
+Your coding agent recommends a starting setup based on **what is at stake**, not how many people are on your team:
 
-### If you were thinking of Kubernetes
+| Setup | Servers & typical cost | Accounts | When it fits | Honest limits |
+| --- | --- | --- | --- | --- |
+| **1-server setup** | 1 Debian 13 server (`server01`, ~$6/mo) | 2 infrastructure accounts: any VPS provider + Cloudflare (Free + R2) (plus GitHub for your repos) | Side projects, prototypes, and early launches where one person administers the server and a rebuild outage is acceptable | If `server01` dies, the site is down until you notice and rebuild from Git and R2 backups (~30 minutes of rebuild time). Encrypted vault and keys stay on your laptop (kept out of AI chat, no separate key server). The Cloudflare account owner can remove R2 Bucket Lock. Alerts go straight to you with no triage agent. |
+| **Multi-server setup** | 4 servers base (~$24/mo: `app001`, `db01`, `util01`, `key01`); 5 servers (~$30/mo) with spare Postgres `db02` for automatic failover; 6 servers (~$36/mo) with a second app server `app002`; +1 key server (~$6/mo) per extra teammate | 3 infrastructure accounts: VPS provider + Cloudflare + Backblaze B2 (plus GitHub for your repos) | Paying customers, data you cannot afford to lose, more than one person needing server access, stolen-laptop protection, or 3 AM alert triage | The 4-server base has one app server and one database server; add `db02` for automatic Postgres failover and `app002` for zero-downtime app failover. |
 
-Many teams treat [Kubernetes](https://kubernetes.io/) as a complete production system. Its own documentation under ["What Kubernetes is not"](https://kubernetes.io/docs/concepts/overview/) explains that Kubernetes operates at the container level and leaves databases, backups, monitoring, alerting, host OS maintenance, and SSH access to you.
-
-The Stack covers all of those, plus zero-downtime health-checked deploys, traffic distribution across app servers, and optional load-based autoscaling - all on plain [Debian](https://www.debian.org/) servers with no cluster control plane to operate. If your app runs on Kubernetes now, see [Move from Kubernetes](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/from-kubernetes.md).
-
-### If you use a hosting platform
-
-Hosting platforms such as [Heroku](https://www.heroku.com/), [Render](https://render.com/), or [Fly.io](https://fly.io/) charge 10-25x more for the same server size than VPS providers such as Hetzner or OVHcloud (and big clouds charge up to ~40x more than bare metal for high NVMe database IOPS). An always-on 2 vCPU, 4 GB server costs EUR 5.99/mo at Hetzner or $5.85/mo at OVHcloud US, versus $85/mo at Render or $150/mo at Heroku (catalog prices read November 2026).
-
-With the Stack, you own the servers, the Postgres database, the locked backups, and the monitoring, and you can move providers anytime from Git and backups. See the [platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/README.md) for Heroku, Railway, Replit, Vercel, Render, Fly.io, and more.
-
-## How both setups work
+Both setups are tested starting defaults, and your Stack configuration lives as plain files in your own Git repository. If you start on the 1-server setup and later want a multi-server feature that fits on the same server (such as Backblaze B2 backups with Compliance Lock, an offsite status page, or MMHotline), ask your coding agent to add it. Features that require extra servers - such as a staging environment, a separate key server, or automatic database failover (which needs both a standby database and a third monitor server) - mean adding those servers. Once you want several multi-server features together, moving to the full multi-server setup is usually simpler because it is tested end to end as one system.
 
 ### 1-server setup (~$6/mo)
 
@@ -135,7 +93,7 @@ With the Stack, you own the servers, the Postgres database, the locked backups, 
    your laptop (doubleshell over WireGuard + MMX + encrypted secrets vault)
 ```
 
-One server (`server01`) runs Caddy, your app's web and background-job containers, Postgres 17 with continuous `pgBackRest` WAL archiving to a locked Cloudflare R2 bucket, a weekly local restore drill in a throwaway Postgres instance, and `MMWatchdog`. A free Cloudflare Worker checks in every minute as an outside alarm and probes your public `/health` URL from Cloudflare's edge. You can run multiple apps on one `server01`.
+One server (`server01`) runs Caddy, your app's web and background-job containers, Postgres 17 with continuous `pgBackRest` WAL archiving to a locked Cloudflare R2 bucket, a weekly local restore drill in a throwaway Postgres instance, and `MMWatchdog`. A free Cloudflare Worker acts as an outside alarm: `server01` checks in to it every minute (dead-man's switch), and the Worker probes your public `/health` URL from Cloudflare's edge every 5 minutes. You can run multiple apps on one `server01`.
 
 ### Multi-server setup (4+ servers, from ~$24/mo)
 
@@ -158,7 +116,92 @@ Each server role is a **pool** that scales independently. The base multi-server 
 
 When an app on the 1-server setup grows into paying customers, teammates, or failover needs, tell your coding agent *"Move us to the multi-server setup."* The Stack builds the multi-server setup beside `server01` in a new systems repository, reuses your existing R2 uploads bucket, checks your Postgres driver for multi-host failover, moves the app and Postgres data with a short write pause, and retires `server01` only after everything is verified.
 
+## Security, backups, and 3 AM alerts
+
+### Security: locked down from day one
+
+- **Zero open web or SSH ports:** All web traffic enters through a post-quantum Cloudflare Tunnel that filters attackers before requests reach your servers. `doubleshell` runs a per-session userspace WireGuard tunnel via SSH `ProxyCommand` with a preshared key and no laptop VPN, so port 22 stays closed to the internet.
+- **No production keys on laptops (multi-server setup):** SSH keys, cloud provider tokens, and database secrets stay on a dedicated key server (`key01`) behind a 6-digit phone authenticator code. Your coding agent opens a time-limited, 2FA-approved SSH session to `key01`, which signs SSH connections and injects provider tokens without exposing raw keys - so a stolen laptop or a poisoned npm/pip package cannot copy production keys out. Each extra teammate gets their own ~$6/mo key server so you can revoke access per person. (In the 1-server setup, keys stay in a password-encrypted `age` vault on your laptop, which keeps setup to 1 server and 2 infrastructure accounts with the trade-off that a compromised laptop can reach `server01`.)
+- **Private encrypted network and automatic patching:** WireGuard encrypts all server-to-server traffic, Debian security updates install automatically, urgent exploit alerts reach you immediately, and a one-command operating guide locks out a breach.
+- **Use only a coding agent you trust:** Your agent configures and runs your servers; if you would not trust an agent with that access, do not use it here. Secrets stay out of AI chat in both setups (entered at local hidden prompts or generated directly into the encrypted vault), and every planned change runs through Git review and dry runs before going live.
+
+### Backups you know actually restore
+
+- **Automatic weekly restore drills:** Every week, the Stack restores your latest backup into a throwaway Postgres instance and runs your app's verification queries - so you never find out your backups are broken during an emergency.
+- **Locked against deletion:** Offsite backups are locked for 14 days by default so a compromised server cannot wipe them (Backblaze B2 Compliance Lock in the multi-server setup, which even the account owner cannot delete early; Cloudflare R2 Bucket Lock in the 1-server setup). Multi-server setups also copy user uploads nightly from R2 to Backblaze B2.
+- **Restore to any minute:** `pgBackRest` streams every Postgres write continuously to offsite storage, letting you recover to the exact minute before a bad migration or mistake.
+
+### 3 AM alerts and full provider outages
+
+On 1 server, alerts go straight to you. In the multi-server setup, a **separate AI triage agent** on `util01` takes the first shift:
+
+1. **03:02 - `MMWatchdog` spots a failure:** Your app stops answering health checks and fires an alert to `MMHotline`.
+2. **03:03 - Triage agent investigates:** Running on `util01`, the triage agent reads logs and runs pre-approved fixes within limits you set.
+3. **03:05 - Fixed, or escalated:** If health checks pass, nobody wakes up. If the fix fails or takes too long, `MMHotline` wakes whoever is on call.
+
+**What if your entire hosting provider goes down?** A full provider outage takes your app, database, and triage agent offline together. Because the **outside alarm** and offsite status page run in your separate Cloudflare account, the outside alarm still rings your phone and your status page stays online in Cloudflare R2 (ready for you to post an update) even if your whole hosting provider disappears.
+
+## What about Kubernetes?
+
+Teams often reach for [Kubernetes](https://kubernetes.io/) years before they need it. Its own documentation under ["What Kubernetes is not"](https://kubernetes.io/docs/concepts/overview/) explains that Kubernetes operates at the container level and leaves databases, backups, monitoring, alerting, host OS maintenance, and SSH access to you.
+
+| The job | The Monkeymaxxing Stack | Kubernetes |
+| --- | --- | --- |
+| Release your app without downtime | Health-checked deploys with instant rollback | Yes |
+| Grow when load grows | Autoscaling app servers within limits you set | Yes |
+| Set up and change your servers | `MMX` (Git-tracked configuration management) | Not its job |
+| Database that survives a server failure | Optional spare Postgres server with automatic failover | Not its job |
+| Locked backups, proven to restore | 14-day locked offsite backups and weekly restore drill | Not its job |
+| Watch every server and service | `MMWatchdog` | Not its job |
+| On-call schedules and 3 AM alert triage | `MMHotline` and the triage agent | Not its job |
+| Offsite status page and outside alarm | Both run free in Cloudflare, even during a hosting outage | Not its job |
+| Lock down access and secrets | Closed web ports (Cloudflare Tunnel), closed SSH ports (`doubleshell`), and keys off laptops (multi-server setup) | Not its job |
+| Security patches and break-in response | Automatic patching, exploit alerts, and emergency lockout | Not its job |
+
+> "I think Kubernetes is overused, because people just don't quite understand what it does."
+> - **Kelsey Hightower**, co-author of *Kubernetes: Up and Running*
+
+If your app runs on Kubernetes now, see [Move from Kubernetes](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/from-kubernetes.md).
+
 ## What it costs
+
+Hosting platforms and big clouds bill per service, per seat, and per gigabyte. With the Stack, you pay raw VPS or bare-metal providers directly at list price, with $0 license or seat fees.
+
+### Raw servers vs. hosting platforms and big cloud
+
+**Starting small (2 vCPU, 4 GB RAM, per month):**
+
+| Provider | Monthly price | Compared to your VPS |
+| --- | --- | --- |
+| **Your VPS (OVHcloud US or Hetzner Cloud)** | **~$6** | **1x** |
+| [Fly.io](https://fly.io/) | $66 | 11x |
+| [Railway](https://railway.com/) | $80 | 13x |
+| [Render](https://render.com/) | $85 | 14x |
+| [Heroku](https://www.heroku.com/) | $150 | 25x |
+
+Even the 4-server multi-server setup (~$24/mo) costs less than a single small box on any hosting platform above.
+
+**Serious production power (16 threads, 64 GB RAM, 512 GB fast NVMe SSD, per month):**
+
+| Provider | Monthly price | Compared to bare metal |
+| --- | --- | --- |
+| **Bare metal (Hetzner AX42)** | **~$91** | **1x** |
+| GCP | ~$640 | 7x |
+| AWS EC2 | ~$695 | 7.6x |
+| Railway | ~$960 | 11x |
+| AWS RDS Postgres | ~$1,145 | 13x |
+| Heroku | ~$1,280 | 14x |
+
+**Heavy database disk speed (50,000 IOPS on 16 threads, 64 GB RAM, 512 GB storage):**
+
+| Provider | Monthly price | Annual price | Compared to bare metal |
+| --- | --- | --- | --- |
+| **Your bare metal (local NVMe, 50k-100k+ IOPS included)** | **~$91/mo** | **~$1,090/yr** | **1x** |
+| AWS EC2 + paid fast storage (`io2`, $2,908/mo for disk speed alone) | ~$3,560/mo | ~$42,700/yr | ~39x |
+
+(Catalog prices read November 2026; bandwidth on AWS and hosting platforms adds another $50-$150/TB. See [platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/README.md) for Heroku, Railway, Replit, Vercel, Render, Fly.io, Kubernetes, and more.)
+
+### Exact Stack setup costs
 
 You pay your chosen providers directly at their own list prices (Hetzner Cloud Europe read 2026-11-15, ex-VAT; OVHcloud US VPS read 2026-11-17, month to month):
 
@@ -170,25 +213,31 @@ You pay your chosen providers directly at their own list prices (Hetzner Cloud E
 | **Multi-server + DB & app failover** | + `db02`, `app002` (6 servers) | EUR 35.94/mo | $35.10/mo |
 | **Each extra teammate** | + 1 key server (`key02`, ...) | +EUR 5.99/mo | +$5.85/mo |
 
-Other provider costs:
+Other provider costs you still pay directly:
 
-- **Cloudflare:** Free plan is $0. R2 storage is free up to 10 GB/mo, then $0.015/GB/mo. Cloudflare Workers Free covers the 1-server outside alarm.
+- **Cloudflare:** Free plan is $0. R2 storage is free up to 10 GB/mo, then $0.015/GB/mo. Cloudflare Workers Free covers the outside alarm in both setups.
 - **Backblaze B2 (multi-server only):** First 10 GB free, then $6/TB/mo (~$0.006/GB/mo).
 - **Alerts:** Pushover is $4.99 once per person/platform after a 30-day free trial; Slack, Discord, Telegram, webhooks, and email are also supported.
 - **Weekly restore drill (multi-server):** One temporary server for a few minutes once a week (a few cents per run).
-- **Coding agent:** Your existing Claude, Codex, Gemini, or Grok subscription or API access.
+- **Coding agent:** Your existing Claude, Codex, Gemini, or Grok subscription or API access (plus API usage when the multi-server triage agent investigates an alert).
 
-## Security: use only a coding agent you trust
+## It's your system - change whatever you like
 
-**The Stack requires a coding agent you trust.** Your agent configures and runs your servers; if you would not trust an agent with that access, do not use it here.
+**Monkeymaxxing could disappear tomorrow and your servers wouldn't even notice.** Everything is open source under Apache 2.0, runs in your own accounts on any Linux VPS or bare-metal provider, and lives as readable files in your own Git repository.
 
-- **In both setups:** Zero open web ports, zero open SSH ports, encrypted `age` secrets vault, and secrets stay out of AI chat (entered through hidden local prompts or generated locally).
-- **In the 1-server setup:** Your SSH key, WireGuard key, and encrypted vault passphrase file live on your laptop. That keeps setup to 1 server and 2 accounts, with the trade-off that a compromised laptop can reach `server01`.
-- **In the multi-server setup:** Production keys and provider tokens never sit on laptops. They live on your 2FA-locked key server (`key01`). Your laptop coding agent works through a time-limited phone-code SSH session and cannot copy keys out.
+Because your whole system is plain text in Git, customizing it is just asking your coding agent:
+
+- *"Add a Redis cache for my app."*
+- *"Watch our job queue and alert us if more than 500 jobs back up."*
+- *"Send alerts to our internal ticket system too."*
+- *"Set up an on-call schedule where Dana covers weekends and holidays."*
+- *"Switch my backups to Backblaze B2 with a compliance lock."*
+
+Every planned change is a Git commit you review before it goes live, and you can ask your agent to audit live servers against Git anytime so nothing drifts. Browse [Monkeymaxxing Recipes](https://github.com/monkeymaxxing/monkeymaxxing-recipes) for ready-made app framework guides (Rails, Django, FastAPI, Laravel, Express, Next.js, Go, Rust, and more), migration guides for nearly 20 platforms, extra server providers, and add-ons.
 
 ## What the setup is like
 
-### 1-server setup (under 1 hour, ~10-15 minutes of your time)
+### 1-server setup (under 1 hour, ~15-20 minutes of your time)
 
 | Part | Your time | What you do | What your agent does |
 | --- | --- | --- | --- |
@@ -265,7 +314,14 @@ To upgrade the skill later, fetch tags, check out the new release tag, and repla
 | [1-server operating guides](skills/monkeymaxxing-stack/one_server/systems_repository_template/operating_guides) | Tested steps for every 1-server day-2 job |
 | [App framework examples](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/frameworks/README.md) (Monkeymaxxing Recipes) | Working examples in Rails, Django, Laravel, Next.js, Go, Rust, and more |
 | [Platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/README.md) (Monkeymaxxing Recipes) | Moving from Heroku, Render, Railway, Fly.io, Vercel, Kubernetes, and more |
+| [Why the Stack is built this way](docs/architecture-faq.md) | Short answers and real numbers behind the Stack's architectural choices and trade-offs |
 | [The design](docs/design.md) | Reasons behind every architectural choice in both setups |
+
+## Why the name, and who built this
+
+"Monkeymaxxing" means rejecting the galaxy brain and returning to monkey. Instead of too many services, too many tools, and parts nobody on the team fully understands, you run simple, obvious systems that one person can understand and fix fast. Keep your servers boring and cheap so your time and creativity go into product and distribution.
+
+The Stack was created by Matt Jaynes after 25+ years running production systems, 300+ startup reviews, and dozens of production rescues. He is also the author of *Taste Test: Puppet, Chef, SaltStack, Ansible*. Learn more at [monkeymaxxing.com](https://monkeymaxxing.com/).
 
 ## New releases and security fixes
 
