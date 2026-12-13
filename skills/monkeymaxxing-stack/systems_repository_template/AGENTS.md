@@ -65,6 +65,7 @@ agent, and serves the dashboard behind Cloudflare Access.
 | `triage_agent_notes/` | One note per triage session (a section per cause) and `open_software_findings.md` (scheduled software review findings; `"No open findings."` on a new system) |
 | `software_outside_the_distribution.yml` | Programs that do not come from Debian |
 | `scheduled_software_review_task.md` | Task for the optional scheduled software review (off until turned on) |
+| `weekly_report_task.md` | Instructions for the triage agent when writing MMHotline's weekly summary (customize to change the level of detail or tone) |
 | `secrets_vault.age` | Encrypted MMX vault holding every secret the servers use |
 | `ssh/known_hosts`, `ssh/config` | Server SSH host keys and SSH settings for MMX, `util01`, and the triage agent |
 

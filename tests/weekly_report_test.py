@@ -32,7 +32,10 @@ class WeeklyReportStackTest(unittest.TestCase):
     def test_mmhotline_settings_enables_monday_morning_weekly_report(self):
         text = MMHOTLINE_SETTINGS.read_text()
         self.assertIn('weekly_report:\n  weekday: 1', text)
-        self.assertIn('  hour: 9\n  minute: 0', text)
+        self.assertIn('  hour: 9\n  minute: 0\n  use_triage_agent: true', text)
+        task_file = TEMPLATE / 'weekly_report_task.md'
+        self.assertTrue(task_file.is_file(), 'weekly_report_task.md must exist in the multi-server template')
+        self.assertIn('talking_with_the_team.md', task_file.read_text())
 
     def test_util_role_installs_exact_match_sudoers_and_recorder(self):
         role = UTIL_ROLE.read_text()
