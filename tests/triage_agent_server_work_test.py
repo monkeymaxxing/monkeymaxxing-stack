@@ -139,12 +139,13 @@ class MMHotlineRulesFollowTheTeamsAnswer(unittest.TestCase):
         self.assertRegex(settings, r'(?m)^    sos_waits_for_a_server_replacement_minutes: 7$')
 
     def test_the_pinned_mmhotline_knows_the_covering_key(self):
-        """The Stack pins the tested MMHotline release (0.1.0) that knows the covering key,
+        """The Stack pins the tested MMHotline release (0.2.1) that knows the covering key,
         trusted_commits, status page publishing, held warnings with daily run limits, quiet
-        activity-log defaults, triage-session live refresh, and self-service Pushover test SOS."""
+        activity-log defaults, triage-session live refresh, self-service Pushover test SOS,
+        and weekly reports."""
         settings = (T/'mmx_project_settings.yml').read_text()
         version = re.search(r'(?m)^    mmhotline:\n      version: "(.*?)"', settings)[1]
-        self.assertEqual(version, '0.1.0')
+        self.assertEqual(version, '0.2.1')
 
     def test_the_held_warn_wait_comes_from_the_stack_setting_for_every_answer(self):
         settings = (T/'mmx_project_settings.yml').read_text()
