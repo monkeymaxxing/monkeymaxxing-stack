@@ -726,7 +726,7 @@ node_tasks:
         fi
         if [ "$status" -eq 0 ]; then
           report_status=ok
-          report_summary=$(jq -r 'if .passed == true and (.restore_duration_seconds != null) and (.seconds_of_writes_missing_at_most != null) then "Passed in \(.restore_duration_seconds)s, at most \(.seconds_of_writes_missing_at_most)s writes" else "Passed" end' /var/lib/restore_drill/latest_result.json 2>/dev/null || printf 'Passed')
+          report_summary=$(jq -r 'if .passed == true and (.restore_duration_seconds != null) and (.seconds_of_writes_missing_at_most != null) then "Passed in \(.restore_duration_seconds)s, at most \(.seconds_of_writes_missing_at_most)s writes" elif .passed == true and (.restore_duration_seconds != null) then "Passed in \(.restore_duration_seconds)s" else "Passed" end' /var/lib/restore_drill/latest_result.json 2>/dev/null || printf 'Passed')
         fi
         exit "$status"
       env:
