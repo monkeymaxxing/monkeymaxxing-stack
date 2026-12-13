@@ -125,6 +125,31 @@ applies it as [Steps](#steps) says. The message is a quiet info alert to
 the person on call. With Pushover it shows on the phone without a sound,
 before the agent has looked, and the agent's report follows.
 
+## Customize or turn off the weekly report
+
+MMHotline sends one quiet weekly summary at the day and time set under
+`weekly_report` in `mmhotline_settings.yml` (Monday at 09:00 in
+`on_call_schedule.time_zone` by default).
+
+- **Change when it arrives:** edit `weekday` (`1` for Monday through `7` for
+  Sunday), `hour`, or `minute` under `weekly_report` in
+  `mmhotline_settings.yml`, then apply as [Steps](#steps) says.
+- **Change the tone or level of detail:** edit `weekly_report_task.md` at the
+  root of the systems repository and push to `main`. MMHotline passes that file
+  and `talking_with_the_team.md` to the triage agent on the next weekly report;
+  no `every_server` run is needed unless `mmhotline_settings.yml` changed too.
+- **Skip the triage agent:** set `use_triage_agent: false` under
+  `weekly_report` in `mmhotline_settings.yml` and apply. MMHotline then sends
+  its verified facts summary directly with no model call.
+- **Choose which contact methods receive it:** each person toggles **Weekly
+  report** on each non-voice contact method (Pushover, email, Slack, Telegram,
+  or webhook; never phone calls) on MMHotline's Contact methods page.
+- **Turn scheduled weekly reports off:** remove the `weekly_report` section
+  from `mmhotline_settings.yml` and apply.
+- **Preview or send one now:** on `util01`, run
+  `sudo mmhotline weekly-report preview` (add `--facts-only` to skip the
+  triage agent) or `sudo mmhotline weekly-report send-now`.
+
 ## How MMHotline applies settings in parts
 
 MMHotline tests and accepts settings in separate groups, called parts,

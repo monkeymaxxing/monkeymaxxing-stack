@@ -50,7 +50,7 @@ The Stack combines four focused, open-source tools with plain Debian Linux, Post
 | --- | --- |
 | [MMX](https://github.com/monkeymaxxing/mmx) | Sets up your servers from your systems repository, audits for drift, and applies every later change |
 | [MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog) | Watches your servers, services, and websites, restarts failed services, and sends alerts |
-| [MMHotline](https://github.com/monkeymaxxing/mmhotline) | Routes urgent alerts by on-call schedule and lets a triage agent investigate first ($0/seat, multi-server setup) |
+| [MMHotline](https://github.com/monkeymaxxing/mmhotline) | Routes urgent alerts by on-call schedule, lets a triage agent investigate first, and sends a quiet weekly summary ($0/seat, multi-server setup) |
 | [doubleshell](https://github.com/monkeymaxxing/doubleshell) | Runs a per-session userspace WireGuard tunnel via SSH `ProxyCommand`, so you can close port 22 to the internet without a laptop VPN |
 | **Monkeymaxxing Stack** (this repository) | The coding-agent skill, system templates, setup helpers, and 40+ operating guides that wire these tools together |
 
