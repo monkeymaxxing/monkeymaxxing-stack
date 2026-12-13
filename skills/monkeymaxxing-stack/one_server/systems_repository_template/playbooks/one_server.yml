@@ -21,7 +21,7 @@
 #
 # The very first run happens over the WireGuard network that the setup's
 # first-boot step started on server01, with the server's own WireGuard key and
-# your laptop as the only peer (SKILL.md of the 1-server setup). Until then
+# your laptop as the only peer (`one_server/GUIDE.md`). Until then
 # server01 has the provider's open SSH port, which this playbook closes: sshd
 # then listens only on server01's WireGuard address.
 fleet_stages:

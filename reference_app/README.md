@@ -69,7 +69,7 @@ vars:
       asset_directory: /app/assets
       database_name: reference_app
       env: {}                             # no plain settings: the stack sets PORT itself
-      secrets_from_vault: []                      # no secrets but DATABASE_URL, which the stack writes
+      secrets_from_vault: {}                      # no secrets but DATABASE_URL, which the stack writes
       production_uploads_r2_bucket: ""            # the reference app keeps no uploads
       restore_drill_check_queries:                # each answers true or false, on the restored copy
         - name: the_migrations_came_back

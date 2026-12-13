@@ -609,7 +609,8 @@ Then read the results file, and carry on as after way A.
    show the screen for no account yet.
 
    **Tell the person,** one line, such as "Backblaze accepted your key. I
-   made your 4 backup buckets, each with its own narrow key."
+   made your backup buckets (2 without uploads, or 3 with uploads), each with
+   its own narrow key."
 
    **Check:** the step `backblaze` is `done`, with each lock checked.
 
@@ -652,7 +653,7 @@ Then read the results file, and carry on as after way A.
    Exit 0: the image is at the registry; carry on. Exit 1: it is still
    missing after 9 minutes, so the build failed or still runs. Exit 3:
    the registry does not let the laptop read a private image without a
-   registry login, so the command cannot tell — check `gh run list --commit
+   registry login, so the command cannot tell - check `gh run list --commit
    FULL_APP_COMMIT_ID` when `gh` is signed in, or wait a couple of minutes
    and let chapter 7's image pull confirm the tag. Never tell the person
    the app's tests passed unless `gh` or a local test run showed it: say

@@ -50,7 +50,7 @@ Read [the systems repository rules](../AGENTS.md#the-rules) first.
      do not include, add the host to `triage_agent.listed_hosts` in
      `mmhotline_settings.yml` in the same commit, such as
      `{host: example.org, port: 443}`.
-   - Commit, synchronize, and push, as
+   - Commit and publish the change, as
      [Making a change](../AGENTS.md#making-a-change) says. With a changed
      `listed_hosts`, also run `every_server` on `util01`, as in step 3.
 
@@ -116,7 +116,7 @@ Read [the systems repository rules](../AGENTS.md#the-rules) first.
      software_review_interval_hours: 24
    ```
 
-   Commit, synchronize, push, preview, and run `every_server` on `util01`,
+   Commit, publish, preview, and run `every_server` on `util01`,
    as [Change MMHotline settings](change_mmhotline_settings.md) says:
 
    ```sh
@@ -161,7 +161,7 @@ Read [the systems repository rules](../AGENTS.md#the-rules) first.
   prints `Triage agent: not set up`. Set up the triage agent first:
   - its credential, `mmhotline_triage_agent_credential`, from step 7 of
     [chapter 4 (set up your accounts and lock your key server)](../initial_setup/04_set_up_your_accounts_and_lock_your_key_server.md);
-  - its `triage_agent` section in `mmhotline_settings.yml`, from part 1 of
+  - its `triage_agent` section in `mmhotline_settings.yml`, from part 3 of
     [chapter 8 (check that alerts reach your phone and backups restore)](../initial_setup/08_check_that_alerts_reach_your_phone_and_backups_restore.md).
 
   Then run `every_server` on `util01` and step 2 again.

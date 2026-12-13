@@ -5,7 +5,7 @@
 # (triage_agent_rules.md, "Setting a finding aside"), and runs
 # apply_set_aside_findings. Every field of an entry is required.
 # MMWatchdog matches check, finding and exact_finding exactly, so a new
-# package version, a published fix or a changed advisory alerts again; it
+# package version or a published fix alerts again; it
 # never quiets an SOS. An entry has no end date. One that no server
 # matches any more quiets nothing; a person may remove it in a system
 # review (operating_guides/review_the_system.md).
@@ -19,7 +19,7 @@
 #   set_aside_findings:
 #     - check: installed_packages/known_exploited_flaws
 #       finding: CVE-2026-123158 openssh
-#       exact_finding: "Debian:13 CVE-2026-123158 openssh 1:10.0p1-7+deb13u4; fixed version: none; DEBIAN-CVE-2026-123158 modified 2026-11-20T08:12:00Z"
+#       exact_finding: "Debian:13 CVE-2026-123158 openssh 1:10.0p1-7+deb13u4; fixed version: none"
 #       reason: Needs password or keyboard-interactive login; roles/every_server writes PasswordAuthentication no and KbdInteractiveAuthentication no into /etc/ssh/sshd_config.d on every server. Debian rates it unimportant.
 #       investigation_note: triage_agent_notes/2026-11-23_openssh_package_warning_on_app001.md
 #       set_aside_by: triage agent (MMHotline run b82fdd8b)

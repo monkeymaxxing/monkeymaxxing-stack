@@ -312,7 +312,10 @@ You do the rest. It takes about 15 minutes.
      5. Press  Add Pushover notification.
 
    Your phone then shows a quiet notification, "MMHotline can reach this
-   phone". Nothing to do.
+   phone". Nothing to do. Non-voice contact methods such as Pushover also have
+   Weekly report on by default, so you get one quiet Monday summary confirming
+   your weekly jobs ran cleanly (you can turn it off on the Contact methods
+   page).
 
    I carry on by myself when your phone is added. You need not tell me.
    ```
@@ -490,6 +493,7 @@ You do the rest. It takes about 15 minutes.
     > Your phone alerts work. The test SOS woke you, and the MMHotline-down alarm reaches your phone too: [MMHotline's link].
     > Only addresses that end in `@example.com` can sign in to MMHotline.
     > Alerts come in three levels: **SOS** wakes the person on call even at night, **Warning** sends a normal notification when something needs attention during the day, and **Info** stays quiet in MMHotline's Alerts & Activity log (`https://ops.example.com/alerts?view=activity`) so routine events do not disturb you.
+    > Every Monday at 09:00, MMHotline also sends one quiet weekly summary to your opted-in contact methods confirming your weekly jobs ran cleanly (customize it in `weekly_report_task.md` or turn it off in MMHotline's settings).
     > Next, when you want: the triage agent, which looks into each alert before it wakes you, and your status page.
     >
     > Optional before we move on:
@@ -588,16 +592,17 @@ may do alone, makes one key, and types it on the key server.
     **Check:** `secrets usage` shows `mmhotline_triage_agent_credential`
     as defined.
 
-15. **Apply the triage agent's settings.** Run `every_server` with the
-    key server's button, as a key server job. MMHotline gives the triage agent a test
+15. **Apply the triage agent's settings.** Run `every_server` on `util01` with
+    the helper (`./server_management_scripts/run_mmx_on_util01 run every_server`,
+    as a key server job). MMHotline gives the triage agent a test
     prompt in a sandbox, as a Unix user with no sudo and internet access
     only through MMHotline's proxy, before it accepts the settings. The
     proxy lets the agent reach the coding agent's service, OSV.dev, the
     servers, the pages in `software_outside_the_distribution.yml`, and
     `listed_hosts`. The scheduled software review stays off, so the agent
-    wakes only for alerts; a team turns it on later with
+    wakes only for alerts and the weekly report; a team turns the software
+    review on later with
     [Turn on the scheduled software review](../operating_guides/turn_on_the_scheduled_software_review.md).
-    From now on, run MMX on `util01` with the helper.
 
     **Tell the person after:**
 
@@ -607,10 +612,12 @@ may do alone, makes one key, and types it on the key server.
     `triage_agent` part applied, `mmhotline triage-agent show` names the
     coding agent, and `mmhotline agent-playbook-rules show` prints a line
     beginning with
-    `Services whose changes a person must approve, on every inventory: pgautofailover.service`.
-    Mark `triage_agent_investigates_alerts` done. Mark
-    `agent_runs_mmx_on_util01` done after the next helper run applied a
-    commit and you checked the result in MMX's history on `util01`.
+    `Services whose changes a person must approve, on every inventory: pgautofailover.service`
+    and lists the server-work playbooks with the rules matching
+    `what_the_triage_agent_may_do_without_a_person`. Mark
+    `triage_agent_investigates_alerts` and `triage_agent_server_work` done. Mark
+    `agent_runs_mmx_on_util01` done once you have checked the helper run's result
+    in MMX's history on `util01`.
 
 ## Part 4: The status page
 

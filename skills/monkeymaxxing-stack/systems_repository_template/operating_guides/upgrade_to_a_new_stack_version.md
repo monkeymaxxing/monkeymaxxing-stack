@@ -222,8 +222,9 @@ laptop's clone, `~/code/example_systems`:
      [chapter 1](../initial_setup/01_answer_two_questions.md) does. The key server
      gets the new MMX from a key server update: the person types `ssh key01-update`
      and a phone code, after `util01`'s run of the pin passed. Also check
-     that `~/.ssh/config` still includes the repository's `ssh/key server*` files
-     so `key01-agent`, `key01-update`, and `key01-secrets` resolve.
+     that `~/.ssh/config` still holds the `Host key01*` entries (written during
+     key server setup) so `key01-agent`, `key01-update`, and `key01-secrets`
+     resolve.
 
    Then the stack version's commit:
    - Commit the stack version's changes with no `.rej` file left.

@@ -398,8 +398,8 @@ the compact map in the same reply.
    ```
 
    For each `an_outside_service` entry, add one more
-   `set-up-single-server secrets set --repo-dir . --key shop_STRIPE_SECRET_KEY --prompt "your Stripe secret key"`
-   line to the same screen, with where to find the key at that company.
+   `~/.local/bin/set-up-single-server secrets set --repo-dir ~/code/acme_systems --key shop_STRIPE_SECRET_KEY --prompt "your Stripe secret key"`
+   line to the same screen (with the team's systems repository path), with where to find the key at that company.
 
    **Check:** `set-up-single-server secrets list --repo-dir .` lists each
    key. `mmx secrets usage` shows every key as `vault secrets_vault.age`,

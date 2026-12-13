@@ -188,8 +188,9 @@ the person's. Then you push the changes and watch the first build.
    under the app's name (`apps.<app>.items`), with the app's name in each
    item's `id` and text. Mark any code-level app item that you verify and
    prove in this chapter `done` (or `deviated` with its reason, such as
-   `<app>_background_jobs_run_from_one_command` when `jobs_command` is `""`,
-   or `<app>_serves_assets_across_deploys` when `asset_directory` is `""`).
+   `<app>_background_jobs_run_from_one_command` when `jobs_command` is `""`;
+   when `asset_directory` is `""`, note that the app has no fingerprinted static
+   assets when proving `<app>_deploys_without_dropping_requests`).
    Items that can only be verified once the servers run stay `open`, with
    `waits_for: chapter 7 (install everything on the production servers)`,
    until [chapter 7 (install everything on the production servers)](07_install_everything_on_the_production_servers.md#chapter-7-install-everything-on-the-production-servers).

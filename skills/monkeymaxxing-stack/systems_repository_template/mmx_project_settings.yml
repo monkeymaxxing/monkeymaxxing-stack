@@ -187,6 +187,10 @@ vars:
   public_site_checks_run: false
   status_page_host_name:                     # the setup fills it: chapter 1, such as status.acme.com
   cloudflare_account_id:                     # the setup fills it: chapter 4, the 32-character account ID
+  # Optional: name of the team's password manager (such as "1Password" or
+  # "Bitwarden"), filled in during setup so key-server lock screens show
+  # the right instructions.
+  # password_manager: ""
 
   # --- Custom extensions (start) ---
   # custom holds the settings of the custom extensions, one key for each recipe.
@@ -370,7 +374,7 @@ vars:
 
   # The settings below enable jobs servers, load-balancer servers, and
   # PgBouncer. See AGENTS.md, "When this happens, follow this operating
-  # procedure": "Add jobs servers", "Add load-balancer servers", and
+  # guide": "Add jobs servers", "Add load-balancer servers", and
   # "Add PgBouncer".
   # The roles and fleet stages for jobs servers, load-balancer servers, and
   # PgBouncer are present from the initial setup. The roles and fleet stages
@@ -652,7 +656,7 @@ vars:
   # The person approves them once, with "go" on the setup's first screen,
   # which shows the most they may add a month, and sees them again before
   # the servers are created. Inside the limits, when an operating
-  # procedure's trigger arrives, the coding agent adds a server to a pool,
+  # guide's trigger arrives, the coding agent adds a server to a pool,
   # or replaces a server with a bigger type from the pool's list, at once,
   # and then reports the new server and its monthly cost. The coding agent
   # asks the person first for anything outside the limits: more servers in
@@ -860,9 +864,9 @@ vars:
         macos-amd64: "62b5e2430b2e23b30757df0dac5e9ae1dfdcd2b51dc31fada99be64b48f63631"
         macos-arm64: "d61ae83a3c66813664afed536d93ebb009e687e30f8d12d36cc7c8a1e611a985"
     mmwatchdog:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.1.0/mmwatchdog-0.1.0-linux-amd64.tar.gz
-      sha256: "ff84b875e0429137348b66ad79c85f10d4b5ffae8af24b1595cc016b27ef3fab"
+      version: "0.2.0"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.2.0/mmwatchdog-0.2.0-linux-amd64.tar.gz
+      sha256: "b043f7fc6789ccc8ebddf937f0f73960f309c132ae135f05345aaaecbb8c4f1d"
     mmhotline:
       version: "0.3.0"
       download_url: https://github.com/monkeymaxxing/mmhotline/releases/download/v0.3.0/mmhotline-0.3.0-linux-amd64.tar.gz

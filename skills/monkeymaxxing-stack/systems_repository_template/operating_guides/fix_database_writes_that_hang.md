@@ -81,11 +81,11 @@ the primary's writes while no replica copies from the primary.
    **Check:** `grep -lw db02 one_time_playbooks/*.yml`, with the replica's
    name, lists no playbook
    ([Removing a server](remove_a_server.md) gives the command).
-7. **Push the inventory deletion, the `ssh/known_hosts` deletions, and the
+7. **Publish the inventory deletion, the `ssh/known_hosts` deletions, and the
    one-time playbook moves together,** in one commit, as steps 1 to 4 of
-   [Making a change](../AGENTS.md#making-a-change) say: `git add PATH` for
-   each path, `git commit`, the synchronization snippet, then
-   `git push origin main`.
+   [Making a change](../AGENTS.md#making-a-change) say: create a short-lived
+   branch, stage each path with `git add`, commit, push the branch, and publish
+   it with `ssh key01-agent publish-branch-to-main BRANCH`.
    Reason: `mmx validate`, and therefore every run, refuses an unfinished
    playbook that names a server missing from the inventory.
    **Check:** `mmx validate` passes before the push.

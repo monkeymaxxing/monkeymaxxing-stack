@@ -67,18 +67,19 @@ the 1-server setup's own SSH settings, as the 1-server setup's `AGENTS.md` says.
   uses `10.21.0.0/16` (step 2), and the moving database's address becomes
   `10.21.11.1`.
 
-**What happens to each Cloudflare part.** The Stack uses the team's
-Cloudflare account and domain, where the 1-server setup's setup already made five
+**What happens to each Cloudflare part.** The multi-server setup uses the team's
+Cloudflare account and domain, where the 1-server setup already made six
 parts. The table says what happens to each part, so live traffic never
 breaks.
 
 | The 1-server setup's Cloudflare part | What happens |
 | --- | --- |
-| The app's R2 uploads bucket, such as `acme-shop-uploads` | The Stack reuses the bucket. `production_uploads_r2_bucket` keeps the bucket's name, so no file is copied. The Stack's Cloudflare setup finds the bucket and leaves the bucket unchanged. The Stack's `uploads_backup` role then copies the bucket to Backblaze B2. |
-| The proxied CNAME record of each public host name, pointing at `server01`'s tunnel | The record stays on `server01`'s tunnel while the Stack is built. Step 5 changes the record's target to the Stack's `acme_stack_systems-apps` tunnel. Customers see no change, because a proxied record always answers with Cloudflare's addresses. |
+| The app's R2 uploads bucket, such as `acme-shop-uploads` | The multi-server setup reuses the bucket. `production_uploads_r2_bucket` keeps the bucket's name, so no file is copied. The multi-server Cloudflare setup finds the bucket and leaves the bucket unchanged. The multi-server `uploads_backup` role then copies the bucket to Backblaze B2. |
+| The proxied CNAME record of each public host name, pointing at `server01`'s tunnel | The record stays on `server01`'s tunnel while the multi-server setup is built. Step 5 changes the record's target to the multi-server `acme_stack_systems-apps` tunnel. Customers see no change, because a proxied record always answers with Cloudflare's addresses. |
+| The 1-server cache rule (`one_server_respect_cache_control`) | Covers each 1-server app host with `edge_ttl: {mode: "bypass_by_default"}`. In step 2 (chapter 5, step 6), replace or update it to the multi-server cache rule (which also adds `browser_ttl: {mode: "respect_origin"}`) so each app host has one clean rule, or remove the old `one_server_respect_cache_control` rule when retiring `server01` in step 7. |
 | `server01`'s Cloudflare tunnel, named `server01` | The tunnel serves customers until step 5. Step 7 deletes the tunnel after `server01` is powered off. |
-| The 1-server setup's outside alarm Worker, `outside-alarm` | The Worker keeps watching `server01` until step 7. Step 7 deletes the Worker before `server01` stops, so the Worker sends no false alert. The Stack's MMHotline-down alarm replaces the Worker. |
-| The 1-server setup's R2 backup bucket, named in the 1-server setup's `backups.bucket_name`, such as `acme-systems-backups` | The bucket stays unchanged until the Stack's B2 backups and weekly restore drill pass. The bucket also stays for the 1-server setup's `lock_backups_against_deletion_for_days` (14 by default) after `server01` stops. Then the person can delete the bucket in step 7. |
+| The 1-server setup's outside alarm Worker, `outside-alarm` | The Worker keeps watching `server01` until step 7. Step 7 deletes the Worker before `server01` stops, so the Worker sends no false alert. The multi-server MMHotline-down alarm replaces the Worker. |
+| The 1-server setup's R2 backup bucket, named in the 1-server setup's `backups.bucket_name`, such as `acme-systems-backups` | The bucket stays unchanged until the multi-server B2 backups and weekly restore drill pass. The bucket also stays for the 1-server setup's `lock_backups_against_deletion_for_days` (14 by default) after `server01` stops. Then the person can delete the bucket in step 7. |
 
 ## Steps
 
@@ -116,13 +117,16 @@ breaks.
      to `10.21.`. For example, `app001` is `10.21.1.1`, `key01` is
      `10.21.9.1`, and the moving database is `10.21.11.1`. The Stack's
      address table in `AGENTS.md` then reads `10.21.` for each `10.20.`.
-   - **The app's settings.** Copy step 1's values into the Stack's
-     `vars.apps`, `deployed_image_tags`, and `public_host_names`, keeping
-     Stack-only keys such as `web_ports` (for example `[8001, 8002]`) and
-     `production_uploads_r2_key_variables` while dropping 1-server-only keys
-     such as `web_port_a` and `web_port_b`. Use the 1-server setup's
-     `deployed_image_tags`, so the Stack starts the version that customers
-     use now. Keep `production_uploads_r2_bucket` as the 1-server setup's bucket name.
+   - **The app's settings.** Copy step 1's values into the multi-server
+     `vars.apps`, `deployed_image_tags.production`, and
+     `public_host_names.production` (in the multi-server `inventories/servers.yml`,
+     both are nested under `production:`, whereas the 1-server inventory is
+     flat), keeping multi-server keys such as `web_ports` (for example
+     `[8001, 8002]`) and `production_uploads_r2_key_variables` while dropping
+     1-server-only keys such as `web_port_a` and `web_port_b`. Use the 1-server
+     setup's `deployed_image_tags`, so the multi-server setup starts the version
+     that customers use now. Keep `production_uploads_r2_bucket` as the 1-server
+     setup's bucket name.
    - **The app's secrets.** Each value in the 1-server setup's `secrets_from_vault`
      must keep its value in the Stack. For example, a new
      `SECRET_KEY_BASE` signs every customer out, and a new encryption key
@@ -164,15 +168,21 @@ breaks.
    - **Step 1, the backup.** The 1-server setup's backups already run. Read the result
      of the 1-server setup's last weekly restore drill on `server01`. Run a full 1-server setup
      backup first if the last full backup is older than one day.
-   - **Step 3, the key.** Skip key generation: `wg0` already has the 1-server setup's
-     private key. Read `wg show wg0 public-key` on `server01` and record
-     that public key as `database_moving_in.wireguard_public_key` in
-     step 4's inventory block.
+   - **Step 3, the keys.** Keep `wg0`'s existing 1-server private key (do not
+     generate a new WireGuard key pair), read `wg show wg0 public-key` on
+     `server01`, and record that public key as
+     `database_moving_in.wireguard_public_key` in step 4's inventory block.
+     Still generate the separate migration preshared key required by
+     `move_a_database_into_the_stack.md`:
+     `umask 077 && wg genpsk > /etc/wireguard/database_moving_in.preshared_key`,
+     and save it into the multi-server vault as
+     `database_moving_in_wireguard_preshared_key` in step 4.
    - **Step 4, WireGuard.** `server01`'s `wg0` already exists. Merge into
      `/etc/wireguard/wg0.conf`, keeping the 1-server setup's private key, address, and
      laptop peer. Add `10.21.11.1/16` to the `Address` line, so the line
-     reads `Address = 10.20.1.1/16, 10.21.11.1/16`. Add the Stack peers
-     with their `10.21.` addresses as `AllowedIPs`. Apply without dropping
+     reads `Address = 10.20.1.1/16, 10.21.11.1/16`. Add the multi-server peers
+     with their `10.21.` addresses as `AllowedIPs` and `PresharedKey` set to
+     `/etc/wireguard/database_moving_in.preshared_key`. Apply without dropping
      live connections: `ip address add 10.21.11.1/16 dev wg0` followed by
      `wg syncconf wg0 <(wg-quick strip wg0)` (or run
      `systemctl restart wg-quick@wg0` inside the maintenance window and
@@ -221,12 +231,12 @@ breaks.
      `server01`'s database, where the migrations find nothing to do.
      The first restore drill on `db01` will fail until step 6 moves the
      app's tables into `db01`: leave `backups_restore_every_week` open
-     with `waits_for: step 6 of move_from_one_server.md`, and
+     with `waits_for: the database copy from server01 to db01`, and
      note that chapter 7 part 4's public URL check still routes through
      `server01` until step 5.
    - **Step 7, the check.** Customers still reach `server01`, so check the
-     Stack's app on `app001` itself from the key server:
-     `ssh key01-agent 'cd systems_repository && ssh -F ssh/config root@10.21.1.1 "curl -fsS http://127.0.0.1:8001/health"'`.
+     multi-server app through Caddy on `app001` from the key server:
+     `ssh key01-agent 'cd systems_repository && ssh -F ssh/config root@10.21.1.1 "curl -fsS -H '\''Host: shop.example.com'\'' -H '\''X-Forwarded-Proto: https'\'' http://127.0.0.1/health"'`.
    - **Phone alerts before switching traffic.** Run chapter 8 (both part 1,
      skipping part 1 step 2's restore-drill check until step 6, and part 2
      so MMHotline phone alerts are active and tested) and set
@@ -265,8 +275,10 @@ breaks.
       reaching `app001` through the public host name), **leaving chapter 9
       step 3 (the first release and migrations) until after step 6 ends**.
 
-   Never run the 1-server setup's `set-up-single-server cloudflare` after step 5. The
-   command points an existing CNAME record back at the tunnel `server01`.
+   Never run the 1-server setup's `set-up-single-server cloudflare` after step 5.
+   Running it with `--replace-existing-dns` (or confirming replacement) points
+   an existing CNAME record back at the tunnel `server01`, and re-applies the
+   1-server cache rule and Worker settings.
    Keep app releases waiting until step 6 ends, because the copy carries
    no schema change.
 
@@ -313,8 +325,11 @@ breaks.
    2. **The power-off.** Put every check group of the 1-server setup's MMWatchdog in
       maintenance with a reason. Power off `server01` at the provider. Repeat
       a customer write and read through the public host name.
-   3. **The tunnel and the R2 keys.** Delete the tunnel `server01` at
-      Cloudflare (Networks, Tunnels). In the account API tokens, delete
+   3. **The tunnel, cache rule, and R2 keys.** Delete the tunnel `server01` at
+      Cloudflare (Networks, Tunnels). If the 1-server cache rule
+      `one_server_respect_cache_control` is still present in Cloudflare
+      (Caching, Cache Rules) alongside the multi-server cache rule, delete it.
+      In the account API tokens, delete
       `one-server-r2-backup` and each `one-server-r2-<app>-uploads` key, such as
       `one-server-r2-shop-uploads`. The Stack's app uses the Stack's own R2 key
       for the bucket since step 4.

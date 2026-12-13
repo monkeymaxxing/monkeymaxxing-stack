@@ -164,8 +164,9 @@ changes no file by itself, and adds no pool the person did not approve.
 The Stack leaves a place for each part of a recipe, so no Stack file
 changes beyond these places:
 
-- **The recipe's fleet stage** goes between the two `# --- Custom
-  extensions ---` comment lines in `playbooks/every_server.yml`, before
+- **The recipe's fleet stage** goes between the `# --- Custom extensions
+  (start) ---` and `# --- Custom extensions (end) ---` comment lines in
+  `playbooks/every_server.yml`, before
   MMWatchdog joins. It names its own role, such as
   `roles/custom_redis_server/main.yml`.
 - **The recipe's settings** go under `custom:` in `mmx_project_settings.yml`,

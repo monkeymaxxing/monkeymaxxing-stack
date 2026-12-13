@@ -223,4 +223,4 @@ measured warning or an event:
   servers' CPU.
 - **Reads from replicas,** when a database server's CPU warning arrives and
   most of the database work is reads.
-- **Load-balancer servers,** when the app pool reaches about 20 servers ([why app servers handle load balancing until then](architecture-faq.md#why-run-caddy-and-cloudflare-tunnel-on-the-app-servers-up-to-20-servers-instead-of-dedicated-load-balancers)).
+- **Load-balancer servers,** when the app pool reaches about 20 servers ([why app servers handle load balancing until then](architecture-faq.md#why-run-caddy-and-cloudflare-tunnel-on-the-app-servers-up-to-about-20-servers-instead-of-dedicated-load-balancers)).

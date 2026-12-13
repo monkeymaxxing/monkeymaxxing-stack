@@ -155,11 +155,12 @@ For one file or a few named files.
    `READ_BACKUP_AS_OF`. The restore task copies nothing unless the backup
    held every requested file.
    **Check:** step 6's `mmx validate`.
-6. **Validate, commit and push:**
+6. **Validate, commit, and publish:**
    `mmx validate 2026-11-03_restore_uploaded_files_of_shop_on_util01`,
-   pull the person's vault commit with the synchronization snippet of
-   [Making a change](../AGENTS.md#making-a-change), commit the generated
-   one-time playbook, push.
+   fetch the person's vault commit (`git pull --rebase origin main`), commit the
+   generated one-time playbook on a short-lived branch, push the branch, and
+   publish it with `ssh key01-agent publish-branch-to-main BRANCH`, as
+   [Making a change](../AGENTS.md#making-a-change) says.
    **Check:** `mmx validate` passes, and the push succeeds.
 7. **Get the person's approval when the restore overwrites a live upload.**
    **Check:** the person approves, or no requested file is still in R2.

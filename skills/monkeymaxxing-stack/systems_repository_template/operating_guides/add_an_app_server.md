@@ -323,7 +323,7 @@ operating guide and its own settings:
   `tunnel_connector_and_caddy_run_only_on_the_load_balancer_servers`.
 
 Each of these operating guides adds the servers or software beside the
-existing servers, checks each part, and turns on the procedure's settings
-in the order the procedure gives. To go back, follow the same operating
-procedure, because setting a value back to `false` alone removes neither
+existing servers, checks each part, and turns on the guide's settings
+in the order the guide gives. To go back, follow the same operating
+guide, because setting a value back to `false` alone removes neither
 the added servers nor PgBouncer.

@@ -149,7 +149,7 @@ items:
     part: setup
     protects_against: bots that try to log in, and attacks on a public SSH port
     verification: >-
-      `ssh server01 true` works through doubleshell. From outside the WireGuard
+      `ssh -F ssh/config server01 true` works through doubleshell. From outside the WireGuard
       network, a connection to server01's public address on TCP port 22 gets no
       answer. `sshd -T` on server01 lists only listenaddress 10.20.1.1 and
       permitrootlogin without-password. `wg show wg0` on server01 shows
@@ -247,7 +247,7 @@ items:
     part: setup
     protects_against: a web port that is open to the internet
     verification: >-
-      `curl https://<host>/<health_url_path>` answers 200 through Cloudflare, and
+      `curl https://<host><health_url_path>` answers 200 through Cloudflare, and
       server01's public address answers nothing on TCP ports 80 and 443.
       `systemctl is-active caddy cloudflared` on server01 prints active twice.
   - id: a_deploy_switches_without_dropping_requests

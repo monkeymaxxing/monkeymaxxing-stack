@@ -52,15 +52,15 @@ agent, and serves the dashboard behind Cloudflare Access.
 | `CLAUDE.md` | One line, `@AGENTS.md`, so Claude Code reads `AGENTS.md` |
 | `monkeymaxxing_stack_checklist.yml` | Every stack item (`done`, `open`, or `deviated`, with reason), trigger-gated `growth_and_improvement_items`, and `custom_extensions` |
 | `mmx_project_settings.yml` | Project settings, apps, SSH keys, and pinned downloaded programs (`stack_software`) |
-| `mmhotline_settings.yml` | MMX template for MMHotline (people, on-call, alert sources, playbook rules, triage agent, sending services, MMHotline-down alarm, status page), rendered with vault secrets to `/etc/mmhotline/mmhotline_settings.yml` on `util01` |
+| `mmhotline_settings.yml` | MMX template for MMHotline (people, on-call, weekly report, alert sources, playbook rules, triage agent, sending services, MMHotline-down alarm, status page), rendered with vault secrets to `/etc/mmhotline/mmhotline_settings.yml` on `util01` |
 | `server_management_scripts/` | `run_mmx_on_util01`, provider scripts written by the coding agent, and server first-boot data |
 | `provider_guides/` | Provider notes for writing the team's provider scripts |
 | `inventories/servers.yml` | Servers, pools and pool flags, addresses, WireGuard public keys, pool address blocks, `connections_between_server_pools`, and deployed image tags |
 | `playbooks/` | `every_server.yml` (whose fleet stages, including `mmhotline`, bring every server to match this repository) plus ordered operating-guide playbooks |
-| `roles/` | `every_server`, `app_server`, `tunnel_connector_and_caddy`, `database_server`, `util_server`, `uploads_backup`, `mmwatchdog_joined_node`, `jobs_server`, `pgbouncer`, plus the lock-out roles (`everyone_locked_out` for server admission, `key_server_lockout` for Cloudflare Access revocation on a key server) |
+| `roles/` | `every_server`, `app_server`, `tunnel_connector_and_caddy`, `database_server`, `util_server`, `uploads_backup`, `mmwatchdog_joined_node`, `jobs_server`, `pgbouncer`, `key_server`, `work_out_who_this_server_talks_to`, `set_aside_findings_on_the_fleet_hub`, `util_push_app_keys`, `verify_database_password_for_rotation`, the database migration roles (`validate_database_moving_in`, `move_database_into_the_stack`), and the lock-out roles (`everyone_locked_out` for server admission, `key_server_lockout` for Cloudflare Access revocation on a key server) |
 | `mmwatchdog_checks/` | MMWatchdog checks per check group, with limits filled from the inventory; the team's own files start with `custom_` |
 | `custom_recipes/` | Copies of the recipes the team applied, each stamped with where it came from; read-only background notes (created with the first recipe) |
-| `files_used_by_several_roles/` | Shared files: Cloudflare's apt signing key, pgBackRest settings, app env files / job container template / weekly image cleanup (app and jobs servers), and MMHotline backup settings |
+| `files_used_by_several_roles/` | Shared files: Cloudflare's apt signing key, pgBackRest settings, WireGuard UDP 443 redirect and notrack nftables rules, `move_database_into_the_stack.py`, app env files / job container template / weekly image cleanup (app and jobs servers), and MMHotline backup settings |
 | `one_time_playbooks/` | Dated one-off fixes (`completed/` holds finished ones) |
 | `triage_agent_notes/` | One note per triage session (a section per cause) and `open_software_findings.md` (scheduled software review findings; `"No open findings."` on a new system) |
 | `software_outside_the_distribution.yml` | Programs that do not come from Debian |
@@ -599,6 +599,7 @@ operating guide.
 | --- | --- |
 | **Growing** | |
 | App servers warn about CPU or memory | [Add an app server](operating_guides/add_an_app_server.md) |
+| Any pool needs a new server created, enrolled over WireGuard, and checked (shared steps used by pool-specific guides) | [Add a server](operating_guides/add_a_server.md) |
 | `util01`'s `app_servers_to_add_for_the_load` or `app_servers_to_remove_for_the_load` warns (only with `routine_fixes_and_server_work`) | The triage agent requests `add_an_app_server_for_the_load`, or `remove_server` without `server_name`, then `every_server` ([Adding and removing app servers with the load](triage_agent_rules.md#adding-and-removing-app-servers-with-the-load)) |
 | The team wants to try each release on a test server before production, or no longer wants one | [Add staging01](operating_guides/add_staging01.md) |
 | A deploy lacks memory for the live and new releases together | [Memory for both releases](operating_guides/deploy_and_roll_back_an_app_release.md#memory-for-both-releases) |
@@ -801,8 +802,9 @@ A recipe adds to the Stack and never swaps one of its core parts.
    starts with `custom_`, and each check group name under `check_groups:`
    matches `[a-z0-9_]+`, with underscores and no hyphens, so triage's
    `sudo mmwatchdog check-now` can run it), fleet stages between the
-   `# --- Custom extensions ---` lines of `playbooks/every_server.yml`, and
-   settings under `custom:` in `mmx_project_settings.yml`. Validate with
+   `# --- Custom extensions (start) ---` and `# --- Custom extensions (end) ---`
+   lines of `playbooks/every_server.yml`, and settings under `custom:` in
+   `mmx_project_settings.yml`. Validate with
    `mmx validate`, then follow [Making a change](#making-a-change): commit,
    publish, preview the pushed commit with `dryrun`, run, and do the
    recipe's verification step. Never preview before the commit is published.

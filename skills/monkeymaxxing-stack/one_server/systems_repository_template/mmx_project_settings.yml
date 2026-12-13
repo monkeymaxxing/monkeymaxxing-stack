@@ -1,4 +1,4 @@
-# MMX's project settings for this one-server system. MMX finds the project
+# MMX's project settings for this 1-server setup. MMX finds the project
 # root by locating mmx_project_settings.yml. Values that every playbook or
 # role reads are under vars. A playbook passes each value a role needs as a
 # role input.
@@ -75,7 +75,7 @@ vars:
   mmwatchdog_check_files: [every_server.yml, postgres_and_backups.yml, apps_and_tunnel.yml]
 
   # The apps server01 runs. Each app follows the same contract as the
-  # Monkeymaxxing Stack, so moving to the Stack needs no app change: a
+  # multi-server setup, so moving to multiple servers needs no app change: a
   # Containerfile, Postgres, Cloudflare R2 for uploaded files, a health URL,
   # the PORT and WEB_CONCURRENCY settings, and separate migrate, web and jobs
   # commands. Add one block per app; each app gets its own Postgres database
@@ -159,9 +159,9 @@ vars:
         macos-amd64: "62b5e2430b2e23b30757df0dac5e9ae1dfdcd2b51dc31fada99be64b48f63631"
         macos-arm64: "d61ae83a3c66813664afed536d93ebb009e687e30f8d12d36cc7c8a1e611a985"
     mmwatchdog:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.1.0/mmwatchdog-0.1.0-linux-amd64.tar.gz
-      sha256: "ff84b875e0429137348b66ad79c85f10d4b5ffae8af24b1595cc016b27ef3fab"
+      version: "0.2.0"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.2.0/mmwatchdog-0.2.0-linux-amd64.tar.gz
+      sha256: "b043f7fc6789ccc8ebddf937f0f73960f309c132ae135f05345aaaecbb8c4f1d"
     # set-up-single-server runs only on your laptop, where the coding agent
     # installs it during setup. download_url and sha256 are its linux-amd64
     # archive; laptop_archive_sha256 gives each laptop platform's archive.
@@ -263,11 +263,11 @@ vars:
     email_to: []
     email_login_user: ""
 
-  # Keep these three boundary comment lines intact for clean upgrades.
+  # --- Custom extensions (start) ---
   # Settings that a recipe adds for your own extensions go inside custom,
   # such as custom: {redis_max_memory_megabytes: 256}. The 1-server setup reads none of them.
-  # A Stack upgrade never changes the lines between these markers.
+  # Keep these three boundary comment lines intact for clean upgrades.
   custom: {}
   # Keep these three boundary comment lines intact for clean upgrades.
   # End of custom settings.
-  # Nothing below this line belongs to your own extensions.
+  # --- Custom extensions (end) ---

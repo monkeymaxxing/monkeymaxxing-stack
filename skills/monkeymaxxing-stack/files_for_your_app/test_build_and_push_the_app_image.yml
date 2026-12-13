@@ -25,8 +25,9 @@
 # repository's mmx_project_settings.yml, or the servers pull another image.
 #
 # The build file is Containerfile. For an app with a Dockerfile, rename it,
-# or change `--file Containerfile` below. Either file must start with
-# `ARG RELEASE` (chapter 2 of the setup checks this).
+# or change `--file Containerfile` below. Either file must accept
+# `ARG RELEASE` (the multi-server setup checks this in chapter 2, and both
+# setups pass `--build-arg RELEASE=<commit>`).
 
 name: test_build_and_push_the_app_image
 

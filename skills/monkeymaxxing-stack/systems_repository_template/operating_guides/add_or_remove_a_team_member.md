@@ -29,7 +29,7 @@ the laptop at `10.20.10.2`. An existing member, `alex`, works on `key01`.
 - **Each person gets a separate key server,** `key01`, `key02`, and upward.
   Never share a key server login, production private key, or personal provider token.
   Reason: deleting a person's key server and revoking the person's access must leave colleagues' key servers usable.
-- The single-branch and synchronization rules in [Making a change](../AGENTS.md#making-a-change) apply to a single developer too.
+- The branch and publishing rules in [Making a change](../AGENTS.md#making-a-change) apply to a single developer too.
 - **A push alone changes no server.** Apply each configuration change as
   [Making a change](../AGENTS.md#making-a-change) says: run `every_server`
   or the playbook the step names.

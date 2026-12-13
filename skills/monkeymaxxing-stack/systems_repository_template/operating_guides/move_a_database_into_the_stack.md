@@ -578,7 +578,7 @@ Separate copy entries keep replication and administrator reads reachable during 
    The connection check must test `transaction_read_only`, because recovery state alone does not identify a writable login.
    No check here: step 7 checks the app's connections.
 5. **Commit and stop the old app's work.**
-   Commit, synchronize, and push the settings using the normal systems-repository procedure.
+   Commit and publish the settings using [Making a change](../AGENTS.md#making-a-change).
    Stop old web processes, workers, schedules, and deployment triggers before
    the following run starts the Stack app's workers and schedules.
    Keep the old Postgres running. This avoids two worker fleets using the same job queue.
@@ -713,7 +713,7 @@ If initial table synchronization cannot resume after failover, keep the apps on 
 5. **Remove the temporary settings.**
    Before another `every_server` run, remove the `database_moving_in` block or set the block to `{}`.
    After the switch, `every_server` leaves the app logins as they are, since the database holds data and no longer subscribes to the old one. Removing the block still removes the temporary peer and old URL address.
-   Commit, synchronize, push, and run `every_server` to remove the temporary peer and old URL address.
+   Commit, publish, and run `every_server` to remove the temporary peer and old URL address.
    **Check:** read URLs return to preferring Stack replicas.
 6. **Clean up the old move's files and roles.**
    Remove the old password file on each database server after confirming no subscription uses the file.

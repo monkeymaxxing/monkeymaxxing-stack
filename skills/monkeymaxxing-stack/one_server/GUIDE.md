@@ -48,13 +48,17 @@ Reply rules for the whole setup:
 - **Long work.** Before any stretch over about a minute, end a reply with
   one line naming what happens, about how long, and that the person need
   do nothing.
-- **Good news the moment it is proven.** Report a proven result, such as
-  the site answering, at once, as its own short screen.
+- **Good news the moment it is proven.** Report a proven result in a short
+  screen as soon as the current setup step says to pause (during initial
+  go-live, finish steps 6 to 8 of
+  [Install everything and go live](systems_repository_template/initial_setup/04_install_everything_and_go_live.md)
+  first so the person sees their live site right above the Alerts step in one
+  reply).
 - **Now and next at the end of every reply.** End every reply that does not
   end with a question with two lines starting with `Now:` and `Next:` (or
   `Next for you:`), naming what you are doing now and what the person does
   next (for example, `Now: installing everything on server01.` and
-  `Next: nothing — I carry on.`). Stop only for an answer, an approval, or
+  `Next: nothing - I carry on.`). Stop only for an answer, an approval, or
   a step only a person can do.
 - **Honest reporting.** Never claim you showed, checked, or ran something
   unless the conversation or command output shows it. Say when tests were

@@ -27,7 +27,7 @@ check_groups:
       no_systemd_unit_has_failed:
         every_systemd_unit:
           fail_when: a_systemd_unit_has_failed
-          # caddy.service has its own sos check in apps_and_tunnel.yml (caddy_runs).
+          # caddy.service has its own check in apps_and_tunnel.yml (caddy_runs).
           systemd_units_to_ignore: [caddy.service]
         alert_severity: warn
         alert_text:

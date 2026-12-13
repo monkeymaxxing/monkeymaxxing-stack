@@ -220,7 +220,7 @@ rules_for_running_agent_playbooks:
     # exact findings the triage agent wrote down, with its reason, in a file
     # its own commits may change (triage_agent_rules.md, "Setting a finding
     # aside"). MMWatchdog never quiets an SOS, and any change to a finding's
-    # package, version, fix or advisory alerts again.
+    # package, installed version, or fix state alerts again.
       apply_set_aside_findings: {rule: act_then_report}
 # A playbook that starts, stops, restarts, or changes one of these waits for
 # a person whatever the rules for running the agent's playbooks say: pgautofailover.service runs the
@@ -352,7 +352,8 @@ triage_agent:
   # triage agent starts looking").
   send_a_message_when_the_agent_starts_looking: false
   # The most runs MMHotline starts by itself in a rolling 24 hours: triage
-  # sessions' runs, scheduled software reviews, and commit reviews. A whole
+  # sessions' runs, scheduled weekly reports, scheduled software reviews, and
+  # commit reviews. A whole
   # number of 1 or more, or no_limit. 50 by default, MMHotline's own
   # default. Reason: a real small team's busiest day used 7 runs, and the
   # worst incident on the Stack's test systems 13 in 3 hours, while a

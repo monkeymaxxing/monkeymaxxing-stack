@@ -5,7 +5,7 @@ one that takes writes. The app must find the new primary by itself, with
 no restart and no change of settings. The requirement is checklist item
 `<app>_database_driver_finds_the_primary`. This page says how, for each
 common language, and what to build where a driver can't. The checklist
-item, the skill's SKILL.md, and the design document link here, so this
+item, `multi_server_guide.md`, and the design document link here, so this
 page is the one place that holds these instructions.
 
 ## What the stack gives each app
@@ -32,7 +32,7 @@ DATABASE_READ_URL=postgresql://shop:PASSWORD@db01:5432,db02:5432/shop?target_ses
   in it at the next run. PgBouncer reuses Postgres connections for the
   apps, and runs on each database server after the
   [Adding PgBouncer](../systems_repository_template/operating_guides/add_pgbouncer.md#adding-pgbouncer)
-  procedure. When `apps_connect_through_pgbouncer` is true for the app's
+  operating guide. When `apps_connect_through_pgbouncer` is true for the app's
   environment, each URL uses PgBouncer's port, 6432. The password is letters
   and digits, so it needs no escaping. `staging01` runs every role on one
   server, for testing the apps, so on `staging01` the list holds
@@ -162,7 +162,7 @@ different time:
 Reading from the promoted standby returns correct data, but adds load to
 the new primary. An app that sends reads to a standby to reduce work on
 the primary gives the read pool a connection lifetime. The operating
-procedure is
+guide is
 [Send reads to replicas](../systems_repository_template/operating_guides/send_reads_to_replicas.md).
 Lifetime settings include pgxpool's `MaxConnLifetime`, Rails' `max_age`, and
 pg.Pool's `maxLifetimeSeconds`. The lifetime makes reads return to the

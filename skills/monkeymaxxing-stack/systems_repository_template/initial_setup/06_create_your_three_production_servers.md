@@ -136,7 +136,7 @@ app, `db01` for its data, and `util01` for the system tools. After chapter
 
    Inside the limits, you add a server when a trigger arrives, and, with
    server work, the triage agent adds or removes one. Two operating
-   procedures add capacity to the system: add a server to a pool, or
+   guides add capacity to the system: add a server to a pool, or
    replace a server with a bigger server. Commit the limits.
 
    `what_the_triage_agent_may_do_without_a_person` keeps
@@ -377,12 +377,15 @@ app, `db01` for its data, and `util01` for the system tools. After chapter
 
 ## Why the chapter works this way
 
-**`app001` is bigger.** `app001` is bigger than `db01`, `util01`, and `staging01`
-because `app001` needs memory for web and job containers. During a
-deploy, the previous and new releases' web containers run together for
-a minute. The deploy checks first, before changing anything, that
-`app001` has enough memory ([deploy_and_roll_back_an_app_release.md](../operating_guides/deploy_and_roll_back_an_app_release.md#memory-for-both-releases), "Memory for both
-releases").
+**All three production servers start at the smallest size.** `app001`,
+`db01`, and `util01` (and `staging01` if added) all start at the same smallest
+4 GB server type (`cx23` on Hetzner), which holds a small web app and its job
+container comfortably. During a deploy, the previous and new releases' web
+containers run together for a minute, and the deploy checks first, before
+changing anything, that `app001` has enough memory
+([deploy_and_roll_back_an_app_release.md](../operating_guides/deploy_and_roll_back_an_app_release.md#memory-for-both-releases),
+"Memory for both releases"); if your app needs more memory, step 2 or a later
+replacement moves `app001` to the next size up.
 For how many apps of each framework fit on one app server, by
 measured memory, see "How many apps fit on an app server" in
 [`frameworks/README.md`](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/frameworks/README.md) of

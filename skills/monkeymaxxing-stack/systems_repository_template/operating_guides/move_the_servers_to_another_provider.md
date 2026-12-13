@@ -69,8 +69,9 @@ settings, and do the replacements. Only a person:
    each person's `http://127.0.0.1:8081/` reaches the new provider.
 2. **Register the utility server's SSH key at the new provider.**
    Use `util01`'s `mmhotline` key from its line in `root_ssh_public_keys`.
-   Register `util01`'s `mmhotline` key under the name
-   `util01, the mmhotline user` at the new provider.
+   Register `util01`'s `mmhotline` key under the name in
+   `util01_ssh_key_name_at_the_provider` in `mmx_project_settings.yml`
+   (`util01-mmhotline-user` by default) at the new provider.
    Supply the registration name through `--ssh-key-name`.
    Use the key registration the provider guide gives, a command or a
    request, and verify the registered public key.

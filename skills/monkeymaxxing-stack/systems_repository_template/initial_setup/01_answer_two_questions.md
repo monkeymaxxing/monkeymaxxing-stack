@@ -423,7 +423,7 @@ answers.
    above, and the `grep` for `the setup fills it` lists no value of
    chapter 1. `mmx validate every_server` stops on the first value still
    empty and names it, such as
-   `value supplied at mmx_project_settings.yml:488:23 (vars.backups.production_bucket)`:
+   `value supplied at mmx_project_settings.yml:528:23 (vars.backups.production_bucket)`:
    its checks follow the order in which the setup fills the values. Until
    chapter 6 has filled the last one, a stop on a value whose comment
    names a later chapter is expected; any other error is a mistake to fix

@@ -52,10 +52,10 @@ the live screen.
    `secrets set-pushover` checks both keys with Pushover before it saves
    them as `pushover_application_token` and `pushover_user_or_group_key`.
 
-   For another channel, the person types its key with
-   `set-up-single-server secrets set --repo-dir . --key KEY --prompt "LABEL"`,
-   and you write its settings into `alert_destination` in
-   `mmx_project_settings.yml`:
+   For another alert destination, the person types its key with
+   `~/.local/bin/set-up-single-server secrets set --repo-dir ~/code/acme_systems --key KEY --prompt "LABEL"`
+   (with the team's systems repository path), and you write its settings into
+   `alert_destination` in `mmx_project_settings.yml`:
 
    | Kind | Vault key the person types | Settings you write |
    | --- | --- | --- |

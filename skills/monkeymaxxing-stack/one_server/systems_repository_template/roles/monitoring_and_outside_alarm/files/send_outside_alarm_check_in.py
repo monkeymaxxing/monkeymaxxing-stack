@@ -24,8 +24,9 @@ that only root can read, and never printed: --print-payload prints the
 payload that the Worker receives, which does hold the destination's secrets
 inside its requests, so it is for tests with sample secrets.
 
-The payload follows the check-in format of worker/outside_alarm_worker.js
-in Monkeymaxxing Stack repository: held_messages and health_checks.
+The payload follows the check-in format of
+skills/monkeymaxxing-stack/one_server/worker/outside_alarm_worker.js
+in the Monkeymaxxing Stack repository: held_messages and health_checks.
 Only the Python standard library is used.
 """
 

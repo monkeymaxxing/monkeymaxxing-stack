@@ -76,7 +76,7 @@ Usage:
   set-up-single-server cloudflare            --repo-dir DIR --domain DOMAIN --apps NAME=HOST[:UPLOADS_BUCKET],...
                                              --backup-bucket NAME [--lock-days 14] [--tunnel-name server01]
                                              [--worker-name outside-alarm] --worker-file PATH [--token-file PATH]
-                                             [--replace-existing-dns]
+                                             [--summary-file PATH] [--replace-existing-dns]
   set-up-single-server --version
 
 Secrets are typed at a hidden prompt on your own terminal and go straight into

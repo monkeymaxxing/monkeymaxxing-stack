@@ -25,7 +25,9 @@ hour the team chose.
   reboot. Library and service restarts are needrestart's job.
 - **The automatic weekly maintenance** (`automatic_weekly_maintenance` in
   `mmx_project_settings.yml`, `true` in the template) runs at the start of
-  the maintenance window on `util01`. It never takes the site down:
+  the maintenance window on `util01` and records each run's outcome for
+  MMHotline's weekly report (via `/usr/local/bin/record_weekly_report_check`).
+  It never takes the site down:
   1. With two or more database servers, it updates and restarts them, but
      only when one of them waits for something
      ([Update and restart the database servers](update_and_restart_the_database_servers.md)).

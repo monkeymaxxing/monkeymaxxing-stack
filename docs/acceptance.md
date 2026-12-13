@@ -62,14 +62,20 @@ The contracts below state the required outcomes for changes to the stack.
   an alert reaches people whenever the agent cannot look. One finding on
   many servers is one alert and one investigation. A finding the agent
   set aside, with a reason that holds for every server, stays quiet until
-  its package, version, fix or advisory changes, and then alerts again;
+  its package, installed version, or fix state changes, and then alerts again;
   setting a finding aside never quiets an SOS, and an SOS always alerts,
   also in the scheduled review. The
   agent's run limit stops only agent runs, never alerts. A Stack release
   that fixes a flaw attackers exploit now warns every older system.
 - **No routine duty, and a quiet phone:** the team has no weekly chore.
   The phone rings only when a person must act; planned work, such as a
-  reboot in the automatic weekly maintenance, sends nothing. The automatic
+  reboot in the automatic weekly maintenance, sends nothing. Every Monday at
+  09:00 in the team's time zone, MMHotline sends one quiet weekly summary to
+  opted-in non-voice contact methods (written by the triage agent from
+  `weekly_report_task.md` by default, falling back to MMHotline's facts
+  summary if unavailable; never phone calls) confirming that weekly jobs such
+  as the restore drill and weekly maintenance ran cleanly, and listing
+  anything waiting on a person. The automatic
   weekly maintenance installs updates and reboots every server whose
   restart the users do not see, and never takes the site down: a
   production pool's only server waits for a person, who is reminded after

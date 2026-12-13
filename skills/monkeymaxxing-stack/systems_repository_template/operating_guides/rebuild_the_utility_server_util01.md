@@ -27,10 +27,10 @@ an open SOS when step 3 asks.
   Reason: every other server's settings name this single utility server.
 - **Follow the numbered rebuild steps below in order.** Two of them use
   [Add a server](add_a_server.md):
-  - Use steps 2–4 of [Add a server](add_a_server.md) within rebuild
+  - Use steps 2-4 of [Add a server](add_a_server.md) within rebuild
     step 2, for server creation, inventory edits, and SSH host-key
     acceptance.
-  - Use steps 7–8 of [Add a server](add_a_server.md) within rebuild
+  - Use steps 7-8 of [Add a server](add_a_server.md) within rebuild
     step 8, for the reboot and verification.
 - **The team's main copy of the systems repository was on the lost
   `util01`.** The key server's checkout becomes the main copy until step 4
@@ -142,9 +142,10 @@ an open SOS when step 3 asks.
 
    Commit, and publish, as [Making a change](../AGENTS.md#making-a-change) says.
    Then register the new `mmhotline` user's public key at the server
-   provider under the name `util01, the mmhotline user`.
+   provider under the name in `util01_ssh_key_name_at_the_provider` in
+   `mmx_project_settings.yml` (`util01-mmhotline-user` by default).
    Every new server and each week's `restore01` start with the public key
-   registered as `util01, the mmhotline user`.
+   registered under `util01_ssh_key_name_at_the_provider`.
    MMX on `util01` uses the `mmhotline` user's SSH key to log in to new
    servers, including each week's `restore01`.
    Replace the old registered key with the command or request the

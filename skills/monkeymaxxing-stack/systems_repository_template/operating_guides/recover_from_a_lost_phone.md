@@ -99,7 +99,7 @@ Keep that login open until step 4.
    sudo set-up-the-phone-code --emergency-codes-to ~/phone-code-emergency-codes
    ```
 
-   THE KEY_SERVER OPENS WITH THE LAPTOP KEY ALONE UNTIL THE NEW CODE MATCHES. DO BOTH LINES AT ONCE.
+   THE KEY SERVER OPENS WITH THE LAPTOP KEY ALONE UNTIL THE NEW CODE MATCHES. DO BOTH LINES AT ONCE.
 
    **Check:** `set-up-the-phone-code` shows a QR code. If it says the phone
    code is already set up, the `mv` did not work: run the `mv` again.

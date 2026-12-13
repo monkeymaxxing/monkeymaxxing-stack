@@ -56,7 +56,7 @@ Code or Codex, that writes files and runs commands for you.
    setting names, 14 days by default. Every week, the restore drill restores
    the backups onto a temporary server and checks the data.
 7. **Growth.** The system grows through operating guides. An operating
-   procedure is a file of tested steps that your coding agent follows. Each
+   guide is a file of tested steps that your coding agent follows. Each
    operating guide waits for a trigger, such as MMWatchdog's warning
    that the app server is busy. Most growth is one of two steps: adding
    a server to a pool, as in the operating guide "Add an app server", or
@@ -233,6 +233,17 @@ MMHotline runs on `util01` for each alert.
 5. **The status page tells your customers.** The status page is a public
    page in your Cloudflare account, and a person on your team posts each
    notice. The status page works while every server is down.
+6. **A quiet weekly summary confirms everything is still working.** Every
+   Monday at 09:00 in your team's time zone, MMHotline gathers the verified
+   facts (server health, scheduled jobs such as the database restore drill and
+   weekly maintenance, alerts and triage activity from the last seven days, and
+   anything waiting on a person) and asks the triage agent to write a short,
+   plain-English check-in with clear next steps (falling back directly to
+   MMHotline's facts summary if the agent is unavailable). Customize it in
+   `weekly_report_task.md` or turn it off by removing `weekly_report` from
+   `mmhotline_settings.yml`. It goes to whichever contact methods you opted in
+   (Pushover quietly with no sound by default, or email, Slack, Telegram, or a
+   webhook; never phone calls).
 
 ## How a release of your app goes live
 
@@ -259,7 +270,7 @@ servers. If one app server fails, the remaining app server keeps serving
 requests, and some users see errors for a few seconds.
 
 Besides the two common operating guides from point 7, five operating
-procedures each add a part when the part's trigger arrives. A trigger is a
+guides each add a part when the part's trigger arrives. A trigger is a
 measured warning or an event:
 
 - **A second database server,** when your first paying customers arrive.

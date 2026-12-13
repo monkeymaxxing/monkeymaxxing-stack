@@ -1,8 +1,7 @@
 {{- /*
   MMWatchdog's check groups for Postgres and its backups on server01. This
   file is an MMX template: MMX renders it on server01 into
-  /etc/mmwatchdog/check_groups/postgres_and_backups.yml. It reads the
-  role input weekly_work_day only through the comment below.
+  /etc/mmwatchdog/check_groups/postgres_and_backups.yml.
 */ -}}
 # Managed by MMX from mmwatchdog_checks/postgres_and_backups.yml in the systems repository.
 # To be woken for a check, set that check's alert_severity to sos. The

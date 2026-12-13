@@ -192,7 +192,7 @@ step 4). Read the provider's current price first. Show the known costs
 together. Label a subtotal, and name the charges that it leaves out. A
 server inside the growth limits (`growth_limits` in
 `mmx_project_settings.yml`) needs no approval: add it when its operating
-procedure's trigger arrives, then tell the person which server you added,
+guide's trigger arrives, then tell the person which server you added,
 why, and its monthly cost from the provider's current price.
 
 Before you apply a difference from the stack's design, explain its effect,
@@ -411,17 +411,18 @@ say what it reaches ("`ssh key01-lock` logs in to your key server").
 | Alerts & Activity | MMHotline's page (`/alerts`) listing all alerts and informational activity, with quick filters for Actionable (SOS & Warnings) and Activity (Info). |
 | Claim | Pressing "Claim: I'm handling the incident" in MMHotline or acknowledging in Pushover to stop repeats; claiming does not fix the fault. |
 | Person on call | The person MMHotline wakes for an SOS according to the on-call schedule. |
-| Triage agent | The AI coding agent MMHotline runs on `util01` for alerts and optional reviews ([Triage agent rules](triage_agent_rules.md)). |
+| Triage agent | The AI coding agent MMHotline runs on `util01` for alerts, weekly reports, and optional reviews ([Triage agent rules](triage_agent_rules.md)). |
+| Weekly report | A quiet Monday check-in MMHotline sends through opted-in non-voice contact methods (written by the triage agent from `weekly_report_task.md` by default) confirming weekly jobs such as the restore drill and weekly maintenance ran cleanly. |
 | Scheduled software review | An optional periodic triage-agent run (`scheduled_software_review_task.md`, off by default) that sends at most one report when findings are new or changed. |
 | Trusted commit | The `main` commit in `util01`'s main copy that MMHotline and scheduled jobs run at (`trusted_commits: every_commit_on_origin`). |
 | Rules for running the agent's playbooks | MMHotline's rules deciding which triage fixes run automatically and which wait for approval, driven by `what_the_triage_agent_may_do_without_a_person`. |
 | What the triage agent may do without a person | The team's choice from the triage agent's part of the setup (chapter 8, part 3): `every_fix_waits_for_a_person`, `routine_fixes` (recommended start), or `routine_fixes_and_server_work`. |
-| Server work | Under `routine_fixes_and_server_work`, triage-agent replacement of failed app, jobs, or load-balancer servers, warned reboots, and load-based app server scaling ([Triage agent rules](triage_agent_rules.md)). Database servers, `util01`, and `staging01` always need a person. |
+| Server work | Under `routine_fixes_and_server_work`, triage-agent replacement of failed app, jobs, or load-balancer servers and load-based app server scaling ([Triage agent rules](triage_agent_rules.md)). Database servers, `util01`, and `staging01` always need a person, and planned reboots run under `automatic_weekly_maintenance`. |
 | Adding and removing app servers with the load | Automatic app-pool scaling inside `growth_limits.app_servers` after a stoppable warning ([Adding and removing app servers with the load](triage_agent_rules.md#adding-and-removing-app-servers-with-the-load)). Say "the load", not "autoscaling", and name the server, monthly price, and pool count. |
 | Replacement of a failed server | The three-playbook sequence (`replace_failed_servers`, `every_server`, `destroy_replaced_servers`) that replaces a silent server ([Replacing a failed server](triage_agent_rules.md#replacing-a-failed-server)). Say "the failed server is powered off, not yet destroyed" until the third run. |
 | Warning held for the triage agent | Every warning is held for `warn_waits_for_the_triage_agent_minutes` (default 15) while the triage agent looks first, so the person hears the agent's verdict instead of the raw warning ([Warnings wait for your report](triage_agent_rules.md#warnings-wait-for-your-report)). |
 | Run limit | The most triage agent runs in 24 hours, `triage_agent.most_runs_in_24_hours` (default 50). It stops only agent runs, never alerts: past it, alerts go straight to people. Say "the agent's run limit", and say that alerts continue. |
-| Set-aside finding | A finding the triage agent investigated and found not to affect the team, written into `triage_agent_notes/set_aside_findings.yml` with its reason. MMWatchdog then stops alerting for that exact finding on every server, until its package, version, fix or advisory changes ([Setting a finding aside](triage_agent_rules.md#setting-a-finding-aside)). Say "set aside after investigation", never "ignored" or "muted". |
+| Set-aside finding | A finding the triage agent investigated and found not to affect the team, written into `triage_agent_notes/set_aside_findings.yml` with its reason. MMWatchdog then stops alerting for that exact finding on every server, until its package, installed version, or fix state changes ([Setting a finding aside](triage_agent_rules.md#setting-a-finding-aside)). Say "set aside after investigation", never "ignored" or "muted". |
 | SOS wait for a replacement | While the triage agent replaces a failed server, the site SOS waits up to `sos_waits_for_a_server_replacement_minutes` (default 7) before waking the person on call. Say "you will be woken only if the replacement fails or takes longer than 7 minutes". |
 | Come-back wait | How long a reboot playbook waits for a server to return (`come_back_wait_after_a_reboot`, default 3 minutes; longer per-server setting for dedicated servers). |
 | Weekly maintenance window | The team's weekly UTC hour (`maintenance_window` in `mmx_project_settings.yml`) for database updates and single-server pool reboots. |
@@ -502,7 +503,7 @@ ask the person to announce the planned work in the team's chat.
 For example: “I am replacing db02 now. Please wait before changing database settings.”
 Use MMWatchdog maintenance with a reason when the procedure calls for maintenance.
 Reason: another person's key server has a separate checkout, but every person shares the running system.
-A single developer still follows the `main` synchronization rules in `AGENTS.md`.
+A single developer still follows the `main` branch and publishing rules in `AGENTS.md`.
 
 ## Systems work and app work
 

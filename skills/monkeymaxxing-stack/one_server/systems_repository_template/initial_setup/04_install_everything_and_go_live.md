@@ -47,7 +47,7 @@ compact map already said it.
    Go straight into `mmx run one_server` and run it in the foreground (not
    in the background) to completion before ending your reply (about 10 to 20
    minutes; do not end your turn or wait for a reply from the person while it
-   runs — stopping a background command mid-run leaves `server01`'s lock held
+   runs - stopping a background command mid-run leaves `server01`'s lock held
    until the first job exits).
 
    ```sh

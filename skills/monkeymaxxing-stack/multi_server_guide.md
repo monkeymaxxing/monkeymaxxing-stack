@@ -29,7 +29,7 @@ operating guide against those rules.
 
 Follow [Talking with the team](systems_repository_template/talking_with_the_team.md)
 in everything you say and write: [Plain English](systems_repository_template/talking_with_the_team.md#plain-english),
-short replies (~15 lines, never pasting files, diffs, logs, or command
+short replies (about 15 lines, never pasting files, diffs, logs, or command
 output), [The person's words](systems_repository_template/talking_with_the_team.md#the-persons-words),
 [Technical terms](systems_repository_template/talking_with_the_team.md#technical-terms),
 and "key server" wording (explaining why it is
@@ -50,7 +50,7 @@ the person (their part 1 is "Your app"). Phone alerts follow next; later
 short parts add the triage agent, status page, and written operating guide
 (chapter 10). Until phone alerts are done, say plainly that the site has
 no phone alerts yet on the map, in compact maps, on the live screen, and
-whenever asked whether anyone would hear about a problem — never in every
+whenever asked whether anyone would hear about a problem - never in every
 reply.
 
 Each chapter opens with **When**, **What this chapter does**, **Who acts**,
@@ -118,7 +118,7 @@ Initial-setup reply guardrails:
   laptop's time zone. Recommend OVHcloud in the Americas and Asia-Pacific
   and Hetzner in Europe, Africa, and the Middle East (chapter 1, step 2).
   Take the company name from the app's README title or repository name, or
-  ask — never from the domain alone.
+  ask - never from the domain alone.
 - **Failures, retries, and promises.** After any visible failed command
   (including a background command), start your next reply with one plain
   line: what failed, whether anything is harmed, and what happens next,
@@ -213,7 +213,7 @@ holds the screens. Show them at these moments:
   next day): open with the compact map and Now and Next lines, worked out
   from the checklist and files as chapter 0's
   ["Where are we"](systems_repository_template/initial_setup/00_before_you_start_what_we_build_and_how_long_it_takes.md#where-are-we)
-  says — never by asking the person.
+  says - never by asking the person.
 - **Trouble inside a part:** say that the part is unchanged, what failed,
   what happens now, and whether you need the person.
 
@@ -288,7 +288,7 @@ exception with its rule, and give its reason.
 
 ## The files
 
-- **`systems_repository_template/`** (beside this `SKILL.md`) is this
+- **`systems_repository_template/`** (beside this `multi_server_guide.md`) is this
   version's whole system: `initial_setup/`, `operating_guides/`,
   `AGENTS.md`, `triage_agent_rules.md`, and `talking_with_the_team.md`.
   Chapter 1 copies the whole folder into the team's systems repository
@@ -301,7 +301,8 @@ exception with its rule, and give its reason.
   or `203.0.113.0/24` so a forgotten one fails loudly. Released versions
   pin real `stack_software` releases; an all-zeros SHA-256 marks an
   unreleased checkout, which the key server playbook and `every_server` refuse.
-- **`files_for_your_app/`** (beside this `SKILL.md`) supplies
+- **`files_for_your_app/`** (beside this `multi_server_guide.md`) supplies
+  [`test_build_and_push_the_app_image.yml`](files_for_your_app/test_build_and_push_the_app_image.yml),
   [`database_driver_finds_the_primary.md`](files_for_your_app/database_driver_finds_the_primary.md),
   Node.js files under `node/`, and
   [`write_the_seed_command.md`](files_for_your_app/write_the_seed_command.md).
@@ -350,11 +351,12 @@ and gets there one way: [Secrets in chapter 3 (make your server account and your
 
 ## The tools' own docs
 
-MMX, MMWatchdog, and MMHotline change between releases, so never copy
+MMX, MMWatchdog, MMHotline, and doubleshell change between releases, so never copy
 their docs or guess their flags. Read the docs of the installed release,
 the version that `stack_software` pins in the systems repository's
 `mmx_project_settings.yml`: `mmx describe-module NAME` for an
 MMX module; each tool's `--help`, and a command's own `--help`, such as
-`mmhotline status-page set-up --help`; and each tool's documentation in its
+`mmhotline status-page set-up --help` or `set-up-outside-services --help`;
+and each tool's documentation in its
 repository at that version's tag, such as
 `https://github.com/monkeymaxxing/mmx/tree/v0.1.0/docs`.

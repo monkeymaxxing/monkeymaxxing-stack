@@ -104,7 +104,7 @@ inventory's real addresses, and the next unused key server name.
    - Set `ssh_config: ssh/key02`.
    - Keep the laptop under `allowed_laptops`.
 
-   NEVER ADD THE NEW KEY_SERVER BESIDE THE LOST KEY_SERVER'S ENTRY.
+   NEVER ADD THE NEW KEY SERVER BESIDE THE LOST KEY SERVER'S ENTRY.
 
    Reason: the servers already trust that WireGuard key at that address,
    so the new key server reaches them with no server change. Two entries with
@@ -152,7 +152,7 @@ inventory's real addresses, and the next unused key server name.
    [Find the old key server at the provider](#find-the-old-key-server-at-the-provider)
    says how to tell which server it is.
 
-   TWO KEY_SERVERS WITH ONE WIREGUARD KEY MUST NEVER RUN AT THE SAME TIME.
+   TWO KEY SERVERS WITH ONE WIREGUARD KEY MUST NEVER RUN AT THE SAME TIME.
 
    **Check:** the listing shows the old key server's `power_state` as `stopped`,
    or no longer lists it.

@@ -57,21 +57,30 @@ Each choice names its cost.
 monkeymaxxing-stack/
   README.md                               what the stack is, how to give it to a coding agent, and where everything is
   AGENTS.md                               how to change the stack itself
+  CONTRIBUTING.md                         how to report bugs and propose changes
   docs/design.md                          this document
+  docs/acceptance.md                      required outcomes across both setups
+  docs/day-to-day-operation.md            how a running multi-server system behaves day to day
+  docs/architecture-faq.md                short answers behind the Stack's architectural choices
   docs/testing.md                         how changes to the stack are tested
   skills/monkeymaxxing-stack/
-    SKILL.md                              what the coding agent follows first: which situation, which file
-    systems_repository_template/          copied, whole, into a team's systems repository, with every instruction
+    SKILL.md                              thin entry router: checks migration intent, routes by setup_shape, or asks stakes questions
+    multi_server_guide.md                 instructions for the multi-server setup
+    reporting_feedback.md                 opt-in rules for scrubbed feedback and starring the Stack on GitHub
+    systems_repository_template/          copied, whole, into a multi-server systems repository, with every instruction
       initial_setup/                      the ten chapters, done once
-      operating_guides/               every later job, upgrading and assessing a running system included
+      operating_guides/                   every later job, upgrading and assessing a running system included
+      weekly_report_task.md               instructions for the triage agent when writing MMHotline's weekly summary
+    one_server/                           1-server setup guide (GUIDE.md), systems_repository_template/, and worker/outside_alarm_worker.js
     files_for_your_app/                   what the team's apps take from the stack, into their own repositories
+      test_build_and_push_the_app_image.yml  shared CI workflow for building and pushing container images
+      write_the_seed_command.md           principles and examples for the app's test-data seed command
       database_driver_finds_the_primary.md   how an app in each language follows a database failover
       node/                               the files a Node.js app copies to follow a database failover, the switchover check, and the files' tests
   reference_app/                          the app the stack's tests and courses deploy
-  set_up_outside_services/                the Go command the person runs on a key server for the account and secret setup, with its tests and release build
-  tests/run_mmx_on_util01_test.py        the helper that runs MMX on util01, with fake external commands
-  tests/sudoers_triage_test.py            that the triage user may confirm a fix of every MMWatchdog check group
-  tests/custom_extensions_test.py         that a custom MMWatchdog check file is rendered, installed and kept by every role, and that a bad file name is refused
+  set_up_outside_services/                the Go command the person runs on a key server for multi-server account and secret setup
+  set_up_single_server/                   the Go command the person runs on their laptop for 1-server Cloudflare and secret setup
+  tests/                                  Python test suite covering multi-server, one_server_*, and shared_app_contract_test.py
 ```
 
 The systems repository template sits inside the skill's directory, so an
@@ -144,9 +153,10 @@ tools order correctly, and a version number that tells a team whether it
 has work to do. Publishing a version creates the version's tag.
 A team clones the stack's repository, checks out the newest version tag,
 and uses the skill from that tag. A new version is `git fetch --tags` and
-a checkout of the new version's tag. Reason: between releases, `main`
-pins the Stack's programs with SHA-256 values of zeros, which
-`every_server` and the key server playbook refuse
+a checkout of the new version's tag. Reason: a tagged release is guaranteed to
+hold matching, verified software archives and checksums, whereas an unreleased
+checkout can carry development changes or placeholder zero SHA-256 pins that
+`every_server`, `one_server`, and the key server playbook refuse
 ([A Stack release pins its own programs](#a-stack-release-pins-its-own-programs)).
 
 The team's checklist also records the source commit of the copied files
@@ -316,15 +326,18 @@ requires paused source writes and exactly one job execution location.
 
 A coding agent follows the skill, and a person drives the agent: someone
 who has chosen the stack, knows basic Linux and what a server and a
-database are, and can be new to production servers. The skill's "Talking
-with the person", the systems repository template's
+database are, and can be new to production servers. The "Talking with the
+person" section in `multi_server_guide.md` and `one_server/GUIDE.md`, the
+systems repository template's
 `talking_with_the_team.md`, and [the initial setup in chapter 0 (before you start: what we build and how long it takes)](../skills/monkeymaxxing-stack/systems_repository_template/initial_setup/00_before_you_start_what_we_build_and_how_long_it_takes.md)
 hold what "The person's experience" decides. A change to any text the
 person sees must meet "The person's experience".
 
 **The goal.** A startup founder or developer who is new to running
-servers sets up a production system with their coding agent in about a
-working day. At the end, the person's site is live, alerts reach the
+servers sets up a production system with their coding agent in under an hour
+(for the 1-server setup) or in a few hours (for the multi-server setup: live
+in about an hour and a half, with phone alerts following in about 15 minutes).
+At the end, the person's site is live, alerts reach the
 person's phone, and backups are proven to restore. The person is
 confident that the system works and understands how. Setup feels like
 steady progress, not an exam. Reason: this is the most secure stack the
@@ -583,16 +596,24 @@ hold a new system's first steps.
 **The team's README is for the person.** The README holds only what the
 person reads, in the person's words. An instruction for a coding agent
 lives in the team's `AGENTS.md`, `triage_agent_rules.md`, or an operating
-procedure. A design argument or a measurement from the Stack's own tests
+guide. A design argument or a measurement from the Stack's own tests
 lives in this file. Reason: a person who opens the README at 3 a.m. needs
 the links, the effects of a failure, and the next step. An agent
 instruction or a design argument in the same text makes the person guess
 which sentences are for the person.
 
-**No routine duty; the review runs when a person asks.**
+**No routine duty; the review runs when a person asks, and MMHotline sends one quiet weekly summary.**
 [`operating_guides/review_the_system.md`](../skills/monkeymaxxing-stack/systems_repository_template/operating_guides/review_the_system.md)
 runs when the person asks, such as "Review my system", or at the team's
-optional monthly check-in. It has four parts since the last review: the
+optional monthly check-in. Every Monday at 09:00 in the team's time zone,
+MMHotline (`weekly_report` in `mmhotline_settings.yml`) also sends one quiet
+weekly check-in to opted-in non-voice contact methods (written by the triage
+agent from `weekly_report_task.md` by default, falling back to MMHotline's
+facts summary if unavailable; never phone calls). `util01`'s scheduled jobs
+(the weekly restore drill, weekly maintenance, and nightly uploads backup)
+record their outcomes into MMHotline through
+`/usr/local/bin/record_weekly_report_check`, so the summary confirms those
+jobs ran cleanly without requiring any manual check. The on-demand review has four parts since the last review: the
 alerts, the restarts that wait for a person, the restore drill's result,
 and the checklist items and growth triggers that are due. The coding
 agent gathers them with exact commands, then shows the person one report
@@ -655,25 +676,28 @@ the moment they rely on it.
 ```text
 README.md                                 the first page with the team's servers, operating links, failure behavior, and the next actions
 talking_with_the_team.md                  the Plain English rules, example messages, and technical terms
-AGENTS.md                                 the rules every coding agent reads first, including the triage rules
+AGENTS.md                                 the rules every coding agent reads first, including the operating guide table
 initial_setup/                            the ten chapters of the initial setup, done once, kept as the record of how the system was set up
-operating_guides/                     one file per later job: its steps and its verification
+operating_guides/                         one file per later job: its steps and its verification
 triage_agent_rules.md                     the triage agent's rules
+weekly_report_task.md                     instructions for the triage agent when writing MMHotline's weekly summary
+scheduled_software_review_task.md         task for the optional scheduled software review (off until turned on)
 CLAUDE.md                                 one line: @AGENTS.md
-monkeymaxxing_stack_checklist.yml         every item of the stack: the Setup part first, in course order, then the Later part
+monkeymaxxing_stack_checklist.yml         every item of the stack: setup_shape, apps.<app>.items, items (setup and later), growth_and_improvement_items, and custom_extensions
 mmx_project_settings.yml                  MMX's project settings, the apps, the people's SSH keys, the software releases
 mmhotline_settings.yml                    MMHotline's settings, an MMX template that util01's run renders onto util01, with its secrets from the vault
 server_management_scripts/                the helper that runs MMX on util01, the programs of the server replacement, provider scripts written by the coding agent, and first-boot data
+provider_guides/                          provider notes for writing the team's provider scripts (Hetzner Cloud, OVHcloud)
 inventories/servers.yml                   every server, its pools, the flags that tell roles which pools the server belongs to, private address, WireGuard key, and the deployed image tags
 playbooks/                                every_server.yml and the operating guides that need their own order
-roles/                                    every_server, app_server, tunnel_connector_and_caddy, database_server, util_server, uploads_backup, mmwatchdog_joined_node, and the later steps' jobs_server and pgbouncer; each role's templates in roles/<role>/files/
-files_used_by_several_roles/              files that more than one role or playbook uses: Cloudflare's apt signing key, pgBackRest's settings, the apps' env files, the job container, the image cleanup's units, MMHotline's backup settings
+roles/                                    every_server, app_server, tunnel_connector_and_caddy, database_server, util_server, uploads_backup, mmwatchdog_joined_node, jobs_server, pgbouncer, key_server, work_out_who_this_server_talks_to, set_aside_findings_on_the_fleet_hub, util_push_app_keys, verify_database_password_for_rotation, validate_database_moving_in, move_database_into_the_stack, everyone_locked_out, and key_server_lockout; each role's templates in roles/<role>/files/
+files_used_by_several_roles/              files that more than one role or playbook uses: Cloudflare's apt signing key, pgBackRest's settings, WireGuard UDP 443 redirect and notrack nftables rules, move_database_into_the_stack.py, the apps' env files, the job container, the image cleanup's units, MMHotline's backup settings
 mmwatchdog_checks/                        MMWatchdog's check groups, the named groups of checks, rendered by MMX
 one_time_playbooks/completed/             MMX's one-time playbooks: the triage agent's dated fixes
-triage_agent_notes/                       the triage agent's notes, one per triage session, a section for each cause; open_software_findings.md ships saying "No open findings."
+triage_agent_notes/                       the triage agent's notes, one per triage session, a section for each cause; open_software_findings.md and set_aside_findings.yml
 software_outside_the_distribution.yml     every program that doesn't come from the distribution
 secrets_vault.age                         the MMX vault, created by the coding agent during the initial setup
-ssh/known_hosts, ssh/config               the host keys and SSH settings the key server and util01 share
+ssh/known_hosts, ssh/config, ssh/key01, ssh/open-the-key-server-login   host keys, SSH settings, and login helper for the key server, util01, and the triage agent
 .gitignore                                .mmx/
 ```
 
@@ -1180,9 +1204,11 @@ commands, real Git, and real `mmx validate`.
   `every_server` would be refused as busy, as the restore drill's nested
   run would.
 - **A new app, jobs or load-balancer server serves first and installs its
-  waiting security updates last.** The last fleet stage of
-  `every_server`, `install_the_waiting_security_updates_on_new_servers`,
-  runs `unattended-upgrade --no-minimal-upgrade-steps` on those pools with
+  waiting security updates near the end.** The late fleet stage
+  `install_the_waiting_security_updates_on_new_servers` (followed by
+  `record_when_each_app_server_installed_its_waiting_security_updates` and
+  `start_the_restore_drill_until_one_has_passed`) runs
+  `unattended-upgrade --no-minimal-upgrade-steps` on those pools with
   the marker file the role's task used, so an existing server skips it. The
   role's task `install_the_waiting_security_updates_on_a_new_server` skips
   the pools. Why: on a team's only app server, a replacement's site stayed
@@ -2312,9 +2338,13 @@ vars:
     backup_url_at_the_git_host: https://github.com/example/example_systems.git   # pushed from the laptop, never read
   stack_software:                           # releases from outside the distribution, each pinned
     mmx: {version: "0.1.0", download_url: "...", sha256: "..."}
-    mmwatchdog: {version: "0.1.0", download_url: "...", sha256: "..."}
-    mmhotline: {version: "0.1.0", download_url: "...", sha256: "..."}
-    litestream: {version: "0.5.17", download_url: "...", sha256: "..."}
+    doubleshell: {version: "0.1.0", download_url: "...", sha256: "...", laptop_archive_sha256: {...}}
+    mmwatchdog: {version: "0.2.0", download_url: "...", sha256: "..."}
+    mmhotline: {version: "0.3.0", download_url: "...", sha256: "..."}
+    set_up_outside_services: {version: "0.1.0", download_url: "...", sha256: "..."}
+    litestream: {version: "0.5.18", download_url: "...", sha256: "..."}
+    rclone: {version: "1.75.2", download_url: "...", sha256: "..."}
+    codex: {version: "0.171.0", download_url: "...", sha256: "..."}
 ```
 
 The apps live in `mmx_project_settings.yml`, under `vars.apps`, for two
@@ -2429,7 +2459,7 @@ before the first server exists (the checklist's `apps` items):
   - whether the app's background jobs need a whole Postgres session
     (`jobs_connect_directly_to_postgres`),
   - the directory of the app's asset files and the app's database,
-  - the app's plain settings (`environment`) and the names of the app's
+  - the app's plain settings (`env`) and the names of the app's
     secrets (`secrets_from_vault`),
   - the R2 bucket for the app's uploaded files in production
     (`production_uploads_r2_bucket`, `""` for none).
@@ -3330,13 +3360,15 @@ its trigger, and its verification. But most of them wait for years or
 forever, and twenty open items that nobody can act on make a working system
 look unfinished and turn a review into a reading of the whole file.
 
-`staging_server`, `second_app_server`, and each app's
-`<app>_seed_command_fills_test_data` are Later items for every team. A
-team that chooses to add `staging01` and `app002` at setup in chapter 1 (answer two
-questions) gets their `waits_for` set to
-chapter 7's step that adds the two servers, and the operating guides
-that add the servers finish the items. Reason: the items move nowhere in
-the file, and the same procedures finish them on a later day.
+`staging_server` and `second_app_server` sit in `growth_and_improvement_items`
+(`state: waits_for_its_trigger`), and each app's
+`<app>_seed_command_fills_test_data` is a `later_when_it_happens` item under
+`apps.<app>.items`. A team that chooses to add `staging01` and `app002` at
+setup in chapter 1 (answer two questions) updates their `trigger` to say the
+team chose them at setup (and sets `<app>_seed_command_fills_test_data`'s
+`waits_for` accordingly), and the operating guides that add the servers finish
+the items in chapter 7. Reason: the items move nowhere in the file, and the
+same operating guides finish them on a later day.
 
 MMHotline's dashboard reads only the top-level `items` list and each
 app's `items`, in the order of the file, so the dashboard does not show
@@ -3361,6 +3393,7 @@ ready yet in this Stack version" for any other. Reason: an item that no
 team can finish stays open forever and teaches the team to ignore open items.
 
 ```yaml
+setup_shape: multi-server
 stack_version: 0.1.0
 stack_commit: "3f2a1c9..."          # the stack's commit the template files came from, written in by the coding agent
 apps:
@@ -3584,9 +3617,9 @@ programs the Stack pins
   takes about 520 MB. Claude Code stays installed with either choice: its
   package updates itself with the security updates and costs nothing while
   unused, and removing it would bring no protection, because the triage
-  agent runs only the program MMHotline's settings name. A Codex review
-  agent beside a Claude Code triage agent comes in a later version
-  (SKILL.md, "Not in this version's template yet").
+  agent runs only the program MMHotline's settings name. A separate Codex
+  review agent beside a Claude Code triage agent is not enabled in this
+  version's template.
 
 - **The apt refresh stamp is managed on every server.** Before the first
   role package operation, `every_server` writes
@@ -3616,27 +3649,30 @@ programs the Stack pins
 
 ### A Stack release pins its own programs
 
-A released Stack version, the tag named by `stack_version` in the
-template's checklist, holds a real release of every program in
-`stack_software`: the version, the download address, and the SHA-256 from
-that release's own checksum file. A team copies the pins with the template
-and never fills one by hand. Between releases, `mmx`, `mmwatchdog` and
-`set_up_outside_services` hold a SHA-256 of zeros. A run with such a pin
-changes nothing. MMX checks every download of a run before the run starts,
-so a zero pin of a program the playbook downloads stops the run with MMX's
-"size or SHA-256 mismatch" (seen on real servers). For a pin
-the playbook does not download, the first stage of `every_server`,
-`refuse_programs_pinned_without_a_release`, and the first tasks of the key server
-playbook refuse with a message that says the copy came from an unreleased
-checkout. Reason: a pin filled by hand from a release page could name any
-build, not the one the Stack was tested with.
+A released Stack version, the tag named by `stack_version` in both
+templates' checklists, holds a real release of every program in
+`stack_software` and `one_server_software`: the version, the download
+address, and the SHA-256 from that release's own checksum file. A team copies
+the pins with the template and never fills one by hand. If any pin holds a
+SHA-256 of zeros (such as on a work-in-progress branch before a release build
+fills the checksums), a run changes nothing. MMX checks every download of a
+run before the run starts, so a zero pin of a program the playbook downloads
+stops the run with MMX's "size or SHA-256 mismatch" (seen on real servers).
+For a pin the playbook does not download, the first stage of `every_server`,
+`one_server`, and the key server playbook (`refuse_programs_pinned_without_a_release`)
+refuses with a message that says the copy came from an unreleased checkout.
+Reason: a pin filled by hand from a release page could name any build, not the
+one the Stack was tested with.
 
 The release step, in one commit that the tag then names:
 
-1. Set `stack_version` in the template's checklist to the new version, such
-   as `0.2.0`, whose tag is `v0.2.0`.
-2. Pin the MMX, MMWatchdog and MMHotline releases the Stack was tested
-   with, each from its release's `SHA256SUMS`. The MMX release must have:
+1. Set `stack_version` in both templates' checklists
+   (`systems_repository_template/monkeymaxxing_stack_checklist.yml` and
+   `one_server/systems_repository_template/monkeymaxxing_stack_checklist.yml`)
+   to the new version, such as `0.2.0`, whose tag is `v0.2.0`.
+2. Pin the MMX, doubleshell, MMWatchdog, and MMHotline releases the Stack was
+   tested with in `stack_software` (and the shared tools in
+   `one_server_software`), each from its release's `SHA256SUMS`. The MMX release must have:
    - `mmx mark-node-work-failed`, which the restore drill and
      `destroy_replaced_servers` call, recording the work of an older run
      whose saved ssh_config path no longer exists (otherwise such a run
@@ -3652,16 +3688,19 @@ The release step, in one commit that the tag then names:
      [moving a database in](#moving-an-existing-database-into-the-stack)
      needs. An earlier MMX asks a self-hosted move for the relay's
      password.
-3. Run `set_up_outside_services/build_release_archive.sh VERSION
-   OUTPUT_DIRECTORY` on Linux. It refuses a version other than
-   `stack_version`, builds the archive, and writes the archive's version,
-   address and SHA-256 into `stack_software.set_up_outside_services`.
+3. Run `set_up_outside_services/build_release_archive.sh VERSION OUTPUT_DIRECTORY`
+   and `set_up_single_server/build_release_archives.sh VERSION OUTPUT_DIRECTORY`.
+   Each script refuses a version other than `stack_version`, builds its
+   reproducible archives (1 archive for `set-up-outside-services`, 4 platform
+   archives for `set-up-single-server`), and writes the versions, addresses,
+   and SHA-256 values into `stack_software.set_up_outside_services` and
+   `one_server_software.set_up_single_server`.
 4. Check that each pinned program's release is published at its own
-   address, then tag the commit with the version and push the tag. A
-   workflow in the Stack's repository builds the
-   `set-up-outside-services` archive when a version tag is pushed, and
-   attaches the archive to that tag's GitHub release, at the address
-   step 3 wrote.
+   address, then tag the commit with the version and push the tag.
+   `.github/workflows/release.yml` verifies both templates and both Go
+   modules' Go toolchain versions, builds all 5 archives, publishes one
+   unified `SHA256SUMS` and build provenance attestations, and attaches them
+   to that tag's GitHub release.
 5. When the release fixes a flaw that attackers exploit now, in any
    program the Stack pins or in the Stack itself, add one line for each
    flaw to the release's notes as soon as the workflow has made the
@@ -4233,8 +4272,9 @@ the pull and the migrations:
 
 `playbooks/every_server.yml` runs, in order:
 
-0. Two fleet stages for the load-balancer servers' setting,
-   `tunnel_connector_and_caddy_run_only_on_the_load_balancer_servers`,
+0. Validation and setup guard stages (`refuse_programs_pinned_without_a_release`
+   through `write_database_moving_in_wireguard_preshared_key`), followed by two
+   fleet stages for `tunnel_connector_and_caddy_run_only_on_the_load_balancer_servers`,
    which do nothing while the setting is `false`
    ([Load-balancer servers](#load-balancer-servers-a-later-step)).
 1. `every_server` on production and staging at once (excluding `database_restore_servers` and `key_servers`):
@@ -4287,10 +4327,12 @@ the pull and the migrations:
 10. `app_server` and `tunnel_connector_and_caddy` on `staging01`, with
     staging's tags, host names, tunnel, and secrets.
 11. The uploads' copy on `util01`, while an app keeps uploads
-    ([Uploaded files](#uploaded-files)).
+    ([Uploaded files](#uploaded-files)), plus `util_push_app_keys`.
 12. `apply_the_mmhotline_settings` on `util01`: `mmhotline settings
     apply`, after `/etc/mmhotline/mmhotline_settings.yml` changed.
-13. The restore drill's start, until one has passed on `util01`
+13. `install_the_waiting_security_updates_on_new_servers` and
+    `record_when_each_app_server_installed_its_waiting_security_updates`,
+    followed by `start_the_restore_drill_until_one_has_passed` on `util01`
     ([The weekly drill](#the-weekly-drill)).
 
 **MMHotline is a stage of its own, just after `util01`'s stages, with its
@@ -4400,12 +4442,13 @@ The hub keeps and retries an alert while MMHotline starts. The hub no
 longer waits through the database and app stages for the alert
 destination to exist.
 
-The triage agent's `listed_hosts` is empty, because MMHotline lists the
-hosts of the programs' release and advisory pages itself, from
-`software_outside_the_distribution.yml` in MMHotline's copy of the systems
-repository. Adding a program to `software_outside_the_distribution.yml`
-therefore adds access to the program's page hosts, without updating a
-second host list.
+The triage agent's `listed_hosts` starts with only two extra hosts
+(`security-tracker.debian.org:443` and `release-assets.githubusercontent.com:443`),
+because MMHotline already lists the hosts of the programs' release and advisory
+pages itself, from `software_outside_the_distribution.yml` in MMHotline's copy
+of the systems repository. Adding a program to
+`software_outside_the_distribution.yml` therefore adds access to the program's
+page hosts, without updating a second host list.
 
 Between steps 6 and 7, every Caddy that runs in production points at the
 live web containers that the app servers recorded. Production's Caddy runs
@@ -5625,7 +5668,7 @@ in hexadecimal ([R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/
 | `PROJECT: MMHotline uploads the MMHotline-down alarm` | The account | Workers Scripts Write | `com.cloudflare.api.account.ACCOUNT` | `mmhotline_down_alarm_cloudflare_api_token`, the token itself |
 | `PROJECT: MMHotline posts to the status page` | The account | Workers R2 Storage Bucket Item Write | The bucket `mmhotline status-page set-up` made | `mmhotline_status_page_r2_access_key_id`, `mmhotline_status_page_r2_secret_access_key` |
 | `PROJECT: PERSON posts to the status page`, each person's own posting key | The account, named after the person | Workers R2 Storage Bucket Item Write | The status page's bucket | None: the person's token file, as `MMHOTLINE_STATUS_PAGE_R2_ACCESS_KEY_ID` and `MMHOTLINE_STATUS_PAGE_R2_SECRET_ACCESS_KEY`, where `mmhotline status-page` on the key server reads it |
-| `PROJECT: PERSON's key server sets up Cloudflare`, each person's key server token | The account, named after the person | The nine groups above | The account and every zone of the account | None: the API proxy's `/etc/key-server/cloudflare-api-token.conf` and the token file's `CLOUDFLARE_API_TOKEN` |
+| `PROJECT: PERSON's key server sets up Cloudflare`, each person's key server token | The account, named after the person | The twenty-two groups above | The account and every zone of the account | None: the API proxy's `/etc/key-server/cloudflare-api-token.conf` and the token file's `CLOUDFLARE_API_TOKEN` |
 
 An app that keeps uploads names its R2 key's two variables in
 `production_uploads_r2_key_variables`, so the command knows where the app
@@ -6713,17 +6756,21 @@ the answer, its status and its headers, such as a pagination cursor, go back unc
   Reason for `curl` over AWS's and Google's own command-line tools: each tool is a large separate download with
   its own version to pin and review on `util01`, the key server and the laptop, while `curl`, `awk` and `openssl`
   are on every machine. EC2 answers in XML, which a short `awk` reader in the AWS guide turns into JSON.
-- The unit names the release's own path and, for a provider that takes a token in a header, the provider's
-  API address (`--provider-api-url`), so a new release or a new address restarts the proxy. The proxy checks
-  that address against the provider guides' list, because the unit's address comes from
-  `mmx_project_settings.yml`, which the coding agent can push. The unit hands the proxy the Cloudflare token
-  file and the provider's token file or credential file (`LoadCredential`), and the proxy runs only while all
-  of them exist, so neither port answers without its token. The proxy listens on both ports before it serves
-  either, so a port in use stops the service at once. The key server role removes nginx (`apt_package` absent,
-  with its settings) before the proxy starts, so an earlier key server's nginx lets go of 8081 and 8082 first.
-  `check_which_program_serves_the_api_ports` fails the run unless the proxy listens on both ports, or nothing
-  does while a file is missing. Reason: a program that holds a port keeps running without the proxy, while
-  systemd and MMX report the start as a success.
+- Two independent systemd units run the local proxies: `provider-api-proxy.service`
+  on `127.0.0.1:8081` and `cloudflare-api-proxy.service` on `127.0.0.1:8082`
+  (as [Account and secret setup from the key server](#account-and-secret-setup-from-the-key-server) describes). Each
+  unit names the release's own path and loads only its own token or credential
+  file (`LoadCredential`), so each starts independently once its credential
+  exists. For a provider that takes a token in a header, the provider unit
+  passes `--provider-api-url`, which the proxy checks against the provider
+  guides' list because the value comes from `mmx_project_settings.yml`. The
+  key server role removes nginx (`apt_package` absent, with its settings)
+  before the proxies start, so an earlier key server's nginx lets go of 8081
+  and 8082 first. `check_which_program_serves_the_api_ports` fails the run
+  unless each configured port is served by the proxy, or nothing listens while
+  its credential file is missing. Reason: a program that holds a port keeps
+  running without the proxy, while systemd and MMX report the start as a
+  success.
 - The key server keeps only the provider credential its setting uses: with `token_in_a_header` the key server role
   removes the proxy's credential file, and otherwise the proxy's
   `provider-api-token.conf`. The proxy gets the new provider's token when the person runs
@@ -6754,7 +6801,6 @@ table, each with its credential entry, its addresses and its signer, with no cha
 Candidates weighed for them: one table read by one code path (chosen), or a proxy program per
 provider, each with its own unit; the second would repeat the listener, the unit, the key server role's order on
 8081 and the credential checks three times.
-The Stack's own to-do list is "Not in this version's template yet" in `skills/monkeymaxxing-stack/SKILL.md`.
 Production servers retain account-owned tokens; the key server alone holds the person's tokens.
 
 The coding agent can still misuse granted production authority and read production vault secrets,
@@ -6831,8 +6877,7 @@ Production keeps only the named key server's root key, restricted to that key se
 SSH admission also restricts login to root from that address. Every other key server peer disappears
 from both the saved WireGuard configuration and the running interface.
 Established SSH transports and their login sessions end unless they came from the key server that keeps access.
-The triage account loses keys, sudoers and running processes. MMHotline's settings omit the triage agent.
-A root-owned marker and systemd conditions stop triage socket activation across service restarts and reboot.
+The triage account loses keys, sudoers and running processes. `mmhotline_settings.yml` stays unchanged while a root-owned marker (`/etc/mmhotline/everyone-locked-out`) and systemd conditions (`ConditionPathExists=!/etc/mmhotline/everyone-locked-out`) stop triage socket activation across service restarts and reboot.
 Reason: killing one run must not let the socket immediately create its replacement.
 Reason: deleting keys alone leaves authenticated sessions alive. util01's root key must also lose admission,
 because an old automation request must not provide a second route into production.
@@ -6916,7 +6961,7 @@ Evidence has sensitive contents, so archives stay private and never enter Git.
 
 ## The 1-server setup (`skills/monkeymaxxing-stack/one_server/`)
 
-The Monkeymaxxing Stack also ships a **1-server setup** (`setup_shape: one-server`) inside the same repository and skill. It compresses the Stack's core tools, app requirements, and mental model onto one plain Debian 13 server (`server01`, ~$6/mo) and two infrastructure accounts (any VPS provider + Cloudflare Free).
+The Monkeymaxxing Stack also ships a **1-server setup** (`setup_shape: one-server`) inside the same repository and skill. It compresses the Stack's core tools, app requirements, and mental model onto one plain Debian 13 server (`server01`, about $6/mo) and two infrastructure accounts (any VPS provider + Cloudflare Free).
 
 ### Architecture on one server
 
@@ -6941,7 +6986,7 @@ One `server01` server can host one app or several (`apps.<app>` in `mmx_project_
 
 - **Thin router `SKILL.md` + separate templates:** `skills/monkeymaxxing-stack/SKILL.md` checks migration intent first (routing a 1-server repo asking to move to multiple servers directly to `multi_server_guide.md` and `systems_repository_template/operating_guides/move_from_one_server.md`), routes existing repos by `setup_shape` in `monkeymaxxing_stack_checklist.yml`, and asks stakes questions before recommending a setup for a new app. Keeping `one_server/systems_repository_template/` separate from `systems_repository_template/` avoids conditional branching across every playbook and role.
 - **One plain Debian 13 VPS, created manually at any provider:** Skipping VPS provider API scripts eliminates provider API tokens and works on every Linux VPS host on day one.
-- **Same app requirements as the multi-server setup:** Apps use a `Containerfile`, Postgres 17, Cloudflare R2 for uploaded files, `/health`, `PORT`, `WEB_CONCURRENCY`, and separate migrate/web/jobs commands. Moving to the multi-server setup requires no app rewrite (only verifying multi-host Postgres driver support before adding `db02`).
+- **Same app requirements as the multi-server setup:** Apps use a `Containerfile`, Postgres 17, Cloudflare R2 for uploaded files, a health URL (`health_url_path`, such as `/health` or `/up`), `PORT`, `WEB_CONCURRENCY`, and separate migrate/web/jobs commands. Moving to the multi-server setup requires no app rewrite (only verifying multi-host Postgres driver support before adding `db02`).
 - **Cloudflare Tunnel + Caddy + Podman/Quadlet:** No open web ports on `server01`. `cloudflared` runs with `--post-quantum` and default `protocol: auto`. Caddy handles zero-downtime blue/green container swaps on deploy.
 - **Plain Postgres 17 + pgBackRest to Cloudflare R2 with 14-day Bucket Lock:** Eliminates a third storage account (Backblaze B2) while keeping backups off the VPS provider. Two prefix Bucket Lock rules lock WAL segments (`pgbackrest/archive/main/1`) and backup folders (`pgbackrest/backup/main/2`) for `lock_backups_against_deletion_for_days` days while leaving mutable index files writable; a scoped R2 token on `server01` can write objects but cannot alter Bucket Lock rules. Trade-off: backups share the Cloudflare account with the front door, and unlike B2 Compliance Lock, the Cloudflare account owner can remove a Bucket Lock rule.
 - **Weekly local restore drill (`restore_drill.timer`):** Restores the newest R2 backup into a scratch directory on `server01`, starts a throwaway Postgres on a private Unix socket using Debian's installed Postgres binaries (`/usr/lib/postgresql/<major>/bin`), runs each app's check query, then stops and cleans up. Proves backups and the cipher passphrase work with zero extra server cost.

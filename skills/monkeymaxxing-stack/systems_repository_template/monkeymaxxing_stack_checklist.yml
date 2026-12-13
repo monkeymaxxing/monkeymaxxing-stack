@@ -1115,7 +1115,7 @@ growth_and_improvement_items:
       wrote from the inventory (an app pool of n servers warns above
       70% × (n − 1) / n CPU). That a test warning reaches the triage agent,
       which reads the past week's readings and proposes the operating
-      procedure, ready to approve, such as "Add app003", is in the optional
+      guide, ready to approve, such as "Add app003", is in the optional
       check of the system's protections.
     trigger: the first measured trigger, or the team's request for the optional check of the system's protections
 

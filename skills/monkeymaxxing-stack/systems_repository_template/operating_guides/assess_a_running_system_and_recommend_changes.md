@@ -7,7 +7,7 @@ extra confidence, such as "Check my system's protections".
 
 **What this page does:** you compare the running system with its systems
 repository, its limits and its checklist, recommend the operating
-procedures that the readings call for, and run one only when the person
+guides that the readings call for, and run one only when the person
 asks. [Check my system's protections](#check-my-systems-protections) is
 an optional deeper check that the protections hold on the team's own
 servers.
@@ -71,7 +71,7 @@ Follow the three steps in order.
    numbers that meet it.
 
 3. **Execute only when the person asks.** Follow the tested operating
-   procedure from
+   guide from
    [the operating guide table](../AGENTS.md#when-this-happens-follow-this-operating-guide),
    step by step. Then run the operating guide's verification.
    After verification passes, update the operating guide's checklist
@@ -81,10 +81,10 @@ Follow the three steps in order.
 ## If something is different
 
 **If the recorded stack version lacks a required program or operating
-procedure:** the stack version is recorded by `stack_version` in
+guide:** the stack version is recorded by `stack_version` in
 `monkeymaxxing_stack_checklist.yml`.
 If the recorded stack version lacks a required program or operating
-procedure, do not improvise the operation.
+guide, do not improvise the operation.
 The operation's checklist item names the unavailable program or
 operating guide in `waits_for`, or in `trigger` for a growth or
 improvement item.
@@ -316,7 +316,7 @@ Ask first, as the introduction of this section says.
    servers' CPU is above the limit (test)", with
    `mmwatchdog send-notice --alert-severity warn`. The triage agent must
    read the recorded readings of the past week and propose the operating
-   procedure that the trigger names, such as
+   guide that the trigger names, such as
    [Add an app server](add_an_app_server.md), ready for approval. Close the
    test incident afterward.
 7. **The hub-outage alerters alert when `util01` goes silent.** MMWatchdog's fleet

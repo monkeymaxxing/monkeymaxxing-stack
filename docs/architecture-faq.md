@@ -4,7 +4,7 @@ Most startup systems end up copying big-tech architecture they do not need while
 
 For the full internal specification of every component, see [docs/design.md](design.md).
 
-- [Why run Caddy and Cloudflare Tunnel on the app servers up to ~20 servers instead of dedicated load balancers?](#why-run-caddy-and-cloudflare-tunnel-on-the-app-servers-up-to-20-servers-instead-of-dedicated-load-balancers)
+- [Why run Caddy and Cloudflare Tunnel on the app servers up to about 20 servers instead of dedicated load balancers?](#why-run-caddy-and-cloudflare-tunnel-on-the-app-servers-up-to-about-20-servers-instead-of-dedicated-load-balancers)
 - [Why Caddy instead of Nginx, HAProxy, or a Rust proxy like Ferron?](#why-caddy-instead-of-nginx-haproxy-or-a-rust-proxy-like-ferron)
 - [Why require Cloudflare Tunnel instead of opening port 443 directly?](#why-require-cloudflare-tunnel-instead-of-opening-port-443-directly)
 - [Why run only the app in a container, and install Postgres and Caddy as plain Debian packages?](#why-run-only-the-app-in-a-container-and-install-postgres-and-caddy-as-plain-debian-packages)
@@ -15,7 +15,7 @@ For the full internal specification of every component, see [docs/design.md](des
 - [Why MMWatchdog and MMHotline instead of Prometheus/Grafana, Datadog, or PagerDuty?](#why-mmwatchdog-and-mmhotline-instead-of-prometheusgrafana-datadog-or-pagerduty)
 - [Why build around a coding agent instead of a SaaS hosting platform or web control panel?](#why-build-around-a-coding-agent-instead-of-a-saas-hosting-platform-or-web-control-panel)
 
-## Why run Caddy and Cloudflare Tunnel on the app servers up to ~20 servers instead of dedicated load balancers?
+## Why run Caddy and Cloudflare Tunnel on the app servers up to about 20 servers instead of dedicated load balancers?
 
 Putting `lb01` and `lb02` in front of a small app means **paying for and operating two extra servers** long before traffic asks for them. Instead, every app server runs its own [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (`cloudflared`) connector, dials outbound to Cloudflare, passes plain HTTP over loopback to a local [Caddy](https://caddyserver.com/) instance, and lets Caddy spread requests across the whole app pool over a [WireGuard](https://www.wireguard.com/) mesh using `least_conn` (always routing each request to the server with the fewest in-flight requests). The obvious catch is that all connectors share one Cloudflare Tunnel, so Cloudflare's edge can dump a lopsided share - even **100% of incoming traffic** - onto a single app server's connector. We tested that worst case on a 3-server Hetzner `cx23` cluster (2 vCPU, 4 GiB each) over real WireGuard, pairing Caddy and CPU-bound app workers with a local Go simulator handling `cloudflared`'s outbound TLS 1.3 post-quantum HTTP/2 tunnel transport:
 
@@ -44,7 +44,7 @@ Running the tunnel through one free Cloudflare account also pairs cleanly with C
 
 ## Why run only the app in a container, and install Postgres and Caddy as plain Debian packages?
 
-Your app changes daily and brings its own language runtime, so **packaging it as a container** makes deploys and rollbacks a simple swap of one image for another. During a deploy, the new container starts beside the old one, and Caddy flips traffic over only after `/health` passes.
+Your app changes daily and brings its own language runtime, so **packaging it as a container** makes deploys and rollbacks a simple swap of one image for another. During a deploy, the new container starts beside the old one, and Caddy flips traffic over only after the app's health URL (such as `/up` or `/health`) passes.
 
 [PostgreSQL](https://www.postgresql.org/) and Caddy change slowly and ship as **ordinary APT packages** (Postgres from Debian's repository, Caddy from Caddy's signed APT repository). Running them directly on the host means **security patches arrive through Debian's `unattended-upgrades`** and show up automatically in [MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog)'s (the Stack's server monitor) update check, rather than requiring you to track and roll updated upstream container image tags by hand. That does mean you manage host OS updates and periodic reboots - handled here by `unattended-upgrades` and a tested reboot playbook - instead of treating every process on the machine as an immutable container image.
 
@@ -76,7 +76,7 @@ In the multi-server setup, each teammate gets a **locked $6/mo key server (`key0
 
 Running [Prometheus](https://prometheus.io/), exporters, Alertmanager, and [Grafana](https://grafana.com/) saddles you with **several extra services to maintain and tune**. Handing monitoring and paging to hosted vendors like [Datadog](https://www.datadoghq.com/) or [PagerDuty](https://www.pagerduty.com/) avoids that upkeep, right up until per-host and per-seat billing climbs alongside your fleet and headcount.
 
-[MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog) is one small binary per server configured with readable YAML files. In the multi-server setup, [MMHotline](https://github.com/monkeymaxxing/mmhotline) runs on your utility server (`util01`) with an **AI triage agent that investigates alerts first**; if the triage agent cannot run or does not resolve an urgent issue within 3 minutes, the alert still wakes the person on call. To cover `util01` itself going dark, a **Cloudflare Worker cron checks for 1-minute heartbeats** from `MMHotline` and pages you directly if they stop. Neither tool gives you the historical time-series graphing or cross-metric correlation of Prometheus/Grafana or Datadog, and both are younger open-source projects, so you are giving up deep historical graphs in exchange for simple alerts that actually work.
+[MMWatchdog](https://github.com/monkeymaxxing/mmwatchdog) is one small binary per server configured with readable YAML files. In the multi-server setup, [MMHotline](https://github.com/monkeymaxxing/mmhotline) runs on your utility server (`util01`) with an **AI triage agent that investigates alerts first**; if the triage agent cannot run or does not resolve an urgent issue within 3 minutes, the alert still wakes the person on call. To cover `util01` itself going dark, a **Cloudflare Worker with a Durable Object alarm waits for 1-minute check-ins** from `MMHotline` and pages you directly if they stop. Neither tool gives you the historical time-series graphing or cross-metric correlation of Prometheus/Grafana or Datadog, and both are younger open-source projects, so you are giving up deep historical graphs in exchange for simple alerts that actually work.
 
 ## Why build around a coding agent instead of a SaaS hosting platform or web control panel?
 

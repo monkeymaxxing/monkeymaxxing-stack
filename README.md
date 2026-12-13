@@ -70,7 +70,7 @@ Learn one plain server layout once, and scale it with zero app rewrites as real 
 
 ### Two starting setups, same app contract
 
-Both starting setups share the same app contract (Postgres, a `Containerfile`, `/health`, `PORT`, `WEB_CONCURRENCY`, separate migrate, web, and optional jobs commands, and Cloudflare R2 if the app handles uploads). Moving from 1 server to multiple servers needs no app rewrite.
+Both starting setups share the same app contract (Postgres, a `Containerfile`, a health URL such as `/up` or `/health`, `PORT`, `WEB_CONCURRENCY`, separate migrate, web, and optional jobs commands, and Cloudflare R2 if the app handles uploads). Moving from 1 server to multiple servers needs no app rewrite.
 
 Your coding agent recommends a starting setup based on **what is at stake**, not how many people are on your team:
 
@@ -237,7 +237,7 @@ Every planned change is a Git commit you review before it goes live, and you can
 
 ## What the setup is like
 
-### 1-server setup (under 1 hour, about 15-20 minutes of your time)
+### 1-server setup (under 1 hour, about 10-15 minutes of your time)
 
 | Part | Your time | What you do | What your agent does |
 | --- | --- | --- | --- |
@@ -299,7 +299,7 @@ Copy the directory rather than symlinking it so coding agents in auto mode can r
 
 When GitHub is unavailable, clone from the GitLab mirror at [gitlab.com/monkeymaxxing/monkeymaxxing-stack](https://gitlab.com/monkeymaxxing/monkeymaxxing-stack).
 
-To upgrade the skill later, fetch tags, check out the new release tag, and replace the copied skill directory. Your running servers never change until you ask your agent to run the [upgrade operating guide](skills/monkeymaxxing-stack/systems_repository_template/operating_guides/upgrade_to_a_new_stack_version.md).
+To upgrade the skill later, fetch tags, check out the new release tag, and replace the copied skill directory. Your running servers never change until you ask your agent to run the upgrade operating guide ([multi-server](skills/monkeymaxxing-stack/systems_repository_template/operating_guides/upgrade_to_a_new_stack_version.md) or [1-server](skills/monkeymaxxing-stack/one_server/systems_repository_template/operating_guides/upgrade_to_a_new_stack_version.md)).
 
 ## Documentation
 

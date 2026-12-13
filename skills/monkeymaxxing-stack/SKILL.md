@@ -1,6 +1,6 @@
 ---
 name: monkeymaxxing-stack
-description: Builds and runs the Monkeymaxxing Stack, a production system for web apps in the team's own accounts behind Cloudflare, from a 1-server setup (~$6/mo) to a multi-server setup (4+ servers, from ~$24/mo, with locked key server, automatic Postgres failover, and triage agent). Use when a developer or founder wants production hosting, wants to compare or plan a setup for their app, wants to move from 1 server to multiple servers, or works in a repository with monkeymaxxing_stack_checklist.yml. Use to deploy, roll back, scale, add or replace servers, recover, or review the system.
+description: Builds and runs the Monkeymaxxing Stack, a production system for web apps in the team's own accounts behind Cloudflare, from a 1-server setup (about $6/mo) to a multi-server setup (4+ servers, from about $24/mo, with locked key server, automatic Postgres failover, and triage agent). Use when a developer or founder wants production hosting, wants to compare or plan a setup for their app, wants to move from 1 server to multiple servers, or works in a repository with monkeymaxxing_stack_checklist.yml. Use to deploy, roll back, scale, add or replace servers, recover, or review the system.
 ---
 
 # The Monkeymaxxing Stack

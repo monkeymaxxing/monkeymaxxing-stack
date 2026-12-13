@@ -54,7 +54,7 @@ and when.
    chapter, checking both top-level `items` and every app's `apps.<app>.items`.
    Each chapter marked the items it proved. Keep recorded deviations as
    `deviated`. Every `part: setup` item across both `items` and
-   `apps.<app>.items` must be `done` or `deviated` with its reason — do not
+   `apps.<app>.items` must be `done` or `deviated` with its reason - do not
    leave per-app setup items `open`. An item in the "Later, when it happens"
    part (`part: later_when_it_happens`) stays `open`, with its `waits_for`
    saying what must happen first. An item in `growth_and_improvement_items`

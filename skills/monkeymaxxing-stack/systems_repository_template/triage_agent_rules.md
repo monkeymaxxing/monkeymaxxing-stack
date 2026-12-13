@@ -9,7 +9,8 @@ the change you propose in your report, so that a person makes it.
 ## Triage rules
 
 The triage agent is the team's coding agent, which MMHotline runs on
-`util01` for each alert, and for each scheduled software review when the
+`util01` for each alert, for each scheduled weekly report (using
+`weekly_report_task.md`), and for each scheduled software review when the
 team turned the review on. The triage agent runs as
 `mmhotline-triage-agent`, a Unix user with no sudo. The SSH account
 `triage` has separate permissions, described under
@@ -410,9 +411,9 @@ of the finding, or a server at SOS comes at once.
   entry's evidence covers them ([Setting a finding aside](#setting-a-finding-aside)).
 - **An update with only recovered servers** comes at info and starts no
   run.
-- **A message's first line is the exact finding:** the package, the
-  installed version, the fix state and the advisory's revision, such as
-  `Debian:13 CVE-2026-123158 openssh 1:10.0p1-7+deb13u4; fixed version: none; DEBIAN-CVE-2026-123158 modified 2026-11-20T08:12:00Z`.
+- **A message's first line is the exact finding:** the release ecosystem,
+  CVE, source package, installed version, and fix state, such as
+  `Debian:13 CVE-2026-123158 openssh 1:10.0p1-7+deb13u4; fixed version: none`.
   A new exact finding of an open finding comes as its own alert: an
   upgrade from one affected version to another is not a fix.
 
@@ -564,9 +565,11 @@ say so. Then, in this order:
 
 Every run of the triage agent for an alert ends with a report, at least
 at info, so the team sees the agent's work and its cost. A scheduled
-software review sends at most one report, and no report when no finding
-needs a person, as `scheduled_software_review_task.md` says. The review's
-record on MMHotline's Triage agent page shows the review's work and cost.
+weekly report writes the short check-in that `weekly_report_task.md`
+describes, and a scheduled software review sends at most one report, and
+no report when no finding needs a person, as
+`scheduled_software_review_task.md` says. The run's record on MMHotline's
+Triage agent page shows the agent's work and cost.
 
 ### When to hand over
 
@@ -748,7 +751,7 @@ alerting for it on every server, including servers added later.
 - **What MMWatchdog matches:** the check, the finding, and the exact
   finding, all equal. Copy them whole from `mmwatchdog fleet findings`
   ([Reading the system](#reading-the-system)). A new package version, a
-  published fix, a changed advisory, or a typo alerts again, so a mistake
+  published fix, or a typo alerts again, so a mistake
   costs an extra alert, never a lost one. MMWatchdog never quiets an SOS.
 - **Write the entry** into `triage_agent_notes/set_aside_findings.yml`,
   with every field:
@@ -757,7 +760,7 @@ alerting for it on every server, including servers added later.
   set_aside_findings:
     - check: installed_packages/known_exploited_flaws
       finding: CVE-2026-123158 openssh
-      exact_finding: "Debian:13 CVE-2026-123158 openssh 1:10.0p1-7+deb13u4; fixed version: none; DEBIAN-CVE-2026-123158 modified 2026-11-20T08:12:00Z"
+      exact_finding: "Debian:13 CVE-2026-123158 openssh 1:10.0p1-7+deb13u4; fixed version: none"
       reason: Needs password or keyboard-interactive login; roles/every_server writes PasswordAuthentication no and KbdInteractiveAuthentication no into /etc/ssh/sshd_config.d on every server. Debian rates it unimportant.
       investigation_note: triage_agent_notes/2026-11-23_openssh_package_warning_on_app001.md
       set_aside_by: triage agent (MMHotline run b82fdd8b)

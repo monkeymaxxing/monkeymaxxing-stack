@@ -200,7 +200,7 @@ for example in `util01`'s own `every_server` stage.
 If the fault stops the run before the new MMX release reaches `util01`:
 
 1. Install the new release on a key server, following the
-   [key server installation instructions in chapter 2: Set up your laptop and your key server](../initial_setup/03_make_your_server_account_and_your_key_server.md#chapter-3-make-your-server-account-and-your-key-server).
+   [key server installation instructions in chapter 3: Make your server account and your key server](../initial_setup/03_make_your_server_account_and_your_key_server.md#chapter-3-make-your-server-account-and-your-key-server).
 2. Run once from the key server:
    `sudo -n -u servers-mmx run-mmx-on-the-servers run every_server --connection ssh_only`.
    **Check:** the run passes.

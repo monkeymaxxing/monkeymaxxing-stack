@@ -285,7 +285,7 @@ contract, so the apps move with no change: the same `Containerfile`,
 `DATABASE_URL`, `PORT`, `WEB_CONCURRENCY`, health URL, R2 uploads, and
 migrate, web, and jobs commands. The move builds a new multi-server system beside
 `server01` using the same Monkeymaxxing Stack skill (`multi_server_guide.md` and
-`operating_guides/move_from_one_server.md`), followed by a move of
+`systems_repository_template/operating_guides/move_from_one_server.md`), followed by a move of
 the database. Tell the person the reason that applies, in one line, when
 a review or an alert shows it. Never start the move without the person's
 request.

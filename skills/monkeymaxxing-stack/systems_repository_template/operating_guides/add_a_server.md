@@ -160,7 +160,8 @@ each term.
    line for the new server's address.
 
 5. **Preview and apply the new server's configuration.** Commit the host
-   key, synchronize, and push. Preview the pushed commit with
+   key and publish it to `main`, as
+   [Making a change](../AGENTS.md#making-a-change) says. Preview the pushed commit with
    `sudo -n -u servers-mmx run-mmx-on-the-servers dryrun every_server --connection ssh_only`.
    Tell the person in one line first that this first preview copies MMX's
    program, `mmx-runner`, to the new server and starts no service. The
@@ -304,9 +305,12 @@ group `installed_packages` runs every 6 hours (`check_every` in
 100 seconds), and its second failed run warns. The warning reports a
 known vulnerability, not an attack detected on the new server.
 
-No server reboots by itself, so someone always chooses the time ([A fix
-that waits for a
-reboot](../triage_agent_rules.md#a-fix-that-waits-for-a-reboot)).
+With `automatic_weekly_maintenance: true` (the default), `util01` reboots
+servers in multi-server pools and `staging01` during `maintenance_window`, and
+never reboots a production pool's only server automatically: a person chooses
+the time for a single-server pool, or for every server when
+`automatic_weekly_maintenance` is `false`
+([A fix that waits for a reboot](../triage_agent_rules.md#a-fix-that-waits-for-a-reboot)).
 
 The `update_database_servers` playbook installs kernel
 updates on each database server in turn. The playbook reboots the new

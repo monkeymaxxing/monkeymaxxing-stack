@@ -71,8 +71,9 @@ another company.
    what is new. The person makes a new Cloudflare key with the same
    permissions as in the initial setup's
    [Create your server and Cloudflare](../initial_setup/03_create_your_server_and_cloudflare.md),
-   step 6, and runs the command in their own terminal, redirecting its
-   summary to `cloudflare_summary.json`. Use the same `--backup-bucket`
+   step 6, and runs the command in their own terminal with
+   `--summary-file ~/code/acme_systems/cloudflare_summary.json` (using the
+   systems repository's path). Use the same `--backup-bucket`
    and `--lock-days` (`backups.lock_backups_against_deletion_for_days`) as
    in `mmx_project_settings.yml`.
 
@@ -121,7 +122,8 @@ another company.
    uploads, pause writes on the old host, finish copying its database and
    uploads to `server01`, and verify a real record before switching DNS. Then
    ask the person to run the same `set-up-single-server cloudflare` command
-   with `--replace-existing-dns` added (`> /dev/null`) and delete the
+   with `--replace-existing-dns` added and `--summary-file /dev/null` (so no
+   summary file is left in the repository), and delete the
    Cloudflare API token afterward.
 
    **Check:** `curl -sS -o /dev/null -w '%{http_code}\n' https://blog.example.org/health`

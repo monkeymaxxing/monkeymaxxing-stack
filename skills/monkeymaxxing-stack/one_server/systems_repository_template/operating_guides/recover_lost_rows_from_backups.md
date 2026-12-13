@@ -147,7 +147,7 @@ the partial folder:
    **Settings** -> **Bucket Locks**, note `backup-data-lock`'s prefix
    (`pgbackrest/backup/main/2`) and retention days
    (`backups.lock_backups_against_deletion_for_days` in
-   `mmx_project_settings.yml`). Delete only `backup-data-lock` —
+   `mmx_project_settings.yml`). Delete only `backup-data-lock` -
    leave `backup-wal-lock` (`pgbackrest/archive/main/1`) in place so
    archived WAL stays locked. Then delete only the verified incomplete
    `2...` folder from step 1.

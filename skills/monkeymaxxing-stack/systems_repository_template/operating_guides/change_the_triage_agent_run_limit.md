@@ -22,8 +22,9 @@ Read [the systems repository rules](../AGENTS.md#the-rules) first.
   agent looks at new alerts again, and MMHotline says so once.
 - **The template's limit is 50 runs in a rolling 24 hours,** with the
   reason beside the setting in `mmhotline_settings.yml`. It counts the runs
-  MMHotline starts by itself: triage sessions' runs, scheduled software
-  reviews, and commit reviews. It does not count a run that a restart cut
+  MMHotline starts by itself: triage sessions' runs, scheduled weekly
+  reports, scheduled software reviews, and commit reviews. It does not count a
+  run that a restart cut
   short, a person's hand-over, or a playbook review.
 - **The value** is a whole number of 1 or more, or `no_limit`, which
   counts runs and never stops one. A team that wants no triage agent at

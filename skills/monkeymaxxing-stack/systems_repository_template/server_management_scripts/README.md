@@ -6,11 +6,11 @@ team's provider scripts in the same directory.
 
 ## Run MMX on util01
 
-The helper works once a run has applied the triage agent's settings (chapter 8,
-part 1). Before that run, MMHotline has applied no `triage_agent` settings, so
-it trusts no commit and the helper refuses (MMHotline's own words: "no commit
-signing keys are applied"); use the key server's
-button, `sudo -n -u servers-mmx run-mmx-on-the-servers`, for those runs.
+The helper works once chapter 7's run 2 has applied `mmhotline_settings.yml`
+with `systems_repository_commits.trusted_commits: every_commit_on_origin` on
+`util01`. Before that run, MMHotline has not applied those repository commit
+rules yet, so the helper refuses; use the key server's
+button, `sudo -n -u servers-mmx run-mmx-on-the-servers`, for those earlier runs.
 
 From the systems repository, after committing and pushing `main`:
 
@@ -339,3 +339,8 @@ The button reads pushed `main`, so commit, pull with rebase, report incoming cha
 The person alone manages `key_server` from the person's checkout with the preserved SSH agent socket.
 Update the key server's `wg0` peers with `sudo -n update-this-key-servers-wireguard-peers` after a pushed change that adds, replaces or removes a server, before attempting SSH to that server ([Update the key server's production peers](../initial_setup/03_make_your_server_account_and_your_key_server.md#update-the-key-servers-production-peers)).
 The laptop has no inventory copy after bootstrap and uses only a key-server-specific `--wireguard-config` file.
+
+## Other shipped helper scripts
+
+- `wait_for_the_app_image`: checks whether an app container image tag is available at the registry (exits `0` when found, `1` after waiting, or `3` when the laptop cannot read a private registry directly).
+- `save_break_in_evidence.py` and `start_break_in_lockout.py`: helpers used by [Respond to a break-in](../operating_guides/respond_to_a_break_in.md) to collect server evidence and run break-in lockout safely.

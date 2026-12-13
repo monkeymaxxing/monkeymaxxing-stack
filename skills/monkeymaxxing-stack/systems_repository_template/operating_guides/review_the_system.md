@@ -1,7 +1,7 @@
 # Review the system
 
 **When:** when a person asks, such as "Review my system", or at the
-team's optional monthly check-in (the README's "Running the system"). No
+team's optional monthly check-in. No
 review is required: every check that fails already sends an alert, the
 automatic weekly maintenance installs updates and reboots by itself, and
 `util01` refuses a push that adds a secret.
@@ -168,7 +168,7 @@ proposal.
    - **The operating guide for each trigger that arrived,** with its
      measured numbers. A server inside the growth limits (`growth_limits` in
      `mmx_project_settings.yml`) is no proposal: follow its operating
-     procedure at once, without waiting for the person, and report it in the
+     guide at once, without waiting for the person, and report it in the
      review. For example: "The app pool's peak CPU passed 47% on 3 of the
      last 7 days, so I added `app004`", with its monthly cost from the
      provider's current price, as step 1 of

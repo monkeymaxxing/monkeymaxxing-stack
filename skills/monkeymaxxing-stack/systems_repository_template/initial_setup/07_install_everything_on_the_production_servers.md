@@ -55,10 +55,11 @@ chapter.
    in the systems repository. Keep chapter 5 (put your site behind Cloudflare and lock your private pages)'s `cloudflare_access` values.
    MMHotline starts in run 1 (prepare the utility server) and refuses to start without valid settings.
    Set `team_name` to the company's name from chapter 1 (answer two questions).
-   Replace the example administrator with the person, using the person's
-   email address at the company's domain when the laptop's
-   `git config user.email` has one, and otherwise `admin@` the domain. The
-   alerts part of the setup confirms the address with the person's first sign-in.
+   Replace the example administrator with the person, using the real sign-in
+   email address the person confirmed in chapter 1 (the same real mailbox used
+   for Cloudflare Access, never an unverified `admin@` address on the new
+   domain). The alerts part of the setup confirms the address with the person's
+   first sign-in.
 
    **Tell the person first.** Say what the triage agent may do by itself,
    from `what_the_triage_agent_may_do_without_a_person`. The example below
@@ -131,6 +132,11 @@ chapter.
      first_start_date: "2026-11-02"           # the Monday that starts the first week: the initial setup's, or the one before
      rotation_sign_in_email_addresses: [ana@example.com]
      backup_option: everyone_available        # when nobody claims in time, everyone else who's available
+   weekly_report:                             # quiet Monday summary to opted-in non-voice contact methods
+     weekday: 1                               # Monday (1 to 7)
+     hour: 9
+     minute: 0
+     use_triage_agent: true
    alert_sources:
      - alert_source_id: mmwatchdog_fleet_hub  # the ID that roles/util_server/files/alert_destinations.yml names
        name: MMWatchdog fleet hub on util01
@@ -147,6 +153,11 @@ chapter.
    rules_for_running_agent_playbooks:
      servers:                                 # the inventory's name: every inventory needs an entry
        preset: routine_fixes_without_permission
+       playbooks:                             # rendered by the template from what_the_triage_agent_may_do_without_a_person
+         replace_failed_servers: {rule: get_permission_then_act, approvals_needed: 1, its_approval_also_approves_in_the_same_session: [every_server, destroy_replaced_servers], starts_a_server_replacement: true}
+         every_server: {rule: get_permission_then_act, approvals_needed: 1}
+         destroy_replaced_servers: {rule: get_permission_then_act, approvals_needed: 1}
+         apply_set_aside_findings: {rule: act_then_report}
    services_whose_changes_a_person_must_approve: [pgautofailover.service]
    sending_services: {}
    systems_repository_commits:                # keep this section: util01's helper needs it from run 2 on
@@ -162,8 +173,9 @@ chapter.
      or freeing disk space, run at once, and the triage agent reports each
      fix. A fix that can cut off a server, a network, or a name, and
      anything MMHotline cannot recognize, waits for a person's approval.
-     The answer `routine_fixes_and_server_work` adds four playbooks listed
-     by name, which run without a person.
+     The answer `routine_fixes_and_server_work` adds five server-work playbooks
+     listed by name, which run without a person (`apply_set_aside_findings` runs
+     automatically under every answer).
    - **`systems_repository_commits`** is outside the triage agent's
      section, so it stays in this chapter's file. It tells MMHotline to
      trust every commit on `origin`, the main copy on `util01`. After run 2
