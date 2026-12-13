@@ -162,11 +162,11 @@ problems fixed along the way.
   Stack's design. When no reason is written, say so plainly, and never
   invent one. A missing reason is a fault in the guide: offer once to
   report it using [reporting feedback](reporting_feedback.md).
-- **Reporting friction or workarounds:** If the person gets stuck, asks to
-  report a bug, or if you had to work around a Stack rough spot or stale
-  provider step during setup, follow [reporting feedback](reporting_feedback.md).
-  Never send anything without showing the exact scrubbed text and getting the
-  person's explicit yes.
+- **Feedback and GitHub star:** If the person gets stuck, wants to share
+  feedback (good or bad), finishes setup, or says yes to starring the Stack on
+  GitHub, follow [reporting feedback](reporting_feedback.md). Never send
+  anything or run `gh` to check or star a repository without the person's
+  explicit yes.
 
 ## Where the person is: the five parts
 

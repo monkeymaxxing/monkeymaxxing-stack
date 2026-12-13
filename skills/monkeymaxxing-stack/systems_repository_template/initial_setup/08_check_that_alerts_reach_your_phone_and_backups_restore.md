@@ -491,6 +491,15 @@ You do the rest. It takes about 15 minutes.
     > Only addresses that end in `@example.com` can sign in to MMHotline.
     > Alerts come in three levels: **SOS** wakes the person on call even at night, **Warning** sends a normal notification when something needs attention during the day, and **Info** stays quiet in MMHotline's Alerts & Activity log (`https://ops.example.com/alerts?view=activity`) so routine events do not disturb you.
     > Next, when you want: the triage agent, which looks into each alert before it wakes you, and your status page.
+    >
+    > Optional before we move on:
+    > - How did setup feel - anything confusing, slow, or surprisingly smooth? Tell me and I'll draft an anonymous note to the Monkeymaxxing team for your approval before sending.
+    > - If the Stack saved you time, starring it on GitHub is a free way to support the project. Say "star it" and I can do that for you with `gh`, or star it here: https://github.com/monkeymaxxing/monkeymaxxing-stack
+
+    If the person replies with feedback or says yes to starring, follow the
+    skill's `reporting_feedback.md`. Never send feedback or run `gh` to check
+    or star without explicit approval, and never ask again if the person skips
+    it.
 
     **Check:** `sudo mmwatchdog fleet` on `util01` lists `key01`.
 

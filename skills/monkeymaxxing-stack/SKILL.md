@@ -115,17 +115,17 @@ without naming a setup:
   user trusts, because the agent configures and runs their servers. Never ask
   the user to paste a secret into the chat.
 
-### 5. Reporting friction, bugs, or setup rough spots
+### 5. Sharing feedback and supporting the project
 
-If the person gets stuck, asks to report a problem, or finishes a setup where
-you had to work around a Stack bug or stale provider step, read
+If the person gets stuck, wants to share feedback (good or bad), finishes a
+working setup, or says yes to starring the Stack on GitHub, read
 [`reporting_feedback.md`](reporting_feedback.md) and follow it. Never send
-feedback automatically or without the person's explicit approval of the exact
-scrubbed text.
+feedback or run `gh` to check or star a repository without the person's
+explicit approval.
 
 ## Where each file lives in this skill
 
-- [`reporting_feedback.md`](reporting_feedback.md) - Opt-in rules and format for sending scrubbed friction or bug reports
+- [`reporting_feedback.md`](reporting_feedback.md) - Opt-in rules for sharing scrubbed feedback and starring the Stack on GitHub
 - [`one_server/GUIDE.md`](one_server/GUIDE.md) and [`one_server/systems_repository_template/`](one_server/systems_repository_template/) - 1-server setup instructions and template
 - [`one_server/worker/outside_alarm_worker.js`](one_server/worker/outside_alarm_worker.js) - Cloudflare Worker outside alarm for the 1-server setup
 - [`multi_server_guide.md`](multi_server_guide.md) and [`systems_repository_template/`](systems_repository_template/) - Multi-server setup instructions and template

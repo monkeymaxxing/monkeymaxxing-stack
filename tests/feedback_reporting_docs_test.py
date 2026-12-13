@@ -18,9 +18,22 @@ class FeedbackReportingDocsTest(unittest.TestCase):
         self.assertIn("https://monkeymaxxing.com/stack-feedback", text)
         self.assertIn("<<'EOF'", text)
         self.assertIn("Never send feedback silently or automatically", text)
+        self.assertIn("Never probe or star the user's GitHub account without explicit approval", text)
+        self.assertIn("gh api --hostname github.com -X PUT /user/starred/monkeymaxxing/monkeymaxxing-stack", text)
         self.assertIn("Never send secrets or security vulnerabilities", text)
         self.assertIn("https://github.com/monkeymaxxing/monkeymaxxing-stack/security", text)
         self.assertIn('"reply_email"', text)
+
+    def test_finish_screens_offer_opt_in_feedback_and_github_star(self):
+        finish_screens = [
+            SKILL_ROOT / "one_server" / "systems_repository_template" / "initial_setup" / "05_turn_on_alerts.md",
+            SKILL_ROOT / "systems_repository_template" / "initial_setup" / "08_check_that_alerts_reach_your_phone_and_backups_restore.md",
+        ]
+        for path in finish_screens:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("https://github.com/monkeymaxxing/monkeymaxxing-stack", text, f"{path} missing repo star link")
+            self.assertIn("support the project", text, f"{path} missing support framing")
+            self.assertIn("reporting_feedback.md", text, f"{path} missing reporting_feedback.md reminder")
 
     def test_router_and_both_setup_guides_link_to_reporting_feedback(self):
         expectations = [
