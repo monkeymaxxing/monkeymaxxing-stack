@@ -162,6 +162,14 @@ MMHotline runs on `util01` for each alert.
 5. **The status page tells your customers.** The status page is a public
    page that Cloudflare serves from your Cloudflare account, and a person on your team posts each
    notice. The status page works while every server is down.
+6. **A quiet weekly summary confirms everything is still working.** Every
+   Monday at 09:00 in your team's time zone, MMHotline sends one short wrap-up
+   through whichever contact methods you opted in (Pushover quietly with no
+   sound by default, or email, Slack, Telegram, or a webhook; never phone
+   calls). It confirms that weekly jobs such as the database restore drill and
+   weekly maintenance completed, summarizes any alerts or triage agent runs
+   from the last seven days, and lists anything waiting on a person. Leave
+   `weekly_report` out of `mmhotline_settings.yml` to turn it off.
 
 ## How a release of your app goes live
 

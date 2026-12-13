@@ -76,6 +76,18 @@ on_call_schedule:
   rotation_sign_in_email_addresses: [ana@example.com]
   backup_option: everyone_available         # when nobody claims in time, everyone else who's available
 
+# A quiet weekly wrap-up, sent in on_call_schedule.time_zone to every contact
+# method with Weekly report turned on (Pushover, email, Slack, Telegram, or
+# outgoing webhook; never phone calls). Confirms that weekly processes such as
+# the database restore drill and weekly maintenance ran cleanly, and summarizes
+# any incidents, warnings, triage agent runs, or items waiting on a person.
+# Monday at 09:00 lands after Sunday's full backup and restore drill, during
+# daytime hours. Leave weekly_report out to turn scheduled weekly reports off.
+weekly_report:
+  weekday: 1                                # Monday (1 to 7)
+  hour: 9
+  minute: 0
+
 # The programs that send alerts and check in: MMWatchdog's fleet hub on
 # util01, which sends every server's alerts. The fleet hub signs the alerts
 # with the secret in the vault key mmhotline_signing_secret_of_the_fleet_hub.

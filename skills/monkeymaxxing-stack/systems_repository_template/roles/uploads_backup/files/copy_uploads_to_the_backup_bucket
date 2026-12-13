@@ -62,6 +62,25 @@
 
 set -euo pipefail
 
+report_status=""
+report_summary=""
+record_uploads_backup_outcome() {
+    local rc=$?
+    if [[ -z $report_status ]]; then
+        if (( rc == 0 )); then
+            report_status=ok
+            report_summary="Uploads backup completed"
+        else
+            report_status=failed
+            report_summary="Uploads backup failed (exit $rc); check journalctl -u copy_uploads_to_the_backup_bucket"
+        fi
+    fi
+    if command -v record_weekly_report_check >/dev/null 2>&1; then
+        record_weekly_report_check uploads_backup "Uploads backup" "$report_status" "$report_summary" 2 || true
+    fi
+}
+trap record_uploads_backup_outcome EXIT
+
 rclone_settings_file=/var/lib/mmhotline/uploads_backup_rclone.conf
 latest_passed_copy_file=/var/lib/uploads_backup/latest_passed_copy
 latest_passed_full_copy_file=/var/lib/uploads_backup/latest_passed_full_copy
@@ -145,6 +164,8 @@ printf '%s' "$unusual" > "$unusual_share_file.new"
 mv -fT -- "$unusual_share_file.new" "$unusual_share_file"
 if [[ -n $failed ]]; then
     printf 'the copy of %s failed; the lines above say why\n' "$failed" >&2
+    report_status=failed
+    report_summary="Uploads backup failed; check journalctl -u copy_uploads_to_the_backup_bucket"
     exit 1
 fi
 write_time() {
@@ -156,5 +177,12 @@ message="every app's uploads were copied"
 if $full_copy; then
     write_time "$latest_passed_full_copy_file"
     message+=', every file again'
+fi
+if [[ -n $unusual ]]; then
+    report_status=warn
+    report_summary="Copied uploads, but an unusual share of files changed (started $started_at)"
+else
+    report_status=ok
+    report_summary="$message (started $started_at)"
 fi
 printf '%s; the copy started at %s\n' "$message" "$started_at"

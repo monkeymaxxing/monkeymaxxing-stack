@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Managed by MMX from roles/util_server/files/record_weekly_report_check in
+# the systems repository. util01's scheduled jobs call this program to record
+# their latest outcome for MMHotline's weekly report.
+#
+# Best-effort: never fails the caller when MMHotline is stopped or absent, so
+# a reporting hiccup never turns a passing backup or restore drill into a
+# failure.
+set -euo pipefail
+
+if [ "$#" -lt 4 ] || [ "$#" -gt 5 ]; then
+  printf 'usage: record_weekly_report_check CHECK_ID LABEL STATUS SUMMARY [EXPECTED_EVERY_DAYS]\n' >&2
+  exit 2
+fi
+
+check_id=$1
+label=$2
+status=$3
+summary=$4
+expected_every_days=${5:-8}
+
+[ -x /usr/local/bin/mmhotline ] || exit 0
+
+jq -nc \
+  --arg check_id "$check_id" \
+  --arg label "$label" \
+  --arg status "$status" \
+  --arg summary "$summary" \
+  --argjson expected_every_days "$expected_every_days" \
+  '{
+    check_id:$check_id,
+    label:($label | gsub("[[:cntrl:]]+"; " ") | if length > 80 then .[0:77] + "..." else . end),
+    status:$status,
+    summary:($summary | gsub("[[:cntrl:]]+"; " ") | if length > 290 then .[0:287] + "..." else . end),
+    expected_every_days:$expected_every_days
+  }' \
+  | sudo -n /usr/local/bin/mmhotline weekly-report record --stdin >/dev/null 2>&1 || true

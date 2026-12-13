@@ -435,6 +435,28 @@ node_tasks:
           script: visudo -c -f "$NEW_FILE"
           dryrun: visudo -c -f "$NEW_FILE"
           env: {NEW_FILE: "{{ .new_file.path }}"}
+  # Scheduled jobs on util01 run as the mmhotline user and record their latest
+  # outcome in MMHotline's weekly report through this one helper and exact-match
+  # sudoers rule (no extra flags allowed).
+  - id: install_the_weekly_report_check_recorder
+    file:
+      path: /usr/local/bin/record_weekly_report_check
+      source: files/record_weekly_report_check
+      owner: root
+      group: root
+      permissions_mode: "0755"
+  - id: allow_the_mmhotline_user_to_record_weekly_report_checks
+    file:
+      path: /etc/sudoers.d/mmhotline-records-weekly-report
+      content: "mmhotline ALL=(root) NOPASSWD: /usr/local/bin/mmhotline weekly-report record --stdin\n"
+      owner: root
+      group: root
+      permissions_mode: "0440"
+      check_new_file:
+        shell:
+          script: visudo -c -f "$NEW_FILE"
+          dryrun: visudo -c -f "$NEW_FILE"
+          env: {NEW_FILE: "{{ .new_file.path }}"}
   # The team's main copy of the systems repository: a bare repository,
   # owned by root and closed to every other user, which key servers and the
   # mmhotline user push to and pull from as root over SSH (the keys in
@@ -638,12 +660,30 @@ node_tasks:
       run_from_directory: /var/lib/mmhotline
       script: |
         set -euo pipefail
+        report_status=""
+        report_summary=""
+        record_drill_outcome() {
+          local rc=$?
+          if [ -z "$report_status" ]; then
+            if [ "$rc" -eq 0 ]; then
+              report_status=ok
+              report_summary="Passed"
+            else
+              report_status=failed
+              report_summary="Restore drill failed (exit $rc); check journalctl -u weekly_database_restore_drill"
+            fi
+          fi
+          if command -v record_weekly_report_check >/dev/null 2>&1; then
+            record_weekly_report_check restore_drill "Restore drill" "$report_status" "$report_summary" 8 || true
+          fi
+        }
+        trap record_drill_outcome EXIT
         cd systems_repository
         export MMX_VAULT_PASSWORD_FILE=/var/lib/mmhotline/mmx_vault_passphrase
         # Ask MMHotline first, without the lock: MMHotline's check takes the
         # lock itself.
         # Exit 3: everyone is locked out, and the job runs nothing.
-        trusted=$(find_the_trusted_commit_of_the_systems_repository) || { status=$?; [ "$status" -eq 3 ] && exit 0; exit "$status"; }
+        trusted=$(find_the_trusted_commit_of_the_systems_repository) || { status=$?; if [ "$status" -eq 3 ]; then report_status=skipped; report_summary="Skipped while everyone is locked out"; exit 0; fi; exit "$status"; }
         exec 9>> /var/lib/mmhotline/systems_repository.lock
         if ! flock --nonblock 9; then
           holder=$(cat /var/lib/mmhotline/systems_repository.lock)
@@ -654,6 +694,8 @@ node_tasks:
         # A lock-out that started while this job waited for the lock: run nothing.
         if [ -e /etc/mmhotline/everyone-locked-out ]; then
           printf '%s\n' 'everyone is locked out (/etc/mmhotline/everyone-locked-out), so this job runs nothing until the person undoes the lock-out with the lock-out button'
+          report_status=skipped
+          report_summary="Skipped while everyone is locked out"
           exit 0
         fi
         changes=$(git status --porcelain)
@@ -678,7 +720,13 @@ node_tasks:
             '.started_at >= $run_started_at and (.gave_way_to | type) == "string" and (.attempt_dir == null)' \
             /var/lib/restore_drill/latest_result.json > /dev/null 2>&1; then
           printf 'the restore drill gave way to: %s\n' "$(jq -r '.gave_way_to' /var/lib/restore_drill/latest_result.json)"
+          report_status=skipped
+          report_summary="Gave way to MMHotline; scheduled to retry in 2 hours"
           exit 75
+        fi
+        if [ "$status" -eq 0 ]; then
+          report_status=ok
+          report_summary=$(jq -r 'if .passed == true and (.restore_duration_seconds != null) and (.seconds_of_writes_missing_at_most != null) then "Passed in \(.restore_duration_seconds)s, at most \(.seconds_of_writes_missing_at_most)s writes" else "Passed" end' /var/lib/restore_drill/latest_result.json 2>/dev/null || printf 'Passed')
         fi
         exit "$status"
       env:
@@ -774,17 +822,37 @@ node_tasks:
       run_from_directory: /var/lib/mmhotline
       script: |
         set -euo pipefail
+        report_status=""
+        report_summary=""
+        record_maintenance_outcome() {
+          local rc=$?
+          if [ -z "$report_status" ]; then
+            if [ "$rc" -eq 0 ]; then
+              report_status=ok
+              report_summary="Completed in the maintenance window"
+            else
+              report_status=failed
+              report_summary="Weekly maintenance failed (exit $rc); check journalctl -u weekly_maintenance"
+            fi
+          fi
+          if command -v record_weekly_report_check >/dev/null 2>&1; then
+            record_weekly_report_check weekly_maintenance "Weekly maintenance" "$report_status" "$report_summary" 8 || true
+          fi
+        }
+        trap record_maintenance_outcome EXIT
         cd systems_repository
         export MMX_VAULT_PASSWORD_FILE=/var/lib/mmhotline/mmx_vault_passphrase
         if [ -e /etc/mmhotline/everyone-locked-out ]; then
           printf '%s\n' 'everyone is locked out (/etc/mmhotline/everyone-locked-out), so the weekly maintenance runs nothing; it runs again in next week'"'"'s window after the person undoes the lock-out'
+          report_status=skipped
+          report_summary="Skipped while everyone is locked out"
           exit 0
         fi
         # Wait while another holder, such as a run the team started, has the
         # lock, and only then ask MMHotline, as compare_every_server_with_the_repository does.
         flock /var/lib/mmhotline/systems_repository.lock true
         # Exit 3: everyone is locked out, and the job runs nothing.
-        trusted=$(find_the_trusted_commit_of_the_systems_repository) || { status=$?; [ "$status" -eq 3 ] && exit 0; exit "$status"; }
+        trusted=$(find_the_trusted_commit_of_the_systems_repository) || { status=$?; if [ "$status" -eq 3 ]; then report_status=skipped; report_summary="Skipped while everyone is locked out"; exit 0; fi; exit "$status"; }
         exec 9>> /var/lib/mmhotline/systems_repository.lock
         if ! flock --nonblock 9; then
           holder=$(cat /var/lib/mmhotline/systems_repository.lock)
@@ -795,6 +863,8 @@ node_tasks:
         # A lock-out that started while this job waited for the lock: run nothing.
         if [ -e /etc/mmhotline/everyone-locked-out ]; then
           printf '%s\n' 'everyone is locked out (/etc/mmhotline/everyone-locked-out), so this job runs nothing until the person undoes the lock-out with the lock-out button'
+          report_status=skipped
+          report_summary="Skipped while everyone is locked out"
           exit 0
         fi
         changes=$(git status --porcelain)
@@ -814,7 +884,11 @@ node_tasks:
           wait "$controller_pid" || status=$?
           trap - TERM INT HUP
           if [ "$status" -ne 0 ] && [ -s "$ended_early" ]; then
-            printf 'the weekly maintenance ended early in %s: %s\n' "$1" "$(head -n 1 "$ended_early")"
+            local reason
+            reason=$(head -n 1 "$ended_early")
+            printf 'the weekly maintenance ended early in %s: %s\n' "$1" "$reason"
+            report_status=skipped
+            report_summary="Ended early in $1: $reason"
             exit 0
           fi
           return "$status"
@@ -826,6 +900,8 @@ node_tasks:
           printf '%s\n' 'one database server: the weekly maintenance never restarts it, because its users would see the restart; a person restarts it in the maintenance window when MMWatchdog reminds'
         fi
         run_the_playbook reboot_servers_after_updates
+        report_status=ok
+        report_summary="Completed in the maintenance window"
       env:
         JOB_NAME: weekly_maintenance
   - id: let_the_weekly_maintenance_finish_its_node_task_after_a_stop
@@ -922,6 +998,15 @@ node_tasks:
       name: weekly_maintenance.service
       drop_in: "{{ .drop_in }}"
       state: absent
+  - id: remove_the_weekly_maintenance_report_check_while_it_is_turned_off
+    when: {not: "{{ .inputs.automatic_weekly_maintenance }}"}
+    shell:
+      script: |
+        if [ -x /usr/local/bin/mmhotline ] && [ -S /run/mmhotline/command.sock ]; then
+          /usr/local/bin/mmhotline weekly-report remove-check --check-id weekly_maintenance >/dev/null 2>&1 || true
+        fi
+      dryrun: "true"
+      changed_when: false
   # The daily check waits for an active drill, then refuses any leftover.
   # UTC: nightly_work_starts_at plus 3 hours 45 minutes.
   - id: work_out_the_time_of_the_leftover_restore01_check
