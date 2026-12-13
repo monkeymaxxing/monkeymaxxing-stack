@@ -11,8 +11,8 @@ from 1 server to multiple servers needs no app rewrite:
 
 | Setup | Servers & typical cost | Accounts | When it fits |
 | --- | --- | --- | --- |
-| **1-server setup** (`setup_shape: one-server`) | 1 Debian 13 server (`server01`, ~$6/mo) | 2: any VPS provider + Cloudflare (Free + R2) | Side projects, prototypes, early launches where one person administers the server and a ~30-minute rebuild outage is acceptable |
-| **Multi-server setup** (`setup_shape: multi-server`) | 4 servers base (~$24/mo: `app001`, `db01`, `util01`, `key01`); 5 servers (~$30/mo) with spare Postgres `db02` for automatic failover; 6 servers (~$36/mo) with a second app server `app002`; +1 key server (~$6/mo) per extra teammate | 3: VPS provider + Cloudflare + Backblaze B2 | Paying customers, data you cannot afford to lose, more than one person needing server access, stolen-laptop protection, or 3 AM alert triage |
+| **1-server setup** (`setup_shape: one-server`) | 1 Debian 13 server (`server01`, about $6/mo) | 2: any VPS provider + Cloudflare (Free + R2) | Side projects, prototypes, early launches where one person administers the server and a 30-minute rebuild outage is acceptable |
+| **Multi-server setup** (`setup_shape: multi-server`) | 4 servers base (about $24/mo: `app001`, `db01`, `util01`, `key01`); 5 servers (about $30/mo) with spare Postgres `db02` for automatic failover; 6 servers (about $36/mo) with a second app server `app002`; +1 key server (about $6/mo) per extra teammate | 3: VPS provider + Cloudflare + Backblaze B2 | Paying customers, data you cannot afford to lose, more than one person needing server access, stolen-laptop protection, or 3 AM alert triage |
 
 **Stop and route first.** Read ONLY the single guide that matches the situation
 below. Do not load both `one_server/GUIDE.md` and `multi_server_guide.md` into
@@ -76,9 +76,9 @@ without naming a setup:
 3. **Recommend one setup clearly** based on their answers (never on headcount
    alone - a one-person team with paying customers or irreplaceable data should be
    recommended the multi-server setup):
-   - **Recommended setup and exact server count:** `1` server (~$6/mo), `4`
-     servers base (~$24/mo), `5` servers with automatic Postgres failover
-     (~$30/mo), or `6` servers with a second app server (~$36/mo), plus `+$6/mo`
+   - **Recommended setup and exact server count:** `1` server (about $6/mo), `4`
+     servers base (about $24/mo), `5` servers with automatic Postgres failover
+     (about $30/mo), or `6` servers with a second app server (about $36/mo), plus `+$6/mo`
      per extra teammate's key server if relevant.
    - **Required accounts:** 2 accounts for 1-server (any VPS + Cloudflare), or
      3 accounts for multi-server (VPS + Cloudflare + Backblaze B2).
@@ -88,7 +88,7 @@ without naming a setup:
      plus multi-host Postgres driver check if adding `db02`).
    - **Honest failure and security limits** of the recommended setup:
      - For **1-server**: if `server01` fails, the site is down until rebuilt
-       from Git and R2 backups (~30 minutes); keys live in an encrypted vault
+       from Git and R2 backups (about 30 minutes); keys live in an encrypted vault
        on your laptop (kept out of AI chat, no separate key server); the
        Cloudflare account owner can remove R2 Bucket Lock; alerts go straight
        to you with no triage agent.

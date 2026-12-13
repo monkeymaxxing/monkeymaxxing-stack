@@ -1,6 +1,6 @@
 # Why the Monkeymaxxing Stack is built this way
 
-Most startup systems end up copying big-tech architecture they do not need while skipping basics like **tested backups, locked keys, and alerts that actually wake someone up**. The Monkeymaxxing Stack comes in two shapes - a **1-server setup** for side projects (~$6/mo) and a **multi-server setup** for paying customers (4+ servers, from ~$24/mo) - and makes a handful of choices that look odd if you are used to default cloud architectures. Below are the actual reasons behind each choice, what each one costs you, and when it stops making sense.
+Most startup systems end up copying big-tech architecture they do not need while skipping basics like **tested backups, locked keys, and alerts that actually wake someone up**. The Monkeymaxxing Stack comes in two shapes - a **1-server setup** for side projects (about $6/mo) and a **multi-server setup** for paying customers (4+ servers, from about $24/mo) - and makes a handful of choices that look odd if you are used to default cloud architectures. Below are the actual reasons behind each choice, what each one costs you, and when it stops making sense.
 
 For the full internal specification of every component, see [docs/design.md](design.md).
 
@@ -21,17 +21,17 @@ Putting `lb01` and `lb02` in front of a small app means **paying for and operati
 
 - Forwarding a request over WireGuard to a peer app server adds **+0.45 ms at p50**, and raw WireGuard throughput between two `cx23` servers hits **1.17 Gbps**.
 - Active health checks against 20 upstreams every 5 seconds use **0.02% CPU** and **0.01 Mbps** of WireGuard traffic.
-- With **100% of 600-800 req/s** (~52M-69M uncached requests/day) dumped onto one app server, every request succeeded with **zero HTTP errors**, and `least_conn` automatically reduced that busy ingress server's own app share by **~12-14%** compared to an identical peer.
-- That skew is not free: at 600 req/s, tunnel transport plus Caddy takes **~27% of that single 2-vCPU server's CPU**, rising to **~39%** with heavy 64 KiB responses moving ~523 Mbps across its network interface (including ~213 Mbps arriving from peers over WireGuard).
+- With **100% of 600-800 req/s** (about 52M-69M uncached requests/day) dumped onto one app server, every request succeeded with **zero HTTP errors**, and `least_conn` automatically reduced that busy ingress server's own app share by **about 12-14%** compared to an identical peer.
+- That skew is not free: at 600 req/s, tunnel transport plus Caddy takes **about 27% of that single 2-vCPU server's CPU**, rising to **about 39%** with heavy 64 KiB responses moving about 523 Mbps across its network interface (including about 213 Mbps arriving from peers over WireGuard).
 
 Once your app pool approaches **20 servers** (leaving margin below Cloudflare's 25-connector-per-tunnel limit, since each app server runs one connector) or sustained uncached bandwidth climbs into the hundreds of Mbps, the [add load-balancer servers operating guide](../skills/monkeymaxxing-stack/systems_repository_template/operating_guides/add_load_balancer_servers.md) moves ingress onto dedicated `lb01` and `lb02` servers with zero downtime.
 
 ## Why Caddy instead of Nginx, HAProxy, or a Rust proxy like Ferron?
 
-On these servers, Cloudflare terminates public TLS at the edge, so the local proxy only takes **plain HTTP from `cloudflared` on `127.0.0.1:80`** and forwards plain HTTP to local or WireGuard peer app containers. Caddy does use about ~30 MiB more baseline RAM than a C or Rust proxy and hits a lower ceiling on empty-backend benchmarks, but those numbers barely register once a real application sits behind it. Measured on a Hetzner `cx23` (2 vCPU, 4 GiB) against [Ferron](https://ferron.sh/), a Rust proxy:
+On these servers, Cloudflare terminates public TLS at the edge, so the local proxy only takes **plain HTTP from `cloudflared` on `127.0.0.1:80`** and forwards plain HTTP to local or WireGuard peer app containers. Caddy does use about 30 MiB more baseline RAM than a C or Rust proxy and hits a lower ceiling on empty-backend benchmarks, but those numbers barely register once a real application sits behind it. Measured on a Hetzner `cx23` (2 vCPU, 4 GiB) against [Ferron](https://ferron.sh/), a Rust proxy:
 
-- On an empty-backend microbenchmark, Ferron is roughly **2x faster** (~15.4k-16.0k req/s vs. Caddy's 8.0k req/s).
-- At **200 req/s** (~17M requests/day per server) against a realistic 15 ms app backend, Caddy uses **~7.8% CPU and ~55 MiB RSS** with virtually identical p50 and p99 latency to Ferron - so Rust saves only **~4% CPU and ~30 MiB RSS** (<1% of a 4 GiB box).
+- On an empty-backend microbenchmark, Ferron is roughly **2x faster** (about 15.4k-16.0k req/s vs. Caddy's 8.0k req/s).
+- At **200 req/s** (about 17M requests/day per server) against a realistic 15 ms app backend, Caddy uses **about 7.8% CPU and 55 MiB RSS** with virtually identical p50 and p99 latency to Ferron - so Rust saves only **about 4% CPU and 30 MiB RSS** (<1% of a 4 GiB box).
 - `cloudflared` is also written in Go and sits directly in front of the proxy on the same server, so replacing Caddy with Rust never actually gets Go out of the request path.
 
 Open-source Nginx is out because it **does not include active HTTP health checks**. HAProxy is a strong C proxy with active health checks and reloads, but Caddy gives you **memory safety in Go**, one short Caddyfile that both humans and coding agents can read without squinting, a signed Debian APT repository, offline config checks with `caddy validate`, zero-downtime reloads over a Unix socket (no exposed loopback admin port), static site serving when needed, and **active HTTP health checks with custom `Host` and `X-Forwarded-Proto: https` headers** so Rails, Django, and Laravel do not reject or redirect the probes.
@@ -80,6 +80,6 @@ Running [Prometheus](https://prometheus.io/), exporters, Alertmanager, and [Graf
 
 ## Why build around a coding agent instead of a SaaS hosting platform or web control panel?
 
-Hosting platforms charge steep markups on basic compute. A 2 vCPU, 4 GB server costs **~$6/mo at Hetzner or OVHcloud versus $85/mo at [Render](https://render.com/) or $150/mo at [Heroku](https://www.heroku.com/)**, and high-IOPS managed databases can run up to **~40x the cost of bare metal** - all while locking your deployment workflow into one vendor.
+Hosting platforms charge steep markups on basic compute. A 2 vCPU, 4 GB server costs **about $6/mo at Hetzner or OVHcloud versus $85/mo at [Render](https://render.com/) or $150/mo at [Heroku](https://www.heroku.com/)**, and high-IOPS managed databases can run up to **about 40x the cost of bare metal** - all while locking your deployment workflow into one vendor.
 
 Keeping your entire infrastructure as **plain files in your own Git repository**, paired with tested operating guides that Claude, Codex, Gemini, or Grok can execute and explain, automates day-2 operations while leaving **100% ownership of your servers, accounts, and data** in your hands. You are still trusting a coding agent with server operations. Secrets stay out of AI chat (entered at hidden local prompts or generated directly into the `age` vault on `key01`), and every server change runs through Git commits, dry runs, and approval before deploys, but an agent with operational access can still make mistakes if you do not review what it proposes.

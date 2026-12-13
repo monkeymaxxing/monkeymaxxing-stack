@@ -6,7 +6,7 @@
 
 The Monkeymaxxing Stack is an open-source server ops framework for web apps, websites, and APIs. Your coding agent - [Claude](https://claude.com/claude-code), [Codex](https://openai.com/codex/), [Gemini](https://geminicli.com/), or [Grok](https://x.ai/) - inspects your app, picks the right starting setup for what's at stake, builds it in your own accounts on plain [Debian](https://www.debian.org/) Linux servers, and handles day-to-day operations using 40+ tested operating guides.
 
-It runs on raw VPS or bare-metal servers you own, from one ~$6/mo server to thousands, at 10-40x lower server and database cost than hosting platforms (such as [Heroku](https://www.heroku.com/), [Render](https://render.com/), or [Railway](https://railway.com/)) and big cloud.
+It runs on raw VPS or bare-metal servers you own, from one $6/mo server to thousands, at 10-40x lower server and database cost than hosting platforms (such as [Heroku](https://www.heroku.com/), [Render](https://render.com/), or [Railway](https://railway.com/)) and big cloud.
 
 > [!NOTE]
 > **This is an alpha version.** The system's design is solid. The setup may still have a few rough spots, but your coding agent can get you past them. If anything confuses you or breaks, tell your coding agent *"Report this to the Monkeymaxxing team"* (it shows you the exact scrubbed text before sending) or see [how to report it](CONTRIBUTING.md). Thanks!
@@ -62,9 +62,9 @@ Learn one plain server layout once, and scale it with zero app rewrites as real 
 
 | Stage | Typical cost | What runs |
 | --- | --- | --- |
-| **1 server** | ~$6/mo | App and Postgres share `server01`, with locked Cloudflare R2 backups, weekly restore drills, closed ports, and a Cloudflare outside alarm |
-| **4 servers (multi-server base)** | ~$24/mo | Dedicated `app001`, `db01`, `util01` (monitoring hub, MMHotline, 3 AM triage agent), and `key01` (2FA-locked key server so production keys stay off laptops), plus Backblaze B2 Compliance Lock backups |
-| **5-6 servers (failover)** | ~$30-$36/mo | Adds standby Postgres `db02` for automatic database failover (5 servers, ~$30/mo) and a second app server `app002` for zero-downtime app failover (6 servers, ~$36/mo) |
+| **1 server** | about $6/mo | App and Postgres share `server01`, with locked Cloudflare R2 backups, weekly restore drills, closed ports, and a Cloudflare outside alarm |
+| **4 servers (multi-server base)** | about $24/mo | Dedicated `app001`, `db01`, `util01` (monitoring hub, MMHotline, 3 AM triage agent), and `key01` (2FA-locked key server so production keys stay off laptops), plus Backblaze B2 Compliance Lock backups |
+| **5-6 servers (failover)** | about $30-$36/mo | Adds standby Postgres `db02` for automatic database failover (5 servers, about $30/mo) and a second app server `app002` for zero-downtime app failover (6 servers, about $36/mo) |
 | **20+ app servers** | Raw VPS prices | Your agent adds dedicated load balancers (`lb01`, `lb02`), enables connection pooling, and adds read replicas and dedicated job workers |
 | **100s-1,000+ servers** | Raw bare metal | Same layout on raw bare-metal hardware at list price, with no cluster control plane to babysit |
 
@@ -76,12 +76,12 @@ Your coding agent recommends a starting setup based on **what is at stake**, not
 
 | Setup | Servers & typical cost | Accounts | When it fits | Honest limits |
 | --- | --- | --- | --- | --- |
-| **1-server setup** | 1 Debian 13 server (`server01`, ~$6/mo) | 2 infrastructure accounts: any VPS provider + Cloudflare (Free + R2) (plus GitHub for your repos) | Side projects, prototypes, and early launches where one person administers the server and a rebuild outage is acceptable | If `server01` dies, the site is down until you notice and rebuild from Git and R2 backups (~30 minutes of rebuild time). Encrypted vault and keys stay on your laptop (kept out of AI chat, no separate key server). The Cloudflare account owner can remove R2 Bucket Lock. Alerts go straight to you with no triage agent. |
-| **Multi-server setup** | 4 servers base (~$24/mo: `app001`, `db01`, `util01`, `key01`); 5 servers (~$30/mo) with spare Postgres `db02` for automatic failover; 6 servers (~$36/mo) with a second app server `app002`; +1 key server (~$6/mo) per extra teammate | 3 infrastructure accounts: VPS provider + Cloudflare + Backblaze B2 (plus GitHub for your repos) | Paying customers, data you cannot afford to lose, more than one person needing server access, stolen-laptop protection, or 3 AM alert triage | The 4-server base has one app server and one database server; add `db02` for automatic Postgres failover and `app002` for zero-downtime app failover. |
+| **1-server setup** | 1 Debian 13 server (`server01`, about $6/mo) | 2 infrastructure accounts: any VPS provider + Cloudflare (Free + R2) (plus GitHub for your repos) | Side projects, prototypes, and early launches where one person administers the server and a rebuild outage is acceptable | If `server01` dies, the site is down until you notice and rebuild from Git and R2 backups (about 30 minutes of rebuild time). Encrypted vault and keys stay on your laptop (kept out of AI chat, no separate key server). The Cloudflare account owner can remove R2 Bucket Lock. Alerts go straight to you with no triage agent. |
+| **Multi-server setup** | 4 servers base (about $24/mo: `app001`, `db01`, `util01`, `key01`); 5 servers (about $30/mo) with spare Postgres `db02` for automatic failover; 6 servers (about $36/mo) with a second app server `app002`; +1 key server (about $6/mo) per extra teammate | 3 infrastructure accounts: VPS provider + Cloudflare + Backblaze B2 (plus GitHub for your repos) | Paying customers, data you cannot afford to lose, more than one person needing server access, stolen-laptop protection, or 3 AM alert triage | The 4-server base has one app server and one database server; add `db02` for automatic Postgres failover and `app002` for zero-downtime app failover. |
 
 Both setups are tested starting defaults, and your Stack configuration lives as plain files in your own Git repository. If you start on the 1-server setup and later want a multi-server feature that fits on the same server (such as Backblaze B2 backups with Compliance Lock, an offsite status page, or MMHotline), ask your coding agent to add it. Features that require extra servers - such as a staging environment, a separate key server, or automatic database failover (which needs both a standby database and a third monitor server) - mean adding those servers. Once you want several multi-server features together, moving to the full multi-server setup is usually simpler because it is tested end to end as one system.
 
-### 1-server setup (~$6/mo)
+### 1-server setup (about $6/mo)
 
 ```text
           your users
@@ -95,7 +95,7 @@ Both setups are tested starting defaults, and your Stack configuration lives as 
 
 One server (`server01`) runs Caddy, your app's web and background-job containers, Postgres 17 with continuous `pgBackRest` WAL archiving to a locked Cloudflare R2 bucket, a weekly local restore drill in a throwaway Postgres instance, and `MMWatchdog`. A free Cloudflare Worker acts as an outside alarm: `server01` checks in to it every minute (dead-man's switch), and the Worker probes your public `/health` URL from Cloudflare's edge every 5 minutes. You can run multiple apps on one `server01`.
 
-### Multi-server setup (4+ servers, from ~$24/mo)
+### Multi-server setup (4+ servers, from about $24/mo)
 
 ```text
               your users
@@ -110,7 +110,7 @@ One server (`server01`) runs Caddy, your app's web and background-job containers
    key servers        key01, key02, ...: 2FA-locked key boxes (no production keys on laptops)
 ```
 
-Each server role is a **pool** that scales independently. The base multi-server setup runs 4 servers (`app001`, `db01`, `util01`, and `key01`). Add `db02` (5 servers, ~$30/mo) for automatic Postgres failover, `app002` (6 servers, ~$36/mo) for zero-downtime app failover, `staging01` for pre-production testing, or extra key servers (~$6/mo each) for teammates. The same pool shape scales to dozens or thousands of servers.
+Each server role is a **pool** that scales independently. The base multi-server setup runs 4 servers (`app001`, `db01`, `util01`, and `key01`). Add `db02` (5 servers, about $30/mo) for automatic Postgres failover, `app002` (6 servers, about $36/mo) for zero-downtime app failover, `staging01` for pre-production testing, or extra key servers (about $6/mo each) for teammates. The same pool shape scales to dozens or thousands of servers.
 
 ### Moving from 1 server to multiple servers
 
@@ -121,7 +121,7 @@ When an app on the 1-server setup grows into paying customers, teammates, or fai
 ### Security: locked down from day one
 
 - **Zero open web or SSH ports:** All web traffic enters through a post-quantum Cloudflare Tunnel that filters attackers before requests reach your servers. `doubleshell` runs a per-session userspace WireGuard tunnel via SSH `ProxyCommand` with a preshared key and no laptop VPN, so port 22 stays closed to the internet.
-- **No production keys on laptops (multi-server setup):** SSH keys, cloud provider tokens, and database secrets stay on a dedicated key server (`key01`) behind a 6-digit phone authenticator code. Your coding agent opens a time-limited, 2FA-approved SSH session to `key01`, which signs SSH connections and injects provider tokens without exposing raw keys - so a stolen laptop or a poisoned npm/pip package cannot copy production keys out. Each extra teammate gets their own ~$6/mo key server so you can revoke access per person. (In the 1-server setup, keys stay in a password-encrypted `age` vault on your laptop, which keeps setup to 1 server and 2 infrastructure accounts with the trade-off that a compromised laptop can reach `server01`.)
+- **No production keys on laptops (multi-server setup):** SSH keys, cloud provider tokens, and database secrets stay on a dedicated key server (`key01`) behind a 6-digit phone authenticator code. Your coding agent opens a time-limited, 2FA-approved SSH session to `key01`, which signs SSH connections and injects provider tokens without exposing raw keys - so a stolen laptop or a poisoned npm/pip package cannot copy production keys out. Each extra teammate gets their own $6/mo key server so you can revoke access per person. (In the 1-server setup, keys stay in a password-encrypted `age` vault on your laptop, which keeps setup to 1 server and 2 infrastructure accounts with the trade-off that a compromised laptop can reach `server01`.)
 - **Private encrypted network and automatic patching:** WireGuard encrypts all server-to-server traffic, Debian security updates install automatically, urgent exploit alerts reach you immediately, and a one-command operating guide locks out a breach.
 - **Use only a coding agent you trust:** Your agent configures and runs your servers; if you would not trust an agent with that access, do not use it here. Secrets stay out of AI chat in both setups (entered at local hidden prompts or generated directly into the encrypted vault), and every planned change runs through Git review and dry runs before going live.
 
@@ -173,31 +173,31 @@ Hosting platforms and big clouds bill per service, per seat, and per gigabyte. W
 
 | Provider | Monthly price | Compared to your VPS |
 | --- | --- | --- |
-| **Your VPS (OVHcloud US or Hetzner Cloud)** | **~$6** | **1x** |
+| **Your VPS (OVHcloud US or Hetzner Cloud)** | **about $6** | **1x** |
 | [Fly.io](https://fly.io/) | $66 | 11x |
 | [Railway](https://railway.com/) | $80 | 13x |
 | [Render](https://render.com/) | $85 | 14x |
 | [Heroku](https://www.heroku.com/) | $150 | 25x |
 
-Even the 4-server multi-server setup (~$24/mo) costs less than a single small box on any hosting platform above.
+Even the 4-server multi-server setup (about $24/mo) costs less than a single small box on any hosting platform above.
 
 **Serious production power (16 threads, 64 GB RAM, 512 GB fast NVMe SSD, per month):**
 
 | Provider | Monthly price | Compared to bare metal |
 | --- | --- | --- |
-| **Bare metal (Hetzner AX42)** | **~$91** | **1x** |
-| GCP | ~$640 | 7x |
-| AWS EC2 | ~$695 | 7.6x |
-| Railway | ~$960 | 11x |
-| AWS RDS Postgres | ~$1,145 | 13x |
-| Heroku | ~$1,280 | 14x |
+| **Bare metal (Hetzner AX42)** | **about $91** | **1x** |
+| GCP | about $640 | 7x |
+| AWS EC2 | about $695 | 7.6x |
+| Railway | about $960 | 11x |
+| AWS RDS Postgres | about $1,145 | 13x |
+| Heroku | about $1,280 | 14x |
 
 **Heavy database disk speed (50,000 IOPS on 16 threads, 64 GB RAM, 512 GB storage):**
 
 | Provider | Monthly price | Annual price | Compared to bare metal |
 | --- | --- | --- | --- |
-| **Your bare metal (local NVMe, 50k-100k+ IOPS included)** | **~$91/mo** | **~$1,090/yr** | **1x** |
-| AWS EC2 + paid fast storage (`io2`, $2,908/mo for disk speed alone) | ~$3,560/mo | ~$42,700/yr | ~39x |
+| **Your bare metal (local NVMe, 50k-100k+ IOPS included)** | **about $91/mo** | **about $1,090/yr** | **1x** |
+| AWS EC2 + paid fast storage (`io2`, $2,908/mo for disk speed alone) | about $3,560/mo | about $42,700/yr | about 39x |
 
 (Catalog prices read November 2026; bandwidth on AWS and hosting platforms adds another $50-$150/TB. See [platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/README.md) for Heroku, Railway, Replit, Vercel, Render, Fly.io, Kubernetes, and more.)
 
@@ -216,7 +216,7 @@ You pay your chosen providers directly at their own list prices (Hetzner Cloud E
 Other provider costs you still pay directly:
 
 - **Cloudflare:** Free plan is $0. R2 storage is free up to 10 GB/mo, then $0.015/GB/mo. Cloudflare Workers Free covers the outside alarm in both setups.
-- **Backblaze B2 (multi-server only):** First 10 GB free, then $6/TB/mo (~$0.006/GB/mo).
+- **Backblaze B2 (multi-server only):** First 10 GB free, then $6/TB/mo (about $0.006/GB/mo).
 - **Alerts:** Pushover is $4.99 once per person/platform after a 30-day free trial; Slack, Discord, Telegram, webhooks, and email are also supported.
 - **Weekly restore drill (multi-server):** One temporary server for a few minutes once a week (a few cents per run).
 - **Coding agent:** Your existing Claude, Codex, Gemini, or Grok subscription or API access (plus API usage when the multi-server triage agent investigates an alert).
@@ -237,26 +237,26 @@ Every planned change is a Git commit you review before it goes live, and you can
 
 ## What the setup is like
 
-### 1-server setup (under 1 hour, ~15-20 minutes of your time)
+### 1-server setup (under 1 hour, about 15-20 minutes of your time)
 
 | Part | Your time | What you do | What your agent does |
 | --- | --- | --- | --- |
-| **1. Your app** | ~5 min | Approve app changes once | Checks app requirements and adds CI workflow if needed |
-| **2. Your server and Cloudflare** | ~5-10 min | Create one Debian 13 VPS, paste its IP, enter vault passphrase and Cloudflare key at hidden local prompts | Sets up WireGuard/doubleshell, Cloudflare tunnel, DNS, locked R2 bucket, and outside alarm Worker |
+| **1. Your app** | about 5 min | Approve app changes once | Checks app requirements and adds CI workflow if needed |
+| **2. Your server and Cloudflare** | about 5-10 min | Create one Debian 13 VPS, paste its IP, enter vault passphrase and Cloudflare key at hidden local prompts | Sets up WireGuard/doubleshell, Cloudflare tunnel, DNS, locked R2 bucket, and outside alarm Worker |
 | **3. Install and go live** | 0 min | Nothing | Configures `server01`, backs up Postgres, verifies restore drill, and brings your site live |
-| **4. Alerts** | ~5 min | Enter alert keys (Pushover, Slack, Discord, Telegram, webhook, or email) and confirm a test alert | Configures `MMWatchdog` and tests both local alerts and the outside alarm |
+| **4. Alerts** | about 5 min | Enter alert keys (Pushover, Slack, Discord, Telegram, webhook, or email) and confirm a test alert | Configures `MMWatchdog` and tests both local alerts and the outside alarm |
 
-### Multi-server setup (as fast as 2 hours, ~30-35 minutes of your time)
+### Multi-server setup (as fast as 2 hours, about 30-35 minutes of your time)
 
 | Part | Total time | Your time | What you do | What your agent does |
 | --- | --- | --- | --- | --- |
-| **1. Your app** | ~5 min | ~2 min | Approve app changes once | Gets your app ready to deploy |
-| **2. Your accounts** | ~25 min | ~20 min | Create missing accounts (VPS, Cloudflare, Backblaze B2, GitHub), supply keys via hidden prompts, approve real monthly prices | Checks keys, builds your key server (`key01`), orders servers, configures accounts |
-| **3. Your keys locked away** | ~5 min | ~5 min | Save console password and recovery passphrase, scan one 2FA phone code | Locks your key server (`key01`) |
-| **4. Your servers** | ~40 min | 0 min | Nothing (laptop can sleep) | Installs everything on `app001`, `db01`, `util01`, runs backups, proves a restore drill |
-| **5. Live** | ~15 min | 0 min | Nothing | Verifies your live site and runs the first release |
+| **1. Your app** | about 5 min | about 2 min | Approve app changes once | Gets your app ready to deploy |
+| **2. Your accounts** | about 25 min | about 20 min | Create missing accounts (VPS, Cloudflare, Backblaze B2, GitHub), supply keys via hidden prompts, approve real monthly prices | Checks keys, builds your key server (`key01`), orders servers, configures accounts |
+| **3. Your keys locked away** | about 5 min | about 5 min | Save console password and recovery passphrase, scan one 2FA phone code | Locks your key server (`key01`) |
+| **4. Your servers** | about 40 min | 0 min | Nothing (laptop can sleep) | Installs everything on `app001`, `db01`, `util01`, runs backups, proves a restore drill |
+| **5. Live** | about 15 min | 0 min | Nothing | Verifies your live site and runs the first release |
 
-Phone alerts follow in ~15 minutes (~5 minutes of your time). The triage agent, offsite status page, and written operating handover follow whenever you want them.
+Phone alerts follow in about 15 minutes (about 5 minutes of your time). The triage agent, offsite status page, and written operating handover follow whenever you want them.
 
 You control the pace: say `"guide me"` anytime to slow down and hear why each part exists before it runs, or `"go fast"` to let the agent move quickly and stop only when it needs you.
 
