@@ -132,8 +132,9 @@ chapter.
      first_start_date: "2026-11-02"           # the Monday that starts the first week: the initial setup's, or the one before
      rotation_sign_in_email_addresses: [ana@example.com]
      backup_option: everyone_available        # when nobody claims in time, everyone else who's available
-   weekly_report:                             # quiet Monday summary to opted-in non-voice contact methods
-     weekday: 1                               # Monday (1 to 7)
+   system_summary:                            # quiet periodic summary to opted-in non-voice contact methods
+     every_days: 7                            # 1 to 365; default 7 (weekly)
+     weekday: 1                               # Monday (1 to 7); used when every_days is a multiple of 7
      hour: 9
      minute: 0
      use_triage_agent: true

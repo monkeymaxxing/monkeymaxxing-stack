@@ -52,7 +52,7 @@ agent, and serves the dashboard behind Cloudflare Access.
 | `CLAUDE.md` | One line, `@AGENTS.md`, so Claude Code reads `AGENTS.md` |
 | `monkeymaxxing_stack_checklist.yml` | Every stack item (`done`, `open`, or `deviated`, with reason), trigger-gated `growth_and_improvement_items`, and `custom_extensions` |
 | `mmx_project_settings.yml` | Project settings, apps, SSH keys, and pinned downloaded programs (`stack_software`) |
-| `mmhotline_settings.yml` | MMX template for MMHotline (people, on-call, weekly report, alert sources, playbook rules, triage agent, sending services, MMHotline-down alarm, status page), rendered with vault secrets to `/etc/mmhotline/mmhotline_settings.yml` on `util01` |
+| `mmhotline_settings.yml` | MMX template for MMHotline (people, on-call, system summary, alert sources, playbook rules, triage agent, sending services, MMHotline-down alarm, status page), rendered with vault secrets to `/etc/mmhotline/mmhotline_settings.yml` on `util01` |
 | `server_management_scripts/` | `run_mmx_on_util01`, provider scripts written by the coding agent, and server first-boot data |
 | `provider_guides/` | Provider notes for writing the team's provider scripts |
 | `inventories/servers.yml` | Servers, pools and pool flags, addresses, WireGuard public keys, pool address blocks, `connections_between_server_pools`, and deployed image tags |
@@ -65,7 +65,7 @@ agent, and serves the dashboard behind Cloudflare Access.
 | `triage_agent_notes/` | One note per triage session (a section per cause) and `open_software_findings.md` (scheduled software review findings; `"No open findings."` on a new system) |
 | `software_outside_the_distribution.yml` | Programs that do not come from Debian |
 | `scheduled_software_review_task.md` | Task for the optional scheduled software review (off until turned on) |
-| `weekly_report_task.md` | Instructions for the triage agent when writing MMHotline's weekly summary (customize to change the level of detail or tone) |
+| `system_summary_task.md` | Instructions for the triage agent when writing MMHotline's periodic system summary (customize to change the level of detail or tone) |
 | `secrets_vault.age` | Encrypted MMX vault holding every secret the servers use |
 | `ssh/known_hosts`, `ssh/config` | Server SSH host keys and SSH settings for MMX, `util01`, and the triage agent |
 

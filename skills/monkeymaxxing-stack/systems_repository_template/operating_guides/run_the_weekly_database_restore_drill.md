@@ -5,8 +5,8 @@ settings, or during a system review.
 
 **What this page does:** the drill restores production's database from B2
 onto a temporary server, `restore01`, checks the restored data and one
-uploaded file per app, records the outcome for MMHotline's weekly report (via
-`/usr/local/bin/record_weekly_report_check`), and destroys `restore01` again.
+uploaded file per app, records the outcome for MMHotline's system summary (via
+`/usr/local/bin/record_system_summary_check`), and destroys `restore01` again.
 It never touches the live database.
 
 **Who acts:** `util01` runs the drill by itself each week

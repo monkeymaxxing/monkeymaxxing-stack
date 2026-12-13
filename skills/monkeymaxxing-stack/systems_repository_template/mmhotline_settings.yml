@@ -76,19 +76,22 @@ on_call_schedule:
   rotation_sign_in_email_addresses: [ana@example.com]
   backup_option: everyone_available         # when nobody claims in time, everyone else who's available
 
-# A quiet weekly wrap-up, sent in on_call_schedule.time_zone to every contact
-# method with Weekly report turned on (Pushover, email, Slack, Telegram, or
-# outgoing webhook; never phone calls). MMHotline gathers the verified facts
-# (fleet health, restore drill, weekly maintenance, uploads backup, 7-day
-# alerts and triage activity, and items waiting on a person), then asks the
-# triage agent to write a plain-English summary using weekly_report_task.md
-# (falling back to MMHotline's facts summary if the agent is unavailable).
-# Set use_triage_agent: false to always write the facts summary directly with
-# no model call. Monday at 09:00 lands after Sunday's full backup and restore
-# drill, during daytime hours. Leave weekly_report out to turn scheduled weekly
-# reports off.
-weekly_report:
-  weekday: 1                                # Monday (1 to 7)
+# A quiet periodic system summary, sent in on_call_schedule.time_zone to every
+# contact method with System summaries turned on (Pushover, email, Slack,
+# Telegram, or outgoing webhook; never phone calls). MMHotline gathers the
+# verified facts (fleet health, restore drill, weekly maintenance, uploads
+# backup, alerts and triage activity from the summary period, and items waiting
+# on a person), then asks the triage agent to write a plain-English summary
+# using system_summary_task.md (falling back to MMHotline's facts summary if
+# the agent is unavailable). Set use_triage_agent: false to always write the
+# facts summary directly with no model call.
+# every_days accepts 1 to 365 (default 7). weekday anchors the day when
+# every_days is a multiple of 7 (7, 14, 21, ...) and is ignored otherwise.
+# Monday at 09:00 lands after Sunday's full backup and restore drill, during
+# daytime hours. Leave system_summary out to turn scheduled summaries off.
+system_summary:
+  every_days: 7                             # 1 to 365; default 7 (weekly)
+  weekday: 1                                # Monday (1 to 7); used when every_days is a multiple of 7
   hour: 9
   minute: 0
   use_triage_agent: true
@@ -352,7 +355,7 @@ triage_agent:
   # triage agent starts looking").
   send_a_message_when_the_agent_starts_looking: false
   # The most runs MMHotline starts by itself in a rolling 24 hours: triage
-  # sessions' runs, scheduled weekly reports, scheduled software reviews, and
+  # sessions' runs, scheduled system summaries, scheduled software reviews, and
   # commit reviews. A whole
   # number of 1 or more, or no_limit. 50 by default, MMHotline's own
   # default. Reason: a real small team's busiest day used 7 runs, and the

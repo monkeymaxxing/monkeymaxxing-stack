@@ -436,19 +436,19 @@ node_tasks:
           dryrun: visudo -c -f "$NEW_FILE"
           env: {NEW_FILE: "{{ .new_file.path }}"}
   # Scheduled jobs on util01 run as the mmhotline user and record their latest
-  # outcome in MMHotline's weekly report through this one helper and exact-match
+  # outcome in MMHotline's system summary through this one helper and exact-match
   # sudoers rule (no extra flags allowed).
-  - id: install_the_weekly_report_check_recorder
+  - id: install_the_system_summary_check_recorder
     file:
-      path: /usr/local/bin/record_weekly_report_check
-      source: files/record_weekly_report_check
+      path: /usr/local/bin/record_system_summary_check
+      source: files/record_system_summary_check
       owner: root
       group: root
       permissions_mode: "0755"
-  - id: allow_the_mmhotline_user_to_record_weekly_report_checks
+  - id: allow_the_mmhotline_user_to_record_system_summary_checks
     file:
-      path: /etc/sudoers.d/mmhotline-records-weekly-report
-      content: "mmhotline ALL=(root) NOPASSWD: /usr/local/bin/mmhotline weekly-report record --stdin\n"
+      path: /etc/sudoers.d/mmhotline-records-system-summary
+      content: "mmhotline ALL=(root) NOPASSWD: /usr/local/bin/mmhotline system-summary record --stdin\n"
       owner: root
       group: root
       permissions_mode: "0440"
@@ -673,8 +673,8 @@ node_tasks:
               report_summary="Restore drill failed (exit $rc); check journalctl -u weekly_database_restore_drill"
             fi
           fi
-          if command -v record_weekly_report_check >/dev/null 2>&1; then
-            record_weekly_report_check restore_drill "Restore drill" "$report_status" "$report_summary" 8 || true
+          if command -v record_system_summary_check >/dev/null 2>&1; then
+            record_system_summary_check restore_drill "Restore drill" "$report_status" "$report_summary" 8 || true
           fi
         }
         trap record_drill_outcome EXIT
@@ -835,8 +835,8 @@ node_tasks:
               report_summary="Weekly maintenance failed (exit $rc); check journalctl -u weekly_maintenance"
             fi
           fi
-          if command -v record_weekly_report_check >/dev/null 2>&1; then
-            record_weekly_report_check weekly_maintenance "Weekly maintenance" "$report_status" "$report_summary" 8 || true
+          if command -v record_system_summary_check >/dev/null 2>&1; then
+            record_system_summary_check weekly_maintenance "Weekly maintenance" "$report_status" "$report_summary" 8 || true
           fi
         }
         trap record_maintenance_outcome EXIT
@@ -998,12 +998,12 @@ node_tasks:
       name: weekly_maintenance.service
       drop_in: "{{ .drop_in }}"
       state: absent
-  - id: remove_the_weekly_maintenance_report_check_while_it_is_turned_off
+  - id: remove_the_weekly_maintenance_summary_check_while_it_is_turned_off
     when: {not: "{{ .inputs.automatic_weekly_maintenance }}"}
     shell:
       script: |
         if [ -x /usr/local/bin/mmhotline ] && [ -S /run/mmhotline/command.sock ]; then
-          /usr/local/bin/mmhotline weekly-report remove-check --check-id weekly_maintenance >/dev/null 2>&1 || true
+          /usr/local/bin/mmhotline system-summary remove-check --check-id weekly_maintenance >/dev/null 2>&1 || true
         fi
       dryrun: "true"
       changed_when: false

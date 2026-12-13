@@ -75,8 +75,8 @@ record_uploads_backup_outcome() {
             report_summary="Uploads backup failed (exit $rc); check journalctl -u copy_uploads_to_the_backup_bucket"
         fi
     fi
-    if command -v record_weekly_report_check >/dev/null 2>&1; then
-        record_weekly_report_check uploads_backup "Uploads backup" "$report_status" "$report_summary" 2 || true
+    if command -v record_system_summary_check >/dev/null 2>&1; then
+        record_system_summary_check uploads_backup "Uploads backup" "$report_status" "$report_summary" 2 || true
     fi
 }
 trap record_uploads_backup_outcome EXIT

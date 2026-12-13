@@ -26,7 +26,7 @@ hour the team chose.
 - **The automatic weekly maintenance** (`automatic_weekly_maintenance` in
   `mmx_project_settings.yml`, `true` in the template) runs at the start of
   the maintenance window on `util01` and records each run's outcome for
-  MMHotline's weekly report (via `/usr/local/bin/record_weekly_report_check`).
+  MMHotline's system summary (via `/usr/local/bin/record_system_summary_check`).
   It never takes the site down:
   1. With two or more database servers, it updates and restarts them, but
      only when one of them waits for something

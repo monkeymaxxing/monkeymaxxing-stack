@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the multi-server Stack's weekly report wiring on util01."""
+"""Tests for the multi-server Stack's system summary wiring on util01."""
 
 import json
 import os
@@ -11,7 +11,7 @@ import unittest
 REPO = Path(__file__).resolve().parents[1]
 TEMPLATE = REPO / 'skills/monkeymaxxing-stack/systems_repository_template'
 UTIL_ROLE = TEMPLATE / 'roles/util_server/main.yml'
-RECORDER = TEMPLATE / 'roles/util_server/files/record_weekly_report_check'
+RECORDER = TEMPLATE / 'roles/util_server/files/record_system_summary_check'
 MMHOTLINE_SETTINGS = TEMPLATE / 'mmhotline_settings.yml'
 
 
@@ -28,26 +28,27 @@ def extract_job_script(job_name: str) -> str:
     return '\n'.join(lines) + '\n'
 
 
-class WeeklyReportStackTest(unittest.TestCase):
-    def test_mmhotline_settings_enables_monday_morning_weekly_report(self):
+class SystemSummaryStackTest(unittest.TestCase):
+    def test_mmhotline_settings_enables_system_summary(self):
         text = MMHOTLINE_SETTINGS.read_text()
-        self.assertIn('weekly_report:\n  weekday: 1', text)
+        self.assertIn('system_summary:\n  every_days: 7', text)
+        self.assertIn('  weekday: 1', text)
         self.assertIn('  hour: 9\n  minute: 0\n  use_triage_agent: true', text)
-        task_file = TEMPLATE / 'weekly_report_task.md'
-        self.assertTrue(task_file.is_file(), 'weekly_report_task.md must exist in the multi-server template')
+        task_file = TEMPLATE / 'system_summary_task.md'
+        self.assertTrue(task_file.is_file(), 'system_summary_task.md must exist in the multi-server template')
         self.assertIn('talking_with_the_team.md', task_file.read_text())
 
     def test_util_role_installs_exact_match_sudoers_and_recorder(self):
         role = UTIL_ROLE.read_text()
-        self.assertIn('path: /usr/local/bin/record_weekly_report_check', role)
-        self.assertIn('path: /etc/sudoers.d/mmhotline-records-weekly-report', role)
+        self.assertIn('path: /usr/local/bin/record_system_summary_check', role)
+        self.assertIn('path: /etc/sudoers.d/mmhotline-records-system-summary', role)
         self.assertIn(
-            'content: "mmhotline ALL=(root) NOPASSWD: /usr/local/bin/mmhotline weekly-report record --stdin\\n"',
+            'content: "mmhotline ALL=(root) NOPASSWD: /usr/local/bin/mmhotline system-summary record --stdin\\n"',
             role,
         )
-        self.assertIn('id: remove_the_weekly_maintenance_report_check_while_it_is_turned_off', role)
-        self.assertIn('mmhotline weekly-report remove-check --check-id weekly_maintenance', role)
-        self.assertTrue(os.access(RECORDER, os.X_OK), 'record_weekly_report_check must be executable')
+        self.assertIn('id: remove_the_weekly_maintenance_summary_check_while_it_is_turned_off', role)
+        self.assertIn('mmhotline system-summary remove-check --check-id weekly_maintenance', role)
+        self.assertTrue(os.access(RECORDER, os.X_OK), 'record_system_summary_check must be executable')
 
     def test_recorder_emits_valid_json_and_never_fails_caller(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -64,7 +65,7 @@ class WeeklyReportStackTest(unittest.TestCase):
             fake_mmhotline.write_text('#!/usr/bin/env bash\nexit 0\n')
             fake_mmhotline.chmod(0o755)
 
-            script_copy = root / 'record_weekly_report_check'
+            script_copy = root / 'record_system_summary_check'
             script_copy.write_text(
                 RECORDER.read_text().replace('/usr/local/bin/mmhotline', str(fake_mmhotline))
             )
@@ -127,7 +128,7 @@ class WeeklyReportStackTest(unittest.TestCase):
                 p.write_text('#!/usr/bin/env bash\n' + body + '\n')
                 p.chmod(0o755)
 
-            write_bin('record_weekly_report_check',
+            write_bin('record_system_summary_check',
                       f'jq -nc --arg id "$1" --arg label "$2" --arg status "$3" --arg summary "$4" --arg days "${{5:-8}}" '
                       f'\'{{check_id:$id,label:$label,status:$status,summary:$summary,expected_every_days:($days|tonumber)}}\' '
                       f'> {str(recorded_file)!r}')

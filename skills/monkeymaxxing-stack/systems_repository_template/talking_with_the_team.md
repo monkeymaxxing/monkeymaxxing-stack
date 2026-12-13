@@ -411,8 +411,8 @@ say what it reaches ("`ssh key01-lock` logs in to your key server").
 | Alerts & Activity | MMHotline's page (`/alerts`) listing all alerts and informational activity, with quick filters for Actionable (SOS & Warnings) and Activity (Info). |
 | Claim | Pressing "Claim: I'm handling the incident" in MMHotline or acknowledging in Pushover to stop repeats; claiming does not fix the fault. |
 | Person on call | The person MMHotline wakes for an SOS according to the on-call schedule. |
-| Triage agent | The AI coding agent MMHotline runs on `util01` for alerts, weekly reports, and optional reviews ([Triage agent rules](triage_agent_rules.md)). |
-| Weekly report | A quiet Monday check-in MMHotline sends through opted-in non-voice contact methods (written by the triage agent from `weekly_report_task.md` by default) confirming weekly jobs such as the restore drill and weekly maintenance ran cleanly. |
+| Triage agent | The AI coding agent MMHotline runs on `util01` for alerts, system summaries, and optional reviews ([Triage agent rules](triage_agent_rules.md)). |
+| System summary | A quiet periodic check-in MMHotline sends through opted-in non-voice contact methods (every 7 days by default, written by the triage agent from `system_summary_task.md`) confirming scheduled jobs such as the restore drill and weekly maintenance ran cleanly. |
 | Scheduled software review | An optional periodic triage-agent run (`scheduled_software_review_task.md`, off by default) that sends at most one report when findings are new or changed. |
 | Trusted commit | The `main` commit in `util01`'s main copy that MMHotline and scheduled jobs run at (`trusted_commits: every_commit_on_origin`). |
 | Rules for running the agent's playbooks | MMHotline's rules deciding which triage fixes run automatically and which wait for approval, driven by `what_the_triage_agent_may_do_without_a_person`. |

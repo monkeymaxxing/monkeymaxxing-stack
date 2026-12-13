@@ -5,8 +5,8 @@ first app that keeps uploads or for a later one.
 
 **What this page does:** `util01` copies each app's uploaded files from
 the app's R2 bucket to a locked B2 bucket, with rclone, and records each
-run's outcome for MMHotline's weekly report (via
-`/usr/local/bin/record_weekly_report_check`).
+run's outcome for MMHotline's system summary (via
+`/usr/local/bin/record_system_summary_check`).
 
 **Who acts:** the coding agent edits and pushes the settings, checks the
 vault's keys, and runs `every_server`. Only the person types the

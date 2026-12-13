@@ -70,7 +70,7 @@ monkeymaxxing-stack/
     systems_repository_template/          copied, whole, into a multi-server systems repository, with every instruction
       initial_setup/                      the ten chapters, done once
       operating_guides/                   every later job, upgrading and assessing a running system included
-      weekly_report_task.md               instructions for the triage agent when writing MMHotline's weekly summary
+      system_summary_task.md              instructions for the triage agent when writing MMHotline's periodic system summary
     one_server/                           1-server setup guide (GUIDE.md), systems_repository_template/, and worker/outside_alarm_worker.js
     files_for_your_app/                   what the team's apps take from the stack, into their own repositories
       test_build_and_push_the_app_image.yml  shared CI workflow for building and pushing container images
@@ -602,17 +602,18 @@ the links, the effects of a failure, and the next step. An agent
 instruction or a design argument in the same text makes the person guess
 which sentences are for the person.
 
-**No routine duty; the review runs when a person asks, and MMHotline sends one quiet weekly summary.**
+**No routine duty; the review runs when a person asks, and MMHotline sends a quiet periodic system summary.**
 [`operating_guides/review_the_system.md`](../skills/monkeymaxxing-stack/systems_repository_template/operating_guides/review_the_system.md)
 runs when the person asks, such as "Review my system", or at the team's
-optional monthly check-in. Every Monday at 09:00 in the team's time zone,
-MMHotline (`weekly_report` in `mmhotline_settings.yml`) also sends one quiet
-weekly check-in to opted-in non-voice contact methods (written by the triage
-agent from `weekly_report_task.md` by default, falling back to MMHotline's
+optional monthly check-in. On the team's configured cadence (default every 7
+days, Monday at 09:00 in the team's time zone),
+MMHotline (`system_summary` in `mmhotline_settings.yml`) also sends one quiet
+check-in to opted-in non-voice contact methods (written by the triage
+agent from `system_summary_task.md` by default, falling back to MMHotline's
 facts summary if unavailable; never phone calls). `util01`'s scheduled jobs
 (the weekly restore drill, weekly maintenance, and nightly uploads backup)
 record their outcomes into MMHotline through
-`/usr/local/bin/record_weekly_report_check`, so the summary confirms those
+`/usr/local/bin/record_system_summary_check`, so the summary confirms those
 jobs ran cleanly without requiring any manual check. The on-demand review has four parts since the last review: the
 alerts, the restarts that wait for a person, the restore drill's result,
 and the checklist items and growth triggers that are due. The coding
@@ -680,7 +681,7 @@ AGENTS.md                                 the rules every coding agent reads fir
 initial_setup/                            the ten chapters of the initial setup, done once, kept as the record of how the system was set up
 operating_guides/                         one file per later job: its steps and its verification
 triage_agent_rules.md                     the triage agent's rules
-weekly_report_task.md                     instructions for the triage agent when writing MMHotline's weekly summary
+system_summary_task.md                    instructions for the triage agent when writing MMHotline's periodic system summary
 scheduled_software_review_task.md         task for the optional scheduled software review (off until turned on)
 CLAUDE.md                                 one line: @AGENTS.md
 monkeymaxxing_stack_checklist.yml         every item of the stack: setup_shape, apps.<app>.items, items (setup and later), growth_and_improvement_items, and custom_extensions

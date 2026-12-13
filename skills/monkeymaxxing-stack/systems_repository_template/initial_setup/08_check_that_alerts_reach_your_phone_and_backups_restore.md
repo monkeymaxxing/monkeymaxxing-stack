@@ -313,9 +313,9 @@ You do the rest. It takes about 15 minutes.
 
    Your phone then shows a quiet notification, "MMHotline can reach this
    phone". Nothing to do. Non-voice contact methods such as Pushover also have
-   Weekly report on by default, so you get one quiet Monday summary confirming
-   your weekly jobs ran cleanly (you can turn it off on the Contact methods
-   page).
+   System summaries on by default, so you get a quiet periodic check-in (every
+   Monday by default) confirming your scheduled jobs ran cleanly (you can turn
+   it off on the Contact methods page).
 
    I carry on by myself when your phone is added. You need not tell me.
    ```
@@ -493,7 +493,7 @@ You do the rest. It takes about 15 minutes.
     > Your phone alerts work. The test SOS woke you, and the MMHotline-down alarm reaches your phone too: [MMHotline's link].
     > Only addresses that end in `@example.com` can sign in to MMHotline.
     > Alerts come in three levels: **SOS** wakes the person on call even at night, **Warning** sends a normal notification when something needs attention during the day, and **Info** stays quiet in MMHotline's Alerts & Activity log (`https://ops.example.com/alerts?view=activity`) so routine events do not disturb you.
-    > Every Monday at 09:00, MMHotline also sends one quiet weekly summary to your opted-in contact methods confirming your weekly jobs ran cleanly (customize it in `weekly_report_task.md` or turn it off in MMHotline's settings).
+    > By default every Monday at 09:00 (`every_days: 7`), MMHotline also sends a quiet system summary to your opted-in contact methods confirming your scheduled jobs ran cleanly (customize the cadence in MMHotline's settings or the tone in `system_summary_task.md`).
     > Next, when you want: the triage agent, which looks into each alert before it wakes you, and your status page.
     >
     > Optional before we move on:
@@ -600,7 +600,7 @@ may do alone, makes one key, and types it on the key server.
     proxy lets the agent reach the coding agent's service, OSV.dev, the
     servers, the pages in `software_outside_the_distribution.yml`, and
     `listed_hosts`. The scheduled software review stays off, so the agent
-    wakes only for alerts and the weekly report; a team turns the software
+    wakes only for alerts and the scheduled system summary; a team turns the software
     review on later with
     [Turn on the scheduled software review](../operating_guides/turn_on_the_scheduled_software_review.md).
 

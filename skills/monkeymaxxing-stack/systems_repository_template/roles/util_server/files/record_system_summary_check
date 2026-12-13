@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Managed by MMX from roles/util_server/files/record_weekly_report_check in
+# Managed by MMX from roles/util_server/files/record_system_summary_check in
 # the systems repository. util01's scheduled jobs call this program to record
-# their latest outcome for MMHotline's weekly report.
+# their latest outcome for MMHotline's periodic system summary.
 #
 # Best-effort: never fails the caller when MMHotline is stopped or absent, so
 # a reporting hiccup never turns a passing backup or restore drill into a
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 4 ] || [ "$#" -gt 5 ]; then
-  printf 'usage: record_weekly_report_check CHECK_ID LABEL STATUS SUMMARY [EXPECTED_EVERY_DAYS]\n' >&2
+  printf 'usage: record_system_summary_check CHECK_ID LABEL STATUS SUMMARY [EXPECTED_EVERY_DAYS]\n' >&2
   exit 2
 fi
 
@@ -34,4 +34,4 @@ jq -nc \
     summary:($summary | gsub("[[:cntrl:]]+"; " ") | if length > 290 then .[0:287] + "..." else . end),
     expected_every_days:$expected_every_days
   }' \
-  | sudo -n /usr/local/bin/mmhotline weekly-report record --stdin >/dev/null 2>&1 || true
+  | sudo -n /usr/local/bin/mmhotline system-summary record --stdin >/dev/null 2>&1 || true

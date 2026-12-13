@@ -9,8 +9,8 @@ the change you propose in your report, so that a person makes it.
 ## Triage rules
 
 The triage agent is the team's coding agent, which MMHotline runs on
-`util01` for each alert, for each scheduled weekly report (using
-`weekly_report_task.md`), and for each scheduled software review when the
+`util01` for each alert, for each scheduled system summary (using
+`system_summary_task.md`), and for each scheduled software review when the
 team turned the review on. The triage agent runs as
 `mmhotline-triage-agent`, a Unix user with no sudo. The SSH account
 `triage` has separate permissions, described under
@@ -565,7 +565,7 @@ say so. Then, in this order:
 
 Every run of the triage agent for an alert ends with a report, at least
 at info, so the team sees the agent's work and its cost. A scheduled
-weekly report writes the short check-in that `weekly_report_task.md`
+system summary writes the short check-in that `system_summary_task.md`
 describes, and a scheduled software review sends at most one report, and
 no report when no finding needs a person, as
 `scheduled_software_review_task.md` says. The run's record on MMHotline's
