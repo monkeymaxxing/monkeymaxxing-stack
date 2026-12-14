@@ -355,7 +355,8 @@ their docs or guess their flags. Read the docs of the installed release,
 the version that `stack_software` pins in the systems repository's
 `mmx_project_settings.yml`: `mmx describe-module NAME` for an
 MMX module; each tool's `--help`, and a command's own `--help`, such as
-`mmhotline status-page set-up --help` or `set-up-outside-services --help`;
+`mmhotline status-page set-up --help`, `set-up-outside-services --help`, or
+`set-up-outside-services cloudflare --help` (also `help <command>`);
 and each tool's documentation in its
 repository at that version's tag, such as
 `https://github.com/monkeymaxxing/mmx/tree/v0.1.0/docs`.

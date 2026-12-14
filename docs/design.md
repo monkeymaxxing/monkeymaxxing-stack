@@ -5168,8 +5168,10 @@ agent, `update-this-key-servers-wireguard-peers` and `run-mmx-on-the-servers`.
 | `save-a-key KEY` | Line 1 the key | Saves one key only a person can give: `container_registry_read_only_token` (checked to hold only `read:packages`, to end in 30 days or more or never, and to read the app's image) or an app key from `an_outside_service` (checked at Stripe with `checked_with: stripe`). Refuses any other KEY |
 | `random-secrets` | Nothing | Makes every random vault secret, except the console password |
 
-Every agent-mode command runs as root, commits and pushes the vault when
-it ends, copies each recovery item into the recovery bundle as it makes
+Every agent-mode command runs as root, omits human onboarding preambles,
+dashboard links, and closing prompts, and prints concise structured status
+lines (`✓`, `·`, `!`) that never hold a secret. It commits and pushes the vault
+when it ends, copies each recovery item into the recovery bundle as it makes
 the item, and writes its step into
 `/var/lib/monkeymaxxing-stack/setup_results.json` (0644): each step's
 state, `stopped_with`, and `for_the_coding_agent`, the values that are
@@ -5237,6 +5239,24 @@ input.
 | `set-up-outside-services secrets`, with `--replace KEY` to enter one again | Saves every vault key the playbooks read (`mmx secrets usage`) that the vault lacks and no other command makes: the keys only a website gives, each with its page, at hidden prompts; each app's `secrets_from_vault`, making each one `generated_by_the_setup` and asking for each one from `an_outside_service`; the servers' shared root console password, shown once for the password manager and typed back, saved only as its hash `shared_root_console_password_hash`; and the random keys, made inside MMX or, for the fleet hub's signing secret, as 64 hexadecimal characters handed to `mmx secrets set` on standard input. It skips saved keys, refuses a repository with uncommitted changes other than the vault or with commits not pushed yet, pulls `main`, and ends by committing the vault and pushing it |
 | `set-up-outside-services personal-token staging-access` | Takes staging's Access service token from the password manager at two hidden prompts, on a key server whose token file lacks it, and writes it into the token file |
 | `set-up-outside-services personal-token server-provider --server-listing-path PATH` | Takes the person's server provider token at a hidden prompt, checks it at the provider, only at a provider guide's own API address, named before the prompt, then writes it into the API proxy's file, its only place on the key server, restarts the proxy, and checks a request through it. For a provider whose API signs each request (`key_server_provider_api_authentication: ovhcloud_signed_requests`), it takes each of the credential's values at its own prompt, checks them with a signed listing, writes the API proxy's credential file, restarts that proxy, and checks the listing through it |
+
+**Help and terminal output.** Top-level `--help` (and `-h`, `help`, or no
+arguments) prints a compact grouped command summary of about 25 lines
+(`Account setup`, `Key server and recovery`, `Automation and info`). Per-command
+flags and details live behind `set-up-outside-services <command> --help` (or
+`-h` or `help <command>`). Command output uses section headings and three
+status markers: `✓` for ok or changed, `·` for unchanged, and `!` for warnings
+and needed actions. On an interactive TTY, headings and markers get ANSI
+styling unless `NO_COLOR` is set or `TERM=dumb`; non-TTY streams emit plain
+text with the same markers. On reruns, unchanged items collapse into summary
+lines (`cloudflare` groups unchanged tunnels, R2 buckets, server tokens, and
+login methods; `backblaze` collapses unchanged buckets under `Unchanged
+buckets`). `secrets` groups auto-generated random secrets under one
+`Generated random secrets (saved in vault)` section and closes with a
+multi-line `Summary` listing `Saved now`, `Left for later`, `Made by another
+command`, and any unknown playbook keys. `from-the-coding-agent` omits human
+onboarding preambles, dashboard links, and closing prompts, printing only
+structured action lines and non-secret setting values.
 
 **The recovery bundle stays whole.** Each command copies its items into
 the bundle as it makes them, and the lock refuses to finish while an item
@@ -5616,7 +5636,11 @@ One-time PIN as Access login methods, or `staging01` needs its Access
 service token made or renewed, the command makes `PROJECT: set-up-outside-services sets up Access,
 deleted after the run`, with Access: Organizations, Identity Providers,
 and Groups Write and Access: Service Tokens Write, uses it, and deletes it
-at once. Passkeys (`type: "passkeys"`, `config.login_page_auto_prompt: true`)
+at once. Routine creation and deletion of internal short-lived tokens (both
+the domain token and the Access token) stay silent in normal output; if
+deleting a short-lived token fails, the command prints a `!` warning with the
+token ID and Cloudflare API tokens link so a rerun or manual deletion removes
+it. Passkeys (`type: "passkeys"`, `config.login_page_auto_prompt: true`)
 let returning users sign in with Touch ID, Face ID, or a security key
 without hunting for emailed codes, while One-time PIN stays available as a
 fallback for teammates who do not have a Cloudflare account or passkey yet;

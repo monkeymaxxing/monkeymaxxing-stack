@@ -166,6 +166,16 @@ The contracts below state the required outcomes for changes to the stack.
   is signed in there. The coding agent passes each key the person copies, or keeps in a laptop file the person
   names, straight to the key server's account command, which prints no key and reads none back. The person logs in to
   the key server only for the lock, a hidden prompt or a key server update, each one short command plus one phone code.
+- **Readable key server CLI (`set-up-outside-services`):** Top-level `--help`
+  prints a compact grouped command summary (~25 lines), with per-command flags
+  and details behind `<command> --help` and `help <command>`. Command output
+  uses section headings and `✓`/`·`/`!` markers, adds ANSI styling on
+  interactive TTYs unless `NO_COLOR` is set or `TERM=dumb`, suppresses routine
+  internal short-lived token creation and deletion chatter (still warning with
+  `!` if deletion fails), collapses unchanged items on `cloudflare` and
+  `backblaze` reruns, groups auto-generated random secrets with a multi-line
+  closing summary in `secrets`, and omits human onboarding preambles, links,
+  and closing prompts under `from-the-coding-agent`.
 - **The team's main copy is on `util01`:** a root-owned bare repository that refuses force pushes and branch
   deletions. Only keys in `root_ssh_public_keys` can push to it. MMHotline and `util01` trust every commit on it
   (`systems_repository_commits.trusted_commits: every_commit_on_origin`); nothing is signed. MMHotline pushes the triage agent's

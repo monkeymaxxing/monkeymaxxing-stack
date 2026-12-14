@@ -47,7 +47,8 @@ make the buckets and keys through the key server's commands, and lock the key se
   | `save-a-key KEY` | Line 1: the key | Checks and saves one key a person must give: `container_registry_read_only_token`, or an app key from `an_outside_service`, such as `shop_STRIPE_API_KEY` |
   | `random-secrets` | Nothing | Makes every random secret of the vault |
 
-  Each command prints plain lines that never hold a secret, commits and
+  Each command omits human onboarding preambles and links, prints concise
+  structured status lines (`✓`, `·`, `!`) that never hold a secret, commits and
   pushes the vault, and writes its step into the results file. Exit 0
   means done, and exit 1 means stopped, with the reason on the last line.
   The command takes no path or setting from you, and prints no key, so
