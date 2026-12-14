@@ -80,7 +80,8 @@ The contracts below state the required outcomes for changes to the stack.
   phone calls) confirming that scheduled jobs such as the restore drill and
   weekly maintenance ran cleanly, linking directly to any 1-click
   recommendations, and listing anything else waiting on a person. Pinned
-  coding-agent harnesses (`codex` under `vars.stack_software.codex`) update
+  coding-agent harnesses (`codex`, `gemini`, and `grok` under
+  `vars.stack_software.<agent>`) update
   automatically on a weekly 72-hour-cooldown cadence through the dedicated
   `playbooks/update_coding_agent.yml` playbook with a real sandboxed binary
   smoke check and automatic rollback on failure (while core fleet tools stay on

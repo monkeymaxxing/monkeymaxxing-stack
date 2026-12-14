@@ -572,18 +572,18 @@ vars:
   # logs in as the triage user.
   triage_ssh_public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPsX9pp+bDzWfdnB2oQs5Hfkdg86mfoXg/fTLpSaAVrE util01, the triage agent
 
-  # The coding agent that the triage agent runs on util01: claude_code or
-  # codex; by default the vendor of the coding agent the team works with on
-  # the laptop. Reason for the default: the team already has an account
-  # with that vendor and trusts that agent. A team that wants the
-  # other one sets it here, has the person save the matching credential
-  # with set-up-outside-services secrets --replace
-  # mmhotline_triage_agent_credential, and runs every_server.
+  # The coding agent that the triage agent runs on util01: claude_code,
+  # codex, gemini (Google's Antigravity CLI, agy), or grok; by default the
+  # vendor of the coding agent the team works with on the laptop. Reason for
+  # the default: the team already has an account with that vendor and trusts
+  # that agent. A team that wants another one sets it here, has the person
+  # save the matching credential with set-up-outside-services secrets
+  # --replace mmhotline_triage_agent_credential, and runs every_server.
   # mmhotline_settings.yml reads it for triage_agent.coding_agent, and
   # set-up-outside-services secrets reads it to ask for the right credential.
-  # The util_server role installs Codex on util01 only when the value is
-  # codex, at the version pinned in stack_software.codex. Claude Code is
-  # installed either way. Reason: one setting decides both what MMHotline
+  # The util_server role installs Codex, Gemini (agy), or Grok on util01 only
+  # when selected, at the version pinned in stack_software.<agent>. Claude Code
+  # is installed either way. Reason: one setting decides both what MMHotline
   # runs and what util01 installs, so the two cannot disagree.
   triage_agent_coding_agent: claude_code
 
@@ -916,3 +916,21 @@ vars:
       version: "0.171.0"
       download_url: https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-x86_64-unknown-linux-musl.tar.gz
       sha256: "8391d67757496bfd14893eca6cbf0c96994bf2627566ff1f018f70600c9ef6b3"
+    # The triage agent's coding agent when triage_agent_coding_agent is
+    # gemini (Google's Antigravity CLI, agy); util01 downloads nothing for
+    # Gemini otherwise. MMHotline's weekly automatic coding-agent updater moves
+    # this pin from Google's Linux manifest (verified against its SHA-512) and
+    # rolls back automatically if the sandbox smoke check fails.
+    gemini:
+      version: "1.5.30"
+      download_url: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.30-6546581994995712/linux-x64/cli_linux_x64.tar.gz
+      sha256: "716f4af3c71492cb6b42a71bce39cce7f861c301f6919ba5348c295adb036060"
+    # The triage agent's coding agent when triage_agent_coding_agent is grok
+    # (xAI's Grok Build CLI); util01 downloads nothing for Grok otherwise.
+    # MMHotline's weekly automatic coding-agent updater moves this pin from
+    # https://x.ai/cli/stable and rolls back automatically if the sandbox
+    # smoke check fails.
+    grok:
+      version: "1.0.112"
+      download_url: https://x.ai/cli/grok-1.0.112-linux-x86_64.zst
+      sha256: "ede13c7b31361b31a1151747810c4df2d3e577d55de46464863ca03c4f8df521"

@@ -155,34 +155,33 @@ Then commit, push and run `every_server` on `util01`, as
    **Check:** the run passes. For an MMX pin, see
    [A new MMX pin takes effect from the next run](#a-new-mmx-pin-takes-effect-from-the-next-run).
 
-### Moving Codex to a newer release
+### Moving Codex, Gemini, or Grok to a newer release
 
-The team's coding agent moves `stack_software.codex` whenever the team
-wants a newer model for the triage agent, without waiting for a Stack
-release. Reason: Codex and its models change every week, and an older
-Codex runs a new model with fallback settings.
+When `triage_agent.auto_update_coding_agent` is turned on in
+`mmhotline_settings.yml`, MMHotline updates `stack_software.codex`,
+`stack_software.gemini`, or `stack_software.grok` automatically on its weekly
+schedule (or right away with `sudo mmhotline triage-agent run-auto-update` on
+`util01`). The team's coding agent can also move the pin by hand whenever the
+team wants a newer release sooner, without waiting for a Stack release.
 
-1. **Read Codex's release notes** for every release between the pin and the
-   new version (`https://github.com/openai/codex/releases`), as MMHotline's
+1. **Read the release notes** between the pin and the new version, as
+   MMHotline's
    [Moving to a newer coding agent version](https://github.com/monkeymaxxing/mmhotline/blob/main/docs/how-to/set-up-the-triage-agent.md#moving-to-a-newer-coding-agent-version)
-   says: a removed or renamed `codex exec` or `exec resume` option, a
-   change to the `--json` events, or a new address Codex connects to. Tell
-   the person what you found before you change the pin. Settings files need
-   no check: MMHotline clears the triage agent's home before each run,
-   keeping only its SSH key, Git settings, and session files, so a new
-   settings location cannot carry over between runs.
-   **Check:** the new version is at least the oldest Codex version
-   MMHotline supports (0.166.0).
-2. **Change the pin.** Set `version`, `download_url` (the release's
-   `codex-package-x86_64-unknown-linux-musl.tar.gz`), and `sha256`, which
-   the release page shows beside the file's name. Commit, push, and run
-   `every_server` on `util01`.
-   **Check:** the run passes, and one run of Codex on `util01` succeeds:
-   `sudo mmhotline triage-agent check-sign-in` with a subscription, an
-   access token, or a ChatGPT sign-in, or
-   `sudo mmhotline triage-agent run-software-review` with an API key. Its
-   first lines have no "Model metadata for MODEL not found". When it
-   fails, move the pin back.
+   says: a removed or renamed CLI option, a change to the JSON event stream,
+   or a new host the agent connects to. Tell the person what you found before
+   you change the pin. Settings files need no check: MMHotline clears the
+   triage agent's home before each run, keeping only its SSH key, Git
+   settings, and session files, so a new settings location cannot carry over
+   between runs.
+   **Check:** the new version is at least the oldest version MMHotline
+   supports (`codex` 0.166.0, `gemini` / `agy` 1.5.30, or `grok` 1.0.112).
+2. **Change the pin.** Set `version`, `download_url`, and `sha256` under
+   `vars.stack_software.<agent>` in `mmx_project_settings.yml`. Commit, push,
+   and run `playbooks/update_coding_agent.yml` (or `every_server`) on `util01`.
+   **Check:** the run passes, and a real sandboxed run on `util01` succeeds
+   (`sudo mmhotline triage-agent check-sign-in` for non-API-key Codex setups,
+   or `sudo mmhotline triage-agent run-software-review` for API-key setups).
+   When it fails, move the pin back.
 
 ## If something is different
 

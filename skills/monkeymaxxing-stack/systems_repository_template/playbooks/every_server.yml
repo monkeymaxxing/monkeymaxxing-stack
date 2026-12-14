@@ -875,6 +875,8 @@ fleet_stages:
           systems_repository: "{{ .vars.systems_repository }}"
           triage_agent_coding_agent: "{{ .vars.triage_agent_coding_agent }}"
           codex_release: "{{ .vars.stack_software.codex }}"
+          gemini_release: "{{ .vars.stack_software.gemini }}"
+          grok_release: "{{ .vars.stack_software.grok }}"
           stack_software: "{{ .vars.stack_software }}"
           mmx_release: "{{ .vars.stack_software.mmx }}"
           mmwatchdog_release: "{{ .vars.stack_software.mmwatchdog }}"

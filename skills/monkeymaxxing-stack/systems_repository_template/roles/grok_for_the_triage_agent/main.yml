@@ -1,0 +1,51 @@
+# Grok (xAI Grok Build CLI), when triage_agent_coding_agent is grok: the
+# release pinned in stack_software.grok, checked against its SHA-256 and
+# decompressed from zstd by MMX's download module. Two callers run these exact
+# steps: roles/util_server during every_server, and
+# playbooks/update_coding_agent.yml during MMHotline's automatic coding-agent
+# updates and rollbacks, so the two never disagree and an automatic update
+# never applies unrelated changes or restarts MMHotline.
+#
+# MMHotline looks for grok in /usr/local/bin, so the link there points to the
+# pinned release binary under /usr/local/lib/grok/releases/<version>/grok, and
+# earlier versions are deleted after the link moves. With any other coding
+# agent, util01 downloads and installs nothing for Grok.
+inputs:
+  triage_agent_coding_agent:                # vars.triage_agent_coding_agent: claude_code, codex, gemini, or grok
+    type: string
+    required: true
+  grok_release:                             # stack_software.grok: version, download_url, and sha256
+    type: mapping
+    required: true
+node_tasks:
+  - when: {equals: ["{{ .inputs.triage_agent_coding_agent }}", grok]}
+    task_block:
+      id: install_grok_for_the_triage_agent
+      changes:
+        - id: create_the_grok_release_directory
+          directory:
+            path: "/usr/local/lib/grok/releases/{{ .inputs.grok_release.version }}"
+            create_missing_parent_directories: true
+            owner: root
+            group: root
+            permissions_mode: "0755"
+        - id: download_the_grok_release
+          download:
+            url: "{{ .inputs.grok_release.download_url }}"
+            sha256: "{{ .inputs.grok_release.sha256 }}"
+            decompress: zstd
+            path: "/usr/local/lib/grok/releases/{{ .inputs.grok_release.version }}/grok"
+            owner: root
+            group: root
+            permissions_mode: "0755"
+        - id: use_the_grok_release_program
+          symlink:
+            path: /usr/local/bin/grok
+            target: "/usr/local/lib/grok/releases/{{ .inputs.grok_release.version }}/grok"
+        - id: delete_the_earlier_grok_releases
+          directory:
+            path: /usr/local/lib/grok/releases
+            owner: root
+            group: root
+            permissions_mode: "0755"
+            delete_everything_inside_except: ["{{ .inputs.grok_release.version }}"]

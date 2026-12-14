@@ -545,16 +545,27 @@ may do alone, makes one key, and types it on the key server.
 
     Copy the `triage_agent` section back from the Stack template's
     `mmhotline_settings.yml`, from the comment line
-    `# The triage agent: Claude Code or Codex` through the
-    `most_runs_in_24_hours` line at the end of the section. Keep `credential_type: api_key` unless the person
-    asks for another kind. With `triage_agent_coding_agent: codex`, set
-    `model` to one that `codex debug models` lists on `util01`.
-    In `software_outside_the_distribution.yml`, delete the entry of the
-    coding agent the triage agent does not use: `codex` with `claude_code`,
-    or `claude_code` with `codex`. Reason: MMHotline lets the triage agent
-    reach each entry's pages, and the scheduled software review checks each
-    entry, so an unused entry widens the agent's internet access for
-    nothing. Check with `mmx validate`, then publish the change.
+    `# The triage agent: Claude Code, Codex, Gemini (Antigravity CLI, agy), or`
+    through the `auto_update_coding_agent` block at the end of the section.
+    Keep `credential_type: api_key` unless the person asks for another kind.
+    Gemini and Grok accept only `api_key`; if the person asks to use a
+    personal Google or xAI subscription, explain that the server triage agent
+    needs a company API key.
+    Pick `model` for the chosen coding agent:
+    - `claude_code`: `opus`
+    - `codex`: a model `codex debug models` lists on `util01`
+    - `gemini`: a model `agy models` lists on `util01` (such as
+      `gemini-3.1-pro`; pick one that supports `--effort`). MMHotline tests
+      `model` and `reasoning_effort` in a real sandboxed run during step 15
+      before saving the settings, so an unsupported model or effort fails
+      right away during setup rather than during an alert.
+    - `grok`: a model `grok models` lists on `util01` (such as `grok-4.6`)
+    In `software_outside_the_distribution.yml`, delete the entries of the
+    coding agents the triage agent does not use (keep only the active one out
+    of `claude_code`, `codex`, `gemini`, and `grok`). Reason: MMHotline lets
+    the triage agent reach each entry's pages, and the scheduled software
+    review checks each entry, so unused entries widen the agent's internet
+    access for nothing. Check with `mmx validate`, then publish the change.
 
     **Ask the person:**
 
@@ -578,11 +589,23 @@ may do alone, makes one key, and types it on the key server.
     I carry on by myself once the key is saved. You need not tell me.
     ```
 
-    For Codex, the page is `https://platform.openai.com/api-keys`. The
-    command explains the other kinds of credential itself. When the person
-    picks one, its last line names the setting to write, such as
-    `credential_type: subscription_token`; ask the person to paste that
-    line in the chat. The line holds no secret.
+    Adapt the URL and note in the screen above for the chosen coding agent:
+    - **Codex:** `https://platform.openai.com/api-keys`. The command explains
+      the other kinds of credential itself.
+    - **Gemini (Antigravity CLI, `agy`):** `https://aistudio.google.com/app/api-keys`.
+      Tell the person to click **Set up billing** next to the new key; the key
+      works on the free tier too, but free-tier use can be logged for Google's
+      training data and hits rate limits during an incident. `ssh key01-secrets`
+      goes straight to the API-key prompt with no credential-type menu.
+    - **Grok:** `https://console.x.ai` (API Keys, Create API key). Tell the
+      person to add API credits and check in xAI Console Billing and Data
+      Sharing settings that data sharing is turned off so server logs stay out
+      of xAI's training data. `ssh key01-secrets` goes straight to the API-key
+      prompt with no credential-type menu.
+    When the person picks a non-default credential type (Claude Code or Codex),
+    the command's last line names the setting to write, such as
+    `credential_type: subscription_token`; ask the person to paste that line in
+    the chat. The line holds no secret.
 
     Wait on `secrets usage` every 10 seconds, for at most an hour, until
     `mmhotline_triage_agent_credential` shows as defined, as a background

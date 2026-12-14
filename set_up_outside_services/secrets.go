@@ -68,6 +68,10 @@ const triageSubscriptionTokenWhere = "your own terminal, on a computer where Cla
 
 const triageOpenAIAPIKeyWhere = "https://platform.openai.com/api-keys, Create new secret key."
 
+const triageGeminiAPIKeyWhere = "https://aistudio.google.com/app/api-keys, Create API key, then click Set up billing next to the key. The key works on the free tier too, but free-tier use can be logged for Google's training data and hits rate limits during an incident."
+
+const triageGrokAPIKeyWhere = "https://console.x.ai, API Keys, Create API key. Add API credits and check in xAI Console Billing and Data Sharing settings that data sharing is turned off so your server logs stay out of xAI's training data."
+
 const triageCodexAccessTokenWhere = "your ChatGPT Business or Enterprise workspace, on its Access tokens page: create a Codex access token and pick its end date, up to 90 days away. Choose the longest end date the workspace allows."
 
 // triageChatGPTSignInLimit is MMHotline's limit on the auth.json text
@@ -78,29 +82,36 @@ const triageChatGPTSignInLimit = 64 * 1024
 // triageChoice is what the person chose for the triage credential, which
 // the closing message turns into settings for the coding agent.
 type triageChoice struct {
-	credentialType string
-	expiresOn      string
+	askedCodingAgent string
+	credentialType   string
+	expiresOn        string
 }
 
 // askTriageCodingAgent finds out which coding agent runs the triage agent:
 // from triage_agent_coding_agent in mmx_project_settings.yml when it says,
-// otherwise by asking.
-func (e *environment) askTriageCodingAgent(settings systemSettings) (string, error) {
-	if known := settings.Vars.TriageAgentCodingAgent; known == "claude_code" || known == "codex" {
-		return known, nil
+// otherwise by asking. The boolean reports whether the answer came from the
+// prompt rather than mmx_project_settings.yml.
+func (e *environment) askTriageCodingAgent(settings systemSettings) (string, bool, error) {
+	switch settings.Vars.TriageAgentCodingAgent {
+	case "claude_code", "codex", "gemini", "grok":
+		return settings.Vars.TriageAgentCodingAgent, false, nil
 	}
 	for {
-		answer, err := e.confirm("  triage_agent_coding_agent in mmx_project_settings.yml does not say which coding agent the triage agent uses. Type claude_code or codex, or press Enter for claude_code: ")
+		answer, err := e.confirm("  triage_agent_coding_agent in mmx_project_settings.yml does not say which coding agent the triage agent uses. Type claude_code, codex, gemini, or grok, or press Enter for claude_code: ")
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		switch strings.ToLower(strings.TrimSpace(answer)) {
 		case "", "claude_code", "claude", "claude code":
-			return "claude_code", nil
+			return "claude_code", true, nil
 		case "codex":
-			return "codex", nil
+			return "codex", true, nil
+		case "gemini", "agy", "antigravity":
+			return "gemini", true, nil
+		case "grok", "xai":
+			return "grok", true, nil
 		}
-		e.say("  Type claude_code or codex.")
+		e.say("  Type claude_code, codex, gemini, or grok.")
 	}
 }
 
@@ -113,6 +124,10 @@ func triageWhere(codingAgent, credentialType, apiKeyWhere string) string {
 		return triageCodexAccessTokenWhere
 	case codingAgent == "codex":
 		return triageOpenAIAPIKeyWhere
+	case codingAgent == "gemini":
+		return triageGeminiAPIKeyWhere
+	case codingAgent == "grok":
+		return triageGrokAPIKeyWhere
 	}
 	return apiKeyWhere
 }
@@ -191,6 +206,14 @@ func (e *environment) readChatGPTSignIn() (string, error) {
 // company account, so it keeps working when a person leaves, and it has no
 // renewal.
 func (e *environment) askTriageCredentialType(codingAgent string) (string, error) {
+	if codingAgent == "gemini" {
+		e.say("  Gemini (Antigravity CLI, agy) uses a Gemini API key. It belongs to your company's Google project, keeps working when a person leaves, and has no renewal.")
+		return "api_key", nil
+	}
+	if codingAgent == "grok" {
+		e.say("  Grok uses an xAI API key. It belongs to your company's account at xAI, keeps working when a person leaves, and has no renewal.")
+		return "api_key", nil
+	}
 	if codingAgent == "codex" {
 		e.say("  Codex accepts three kinds of credential:")
 		e.say("  - An OpenAI API key. Recommended. It belongs to your company's account at OpenAI, keeps working when a person leaves, never expires, and has its own usage limits, so the triage agent still runs at 3 a.m. after a busy day.")
@@ -435,9 +458,12 @@ func (e *environment) saveSecrets(replace string) error {
 			var choice triageChoice
 			isTriage := item.Key == triageCredentialKey
 			if isTriage {
-				codingAgent, askErr := e.askTriageCodingAgent(settings)
+				codingAgent, askedAgent, askErr := e.askTriageCodingAgent(settings)
 				if askErr != nil {
 					return askErr
+				}
+				if askedAgent {
+					choice.askedCodingAgent = codingAgent
 				}
 				if choice.credentialType, askErr = e.askTriageCredentialType(codingAgent); askErr != nil {
 					return askErr
@@ -589,6 +615,9 @@ func (e *environment) saveSecrets(replace string) error {
 	}
 	for _, choice := range triageChoices {
 		e.say("")
+		if choice.askedCodingAgent != "" {
+			e.sayWarn("", "Tell your coding agent to set triage_agent_coding_agent: %s in mmx_project_settings.yml and keep only that agent's entry in software_outside_the_distribution.yml.", choice.askedCodingAgent)
+		}
 		if choice.expiresOn != "" {
 			e.sayWarn("", "Tell your coding agent to set credential_type: %s and credential_expires_on: %q under triage_agent in mmhotline_settings.yml. Neither setting is a secret, so your coding agent writes them.", choice.credentialType, choice.expiresOn)
 			continue

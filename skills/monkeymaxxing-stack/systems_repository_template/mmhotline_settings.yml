@@ -258,14 +258,15 @@ sending_services:
 systems_repository_commits:
   trusted_commits: every_commit_on_origin
 
-# The triage agent: Claude Code or Codex, as triage_agent_coding_agent in
-# mmx_project_settings.yml says. roles/util_server installs Claude Code
-# always, and Codex only when triage_agent_coding_agent is codex. Change
-# the coding agent there, never here, so util01 installs the agent that
-# MMHotline runs.
+# The triage agent: Claude Code, Codex, Gemini (Antigravity CLI, agy), or
+# Grok, as triage_agent_coding_agent in mmx_project_settings.yml says.
+# roles/util_server installs Claude Code always, and installs Codex, Gemini,
+# or Grok only when triage_agent_coding_agent names it. Change the coding
+# agent there, never here, so util01 installs the agent that MMHotline runs.
 # credential_type: api_key is an API key (Anthropic's for claude_code,
-# OpenAI's for codex), which belongs to the company's account, never
-# expires, and has its own usage limits. Recommended for both.
+# OpenAI's for codex, Google AI Studio's for gemini, xAI's for grok), which
+# belongs to the company's account, never expires, and has its own usage
+# limits. Recommended for every agent.
 # For claude_code, subscription_token is the token of claude setup-token:
 # billed to one person's Claude plan, valid one year, and dead when that
 # person leaves. For codex, access_token is a Codex access token from a
@@ -276,8 +277,10 @@ systems_repository_commits:
 # util01's run tests
 # a new setup with one prompt in the agent's sandbox before MMHotline saves
 # the new triage agent setup. model: the newest of the provider's most
-# capable family that answers within minutes; opus for Claude Code, and for
-# Codex one that `codex debug models` lists on util01.
+# capable family that answers within minutes; opus for Claude Code, for
+# Codex one that `codex debug models` lists on util01, for Gemini one that
+# `agy models` lists on util01 (such as gemini-3.1-pro), and for Grok one
+# that `grok models` lists on util01 (such as grok-4.6).
 #
 # The agent reaches the internet only through MMHotline's logging proxy: the
 # coding agent's service, OSV.dev, the servers, the pages listed in
@@ -368,15 +371,17 @@ triage_agent:
   # person's hand-over, and a playbook review are not counted
   # (operating_guides/change_the_triage_agent_run_limit.md).
   most_runs_in_24_hours: 50
-  # Automatic weekly updates for pinned coding-agent harnesses (Codex in
-  # vars.stack_software.codex; Claude Code already auto-updates through apt, so
-  # this setting is a harmless no-op when coding_agent is claude_code).
+  # Automatic weekly updates for pinned coding-agent harnesses (Codex, Gemini,
+  # and Grok in vars.stack_software.<agent>; Claude Code already auto-updates
+  # through apt, so this setting is a harmless no-op when coding_agent is
+  # claude_code).
   # MMHotline waits min_release_age_hours (default 72) after upstream release,
   # skips drafts, prereleases, and major-version jumps, verifies the release
-  # archive SHA-256 directly, deploys only playbooks/update_coding_agent.yml,
-  # runs a real sandboxed binary smoke check, and automatically rolls back with
-  # a warn alert if anything fails. Core fleet tools (mmx, mmhotline,
-  # mmwatchdog, doubleshell, litestream, rclone) stay on 1-click proposals.
+  # integrity directly and pins its SHA-256, deploys only
+  # playbooks/update_coding_agent.yml, runs a real sandboxed binary smoke
+  # check, and automatically rolls back with a warn alert if anything fails.
+  # Core fleet tools (mmx, mmhotline, mmwatchdog, doubleshell, litestream,
+  # rclone) stay on 1-click proposals.
   # Leave auto_update_coding_agent out to turn automatic updates off.
   auto_update_coding_agent:
     every_days: 7

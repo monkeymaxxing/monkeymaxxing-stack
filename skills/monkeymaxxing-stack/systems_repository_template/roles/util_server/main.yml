@@ -94,10 +94,16 @@ inputs:
   systems_repository:                       # main_copy_path_on_util01
     type: mapping
     required: true
-  triage_agent_coding_agent:                # vars.triage_agent_coding_agent: claude_code or codex
+  triage_agent_coding_agent:                # vars.triage_agent_coding_agent: claude_code, codex, gemini, or grok
     type: string
     required: true
   codex_release:                            # stack_software.codex: version, download_url, and sha256
+    type: mapping
+    required: true
+  gemini_release:                           # stack_software.gemini: version, download_url, and sha256
+    type: mapping
+    required: true
+  grok_release:                             # stack_software.grok: version, download_url, and sha256
     type: mapping
     required: true
   # The stack_releases checks (mmwatchdog_checks/util_server.yml)
@@ -374,6 +380,25 @@ node_tasks:
     inputs:
       triage_agent_coding_agent: "{{ .inputs.triage_agent_coding_agent }}"
       codex_release: "{{ .inputs.codex_release }}"
+
+  # Gemini (Antigravity CLI, agy), when triage_agent_coding_agent is gemini:
+  # shared with playbooks/update_coding_agent.yml via
+  # roles/gemini_for_the_triage_agent so every_server and automatic updates
+  # never disagree.
+  - when: {equals: ["{{ .inputs.triage_agent_coding_agent }}", gemini]}
+    role: gemini_for_the_triage_agent
+    inputs:
+      triage_agent_coding_agent: "{{ .inputs.triage_agent_coding_agent }}"
+      gemini_release: "{{ .inputs.gemini_release }}"
+
+  # Grok, when triage_agent_coding_agent is grok: shared with
+  # playbooks/update_coding_agent.yml via roles/grok_for_the_triage_agent so
+  # every_server and automatic updates never disagree.
+  - when: {equals: ["{{ .inputs.triage_agent_coding_agent }}", grok]}
+    role: grok_for_the_triage_agent
+    inputs:
+      triage_agent_coding_agent: "{{ .inputs.triage_agent_coding_agent }}"
+      grok_release: "{{ .inputs.grok_release }}"
 
   # The scheduled jobs below run only a commit that MMHotline trusts
   # (files/find_the_trusted_commit_of_the_systems_repository). The mmhotline

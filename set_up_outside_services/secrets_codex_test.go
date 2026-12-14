@@ -118,17 +118,62 @@ func TestSecretsChatGPTSignInSavesTheFileUnchangedAndChecksIt(t *testing.T) {
 
 func TestSecretsAsksWhichCodingAgentWhenTheSettingsDoNotSay(t *testing.T) {
 	t.Parallel()
-	h := newHarness(t, false, false)
-	h.setTriageAgentCodingAgent(t, "")
-	h.commitAll("Remove the coding agent setting")
-	h.vault.referenced = []string{"mmhotline_triage_agent_credential"}
-	h.secretsRepository()
-	h.answerSecrets([]string{"openai-key-value"}, []string{"codex", "key"})
-	if err := runSecrets(h.e, nil); err != nil {
-		t.Fatal(err)
+	for _, test := range []struct {
+		answer, wantText, wantURL string
+		visible                   []string
+	}{
+		{"codex", "Codex accepts three kinds", "platform.openai.com/api-keys", []string{"codex", "key"}},
+		{"gemini", "Gemini (Antigravity CLI, agy) uses a Gemini API key", "aistudio.google.com/app/api-keys", []string{"gemini"}},
+		{"grok", "Grok uses an xAI API key", "console.x.ai", []string{"grok"}},
+	} {
+		h := newHarness(t, false, false)
+		h.setTriageAgentCodingAgent(t, "")
+		h.commitAll("Remove the coding agent setting")
+		h.vault.referenced = []string{"mmhotline_triage_agent_credential"}
+		h.secretsRepository()
+		h.answerSecrets([]string{"api-key-value"}, test.visible)
+		if err := runSecrets(h.e, nil); err != nil {
+			t.Fatalf("%s: %v", test.answer, err)
+		}
+		out := h.out.String()
+		if !strings.Contains(out, test.wantText) || !strings.Contains(out, test.wantURL) ||
+			!strings.Contains(out, "triage_agent_coding_agent: "+test.answer+" in mmx_project_settings.yml") {
+			t.Errorf("%s: output lacks %q, %q, or triage_agent_coding_agent instruction:\n%s", test.answer, test.wantText, test.wantURL, out)
+		}
+		h.requireNoSecretInOutput()
 	}
-	if out := h.out.String(); !strings.Contains(out, "Codex accepts three kinds") || !strings.Contains(out, "platform.openai.com/api-keys") {
-		t.Errorf("the Codex menu did not follow the answer:\n%s", out)
+}
+
+func TestSecretsGeminiAndGrokUseAPIKeyWithoutCredentialMenu(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		agent, wantURL, wantGuidance string
+	}{
+		{"gemini", "https://aistudio.google.com/app/api-keys", "Set up billing"},
+		{"grok", "https://console.x.ai", "Data Sharing settings"},
+	} {
+		h := newHarness(t, false, false)
+		h.setTriageAgentCodingAgent(t, test.agent)
+		h.commitAll("Use " + test.agent)
+		h.vault.referenced = []string{"mmhotline_triage_agent_credential"}
+		h.secretsRepository()
+		h.answerSecrets([]string{"secret-api-key-value"}, nil)
+		if err := runSecrets(h.e, nil); err != nil {
+			t.Fatalf("%s: %v\n%s", test.agent, err, h.out)
+		}
+		out := h.out.String()
+		for _, want := range []string{test.wantURL, test.wantGuidance, "credential_type: api_key"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: output lacks %q:\n%s", test.agent, want, out)
+			}
+		}
+		if strings.Contains(out, "credential_expires_on") {
+			t.Errorf("%s: output names an end date:\n%s", test.agent, out)
+		}
+		if h.vault.values["mmhotline_triage_agent_credential"] != "secret-api-key-value" {
+			t.Errorf("%s: unexpected saved value %q", test.agent, h.vault.values["mmhotline_triage_agent_credential"])
+		}
+		h.requireNoSecretInOutput()
 	}
 }
 

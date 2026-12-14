@@ -612,8 +612,9 @@ MMHotline (`system_summary` in `mmhotline_settings.yml`) also prepares verified
 updates for core fleet tools, removing unused `software_outside_the_distribution.yml`
 entries, and allowlisted maintenance playbooks, all validated deterministically
 by MMHotline and requiring an administrator's **Approve & Apply** or **Dismiss**
-click), keeps pinned coding-agent harnesses (`codex` under `vars.stack_software.codex`)
-updated automatically on a weekly 72-hour-cooldown schedule via the dedicated
+click), keeps pinned coding-agent harnesses (`codex`, `gemini`, and `grok`
+under `vars.stack_software.<agent>`) updated automatically on a weekly
+72-hour-cooldown schedule via the dedicated
 `playbooks/update_coding_agent.yml` playbook with a real sandboxed binary smoke
 check and automatic rollback on failure (`triage_agent.auto_update_coding_agent`;
 `claude_code` already auto-updates through apt), and sends one quiet check-in to
@@ -2355,6 +2356,8 @@ vars:
     litestream: {version: "0.5.18", download_url: "...", sha256: "..."}
     rclone: {version: "1.75.2", download_url: "...", sha256: "..."}
     codex: {version: "0.171.0", download_url: "...", sha256: "..."}
+    gemini: {version: "1.5.30", download_url: "...", sha256: "..."}
+    grok: {version: "1.0.112", download_url: "...", sha256: "..."}
 ```
 
 The apps live in `mmx_project_settings.yml`, under `vars.apps`, for two
@@ -3548,7 +3551,9 @@ Debian only.
 | `cloudflared` | Cloudflare's apt repository | Not in Debian |
 | MMX, MMWatchdog, MMHotline, Litestream (MMHotline's backup), rclone (the uploads' copy), and the key server's `set-up-outside-services` | the programs' release downloads, pinned by version and SHA-256 in `stack_software` | Not in Debian 13; Debian 13's rclone is 1.60, which can't sign in with today's bucket-restricted B2 keys ([Uploaded files](#uploaded-files)) |
 | Claude Code, the triage agent's coding agent | Anthropic's apt repository, its stable channel | Not in Debian. Not pinned, for two reasons. Claude Code releases several times a week, so a pin would always be out of date. And Claude Code is only the triage agent's harness, the program that runs the agent's sessions and tools, unlike the programs that run the system. The stable channel serves a version about a week old and skips releases with major regressions |
-| Codex, the triage agent's coding agent when the team chooses it | Codex's release package from GitHub, pinned by version and SHA-256 in `stack_software.codex` | Not in Debian, and Codex has no apt repository, so a pin is the only way to know what `util01` runs. The pin is the team's own: its coding agent moves it when the team wants a newer model, at or above the oldest version MMHotline supports, after reading Codex's release notes for a changed command-line option, `--json` event, or service address (reason: Codex and its models move every week, and a team must not wait for a Stack release for a model; MMHotline clears the triage agent's home before each run, so a newer agent's settings files need no check) |
+| Codex, the triage agent's coding agent when the team chooses it | Codex's release package from GitHub, pinned by version and SHA-256 in `stack_software.codex` | Not in Debian, and Codex has no apt repository, so a pin is the only way to know what `util01` runs. MMHotline can keep the pin updated automatically (`auto_update_coding_agent`) with a 72-hour cooldown, sandboxed smoke check, and automatic rollback |
+| Gemini (Antigravity CLI, `agy`), the triage agent's coding agent when the team chooses it | Google's Antigravity CLI Linux x86-64 tarball, pinned by version and SHA-256 in `stack_software.gemini` | Standalone native binary with no Node.js runtime on `util01` and no apt repository. MMHotline can keep the pin updated automatically (`auto_update_coding_agent`) from the Antigravity release manifest (`sha512`-verified) with a 72-hour cooldown, sandboxed smoke check, and automatic rollback |
+| Grok, the triage agent's coding agent when the team chooses it | xAI's standalone Linux x86-64 `.zst` binary, pinned by version and SHA-256 in `stack_software.grok` | Standalone native binary with no apt repository. MMHotline can keep the pin updated automatically (`auto_update_coding_agent`) from `x.ai/cli/stable` (`x-goog-hash` MD5 verified on download, SHA-256 pinned in `mmx_project_settings.yml`) with a 72-hour cooldown, sandboxed smoke check, and automatic rollback |
 
 [Debian's security tracker](https://security-tracker.debian.org/tracker/source-package/pgbouncer)
 records which PgBouncer fixes Debian has supplied, rather than relying on
@@ -3619,27 +3624,26 @@ repositories, and `stack_release_fixes_an_exploited_flaw` for the
 programs the Stack pins
 ([Stack releases that fix an exploited flaw](#stack-releases-that-fix-an-exploited-flaw)).
 
-- **The triage agent is Claude Code or Codex, by default the same kind as
-  the person's own coding agent.** `triage_agent_coding_agent` in
-  `mmx_project_settings.yml` holds the choice, `claude_code` or `codex`; the
-  coding agent that runs the setup sets it to its own kind without a
-  question (one question fewer, and the team already has
-  that vendor's account). `mmhotline_settings.yml` reads it for
-  `triage_agent.coding_agent`, `util_server` installs Codex only when it is
-  `codex`, and `set-up-outside-services secrets` reads it to ask for the
-  matching credential. Reason: the team uses the coding agent it already
-  trusts, and one setting decides both what MMHotline runs and what
-  `util01` installs, so the two cannot disagree. Codex goes where
-  MMHotline looks for it: the release package unpacks to
-  `/usr/local/lib/codex/releases/<version>`, with `codex`,
-  `codex-code-mode-host`, and `rg` linked in `/usr/local/bin`; an earlier
-  version is deleted once the links move, because an unpacked package
-  takes about 520 MB. Claude Code stays installed with either choice: its
-  package updates itself with the security updates and costs nothing while
-  unused, and removing it would bring no protection, because the triage
-  agent runs only the program MMHotline's settings name. A separate Codex
-  review agent beside a Claude Code triage agent is not enabled in this
-  version's template.
+- **The triage agent is Claude Code, Codex, Gemini (Antigravity CLI, `agy`),
+  or Grok, by default the same kind as the person's own coding agent.**
+  `triage_agent_coding_agent` in `mmx_project_settings.yml` holds the choice
+  (`claude_code`, `codex`, `gemini`, or `grok`); the coding agent that runs
+  the setup sets it to its own kind without a question (one question fewer,
+  and the team already has that vendor's account). `mmhotline_settings.yml`
+  reads it for `triage_agent.coding_agent`, `util_server` installs Codex,
+  Gemini, or Grok only when `triage_agent_coding_agent` names it, and
+  `set-up-outside-services secrets` reads it to ask for the matching
+  credential. Reason: the team uses the coding agent it already trusts, and
+  one setting decides both what MMHotline runs and what `util01` installs, so
+  the two cannot disagree. Each pinned harness unpacks or downloads into
+  `/usr/local/lib/<agent>/releases/<version>` and links its binaries in
+  `/usr/local/bin` (`codex`, `codex-code-mode-host`, `rg` for Codex; `agy` for
+  Gemini; `grok` for Grok), pruning older releases once the links move. Claude
+  Code stays installed with any choice: its package updates itself with the
+  security updates and costs nothing while unused, and removing it would bring
+  no protection, because the triage agent runs only the program MMHotline's
+  settings name. A separate review agent beside the triage agent is not
+  enabled in this version's template.
 
 - **The apt refresh stamp is managed on every server.** Before the first
   role package operation, `every_server` writes

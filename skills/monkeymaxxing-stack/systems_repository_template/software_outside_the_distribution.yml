@@ -153,3 +153,22 @@ software_outside_the_distribution:
     installed_version_command: codex --version
     releases_page: https://github.com/openai/codex/releases
     security_advisories_page: https://github.com/openai/codex/security/advisories
+
+  # util_server installs Gemini (Antigravity CLI, agy) only while
+  # triage_agent_coding_agent in mmx_project_settings.yml is gemini, at the
+  # version in stack_software.gemini.
+  gemini:
+    installed_on_server_groups: [util_server]
+    installed_from: downloaded_binary         # Antigravity CLI release package in /usr/local/lib/gemini/releases/<version>; agy linked in /usr/local/bin
+    installed_version_command: agy --version
+    releases_page: https://antigravity.google/docs/changelog.md
+    security_advisories_page: ""
+
+  # util_server installs Grok only while triage_agent_coding_agent in
+  # mmx_project_settings.yml is grok, at the version in stack_software.grok.
+  grok:
+    installed_on_server_groups: [util_server]
+    installed_from: downloaded_binary         # Grok CLI binary in /usr/local/lib/grok/releases/<version>/grok; grok linked in /usr/local/bin
+    installed_version_command: grok --version
+    releases_page: https://x.ai/cli/stable
+    security_advisories_page: ""

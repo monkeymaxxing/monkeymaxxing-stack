@@ -1,0 +1,47 @@
+# Gemini (Antigravity CLI, agy), when triage_agent_coding_agent is gemini: the
+# release pinned in stack_software.gemini, checked against its SHA-256 before
+# unpacking. Two callers run these exact steps: roles/util_server during
+# every_server, and playbooks/update_coding_agent.yml during MMHotline's
+# automatic coding-agent updates and rollbacks, so the two never disagree and
+# an automatic update never applies unrelated changes or restarts MMHotline.
+#
+# MMHotline looks for agy in /usr/local/bin, so the link there points to the
+# single flat native binary (antigravity) inside the unpacked release package.
+# Each version unpacks to /usr/local/lib/gemini/releases/<version>, and earlier
+# versions are deleted after the link moves. With any other coding agent,
+# util01 downloads and installs nothing for Gemini.
+inputs:
+  triage_agent_coding_agent:                # vars.triage_agent_coding_agent: claude_code, codex, or gemini
+    type: string
+    required: true
+  gemini_release:                           # stack_software.gemini: version, download_url, and sha256
+    type: mapping
+    required: true
+node_tasks:
+  - when: {equals: ["{{ .inputs.triage_agent_coding_agent }}", gemini]}
+    task_block:
+      id: install_gemini_for_the_triage_agent
+      changes:
+        - id: create_the_gemini_releases_directory
+          directory:
+            path: /usr/local/lib/gemini/releases
+            create_missing_parent_directories: true
+            owner: root
+            group: root
+            permissions_mode: "0755"
+        - id: unpack_the_gemini_release
+          unpack_archive:
+            url: "{{ .inputs.gemini_release.download_url }}"
+            sha256: "{{ .inputs.gemini_release.sha256 }}"
+            path: "/usr/local/lib/gemini/releases/{{ .inputs.gemini_release.version }}"
+        - id: use_the_gemini_release_program
+          symlink:
+            path: /usr/local/bin/agy
+            target: "/usr/local/lib/gemini/releases/{{ .inputs.gemini_release.version }}/antigravity"
+        - id: delete_the_earlier_gemini_releases
+          directory:
+            path: /usr/local/lib/gemini/releases
+            owner: root
+            group: root
+            permissions_mode: "0755"
+            delete_everything_inside_except: ["{{ .inputs.gemini_release.version }}"]
