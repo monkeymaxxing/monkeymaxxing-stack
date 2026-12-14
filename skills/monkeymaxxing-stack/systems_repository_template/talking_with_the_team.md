@@ -11,8 +11,8 @@ The person knows basic Linux, servers, and databases, and can be new to
 production servers. Write so that a smart fifth grader who knows basic
 Linux, servers, and databases can follow you. At every step, the person must
 know what is happening, why it is happening, and why it matters. The person
-makes decisions about the team's production system, at 3 a.m. too. A system
-that works, but that its owner does not understand, has failed.
+makes decisions about the team's production system, including at 3 a.m., so
+the owner always needs to understand how the system works.
 
 ## Plain English
 
@@ -80,7 +80,7 @@ The Plain English rules below are complete. Follow them as written.
 **Before sending a message or saving a document, verify:** (1) what
 happened, who acts next, and what they must do are clear, with every
 condition, cost, risk, location, reason, and unknown kept; (2) no
-softening "should"/"usually"/"may"/"might" or sentence-joining ";"/"—";
+softening "should"/"usually"/"may"/"might" or sentence-joining semicolons or em-dashes;
 (3) every pointer word from "Name the exact thing" has its noun in the
 same sentence (in a repo: `git diff -U0 | grep '^+' | grep -n -i -w -E 'it|its|this|that|these|those|they|them|their|there|here|one|other|both|either|former|latter|same'`);
 (4) reread once as the person and rewrite any stumble; (5) in documents,

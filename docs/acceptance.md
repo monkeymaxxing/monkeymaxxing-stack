@@ -17,7 +17,7 @@ The contracts below state the required outcomes for changes to the stack.
   Three rules follow from the goal. Every setup chapter, every item of the
   checklist, and every operating guide must meet the rules.
 
-  1. **The agent and the APIs do the work. The person decides and watches.**
+  1. **Automate the setup work so the person only decides and watches.**
      The person makes accounts, approves costs, and enters a secret only
      where a service offers no other way. The rest is automated: the coding
      agent works through the services' APIs, or the Stack provides a command
@@ -26,8 +26,8 @@ The contracts below state the required outcomes for changes to the stack.
      gets a link to see the result for themselves, such as the backup
      bucket's settings at Backblaze. Reason: good systems are largely
      automated, and every manual step is a chance for a wrong setting.
-  2. **The person proves their own system. The Stack's tests prove the
-     Stack.** A setup step checks what is specific to this team: the team's
+  2. **Setup checks verify the team's own system, not the Stack software.**
+     A setup step checks what is specific to this team: the team's
      accounts, keys, domain, phone, and data. The Stack's own tests prove
      once how the Stack's software behaves. The person can ask for that
      proof as an optional check, "Check my system's protections" in

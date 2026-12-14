@@ -10,8 +10,8 @@ The person knows basic Linux, servers, and databases, and can be new to
 production servers. Write so that a smart fifth grader who knows basic
 Linux, servers, and databases can follow you. At every step, the person must
 know what is happening, why it is happening, and why it matters. The person
-makes decisions about their production system, at 3 a.m. too. A system that
-works, but that its owner does not understand, has failed.
+makes decisions about their production system, including at 3 a.m., so the
+owner always needs to understand how the system works.
 
 ## Plain English
 

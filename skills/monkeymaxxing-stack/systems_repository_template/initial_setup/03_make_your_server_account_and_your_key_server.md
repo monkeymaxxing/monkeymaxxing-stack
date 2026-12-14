@@ -843,7 +843,7 @@ after a reboot.
 
 ## Secrets
 
-Every secret has one home, and gets there one way. A secret never enters
+Each secret lives in one place and gets stored through one path. A secret never enters
 the chat, and you never see one: the person types it at a hidden prompt,
 or you pass it from the clipboard or a laptop file straight to the key server.
 

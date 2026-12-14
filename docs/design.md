@@ -347,7 +347,7 @@ feels hard sends people to a system they build themselves, full of holes.
 Three rules follow from the goal, and one rule on settings follows them. Every setup chapter, every item of the
 checklist, and every operating guide must meet the rules.
 
-1. **The agent and the APIs do the work. The person decides and watches.**
+1. **Automate the setup work so the person only decides and watches.**
    The person makes accounts, approves costs, and enters a secret only
    where a service offers no other way. The rest is automated: the coding
    agent works through the services' APIs, or the Stack provides a command
@@ -356,8 +356,8 @@ checklist, and every operating guide must meet the rules.
    gets a link to see the result for themselves, such as the backup
    bucket's settings at Backblaze. Reason: good systems are largely
    automated, and every manual step is a chance for a wrong setting.
-2. **The person proves their own system. The Stack's tests prove the
-   Stack.** A setup step checks what is specific to this team: the team's
+2. **Setup checks verify the team's own system, not the Stack software.**
+   A setup step checks what is specific to this team: the team's
    accounts, keys, domain, phone, and data. The Stack's own tests prove
    once how the Stack's software behaves. The person can ask for that
    proof as an optional check, "Check my system's protections" in
@@ -5142,7 +5142,7 @@ its hidden prompt. The clipboard comes first and the window is the
 backup: copying keeps the person in the chat, and the window works
 everywhere.
 
-**The sudo rule: the agent can put a key in, never get one out.**
+**The sudo rule lets the agent store keys without reading them back.**
 `coding-agent ALL=(root) NOPASSWD: /usr/local/bin/set-up-outside-services from-the-coding-agent *`.
 The command checks its arguments strictly against the four commands below
 and refuses anything else before it reads standard input. It takes no
@@ -5155,8 +5155,8 @@ it refuses a `project_name` other than letters, digits, `_` and `-`, and it
 reads the checkout's files as `coding-agent`. Reason: the command runs as
 root and the coding agent owns the checkout. A changed name or a symbolic
 link there could otherwise aim root's reads and writes at the person's own
-files or the key server's. The agent can put a key in, never reach the person's
-files. A test runs each command, on success and
+files or the key server's. The sudo rule lets the agent store a key without
+ever reading the person's files. A test runs each command, on success and
 on failure, with a dummy secret, and checks that the secret appears
 nowhere in the output. The rule follows the key server's two other rules for the
 agent, `update-this-key-servers-wireguard-peers` and `run-mmx-on-the-servers`.
