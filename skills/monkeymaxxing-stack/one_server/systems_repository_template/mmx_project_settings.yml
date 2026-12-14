@@ -142,38 +142,38 @@ vars:
   # These are the releases the Monkeymaxxing Stack v0.1.0 was tested with.
   one_server_software:
     mmx:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.1.0/mmx-0.1.0-linux-amd64.tar.gz
-      sha256: "25dca14352768403c8a4a3c0d06484cd6f1f5324234c705c89ebe5b7e5d667bf"
+      version: "0.1.1"
+      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.1.1/mmx-0.1.1-linux-amd64.tar.gz
+      sha256: "c78ad29865afe6080d22b03d0ecbc9bd97ab98879a3176e57a5a5a3850f83330"
     # doubleshell runs only on your laptop, where the coding agent installs it
     # at the start of the setup. download_url and sha256 are its linux-amd64
     # archive. laptop_archive_sha256 gives each laptop platform's archive,
     # doubleshell-VERSION-PLATFORM.tar.gz beside download_url.
     doubleshell:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/doubleshell/releases/download/v0.1.0/doubleshell-0.1.0-linux-amd64.tar.gz
-      sha256: "27f1b2574fae143634c643c685e2dec5e716f10cdc6c10d9a2daa30113c512f3"
+      version: "0.1.1"
+      download_url: https://github.com/monkeymaxxing/doubleshell/releases/download/v0.1.1/doubleshell-0.1.1-linux-amd64.tar.gz
+      sha256: "4224bb1ebf0dcd836199a368a0403840384195a8791aaf6428a157a58a720d67"
       laptop_archive_sha256:
-        linux-amd64: "27f1b2574fae143634c643c685e2dec5e716f10cdc6c10d9a2daa30113c512f3"
-        linux-arm64: "c5bab097b84ffdcd614e7c73b14f7ddc51fd4b3012479efaa82a2dc80fbee9cd"
-        macos-amd64: "62b5e2430b2e23b30757df0dac5e9ae1dfdcd2b51dc31fada99be64b48f63631"
-        macos-arm64: "d61ae83a3c66813664afed536d93ebb009e687e30f8d12d36cc7c8a1e611a985"
+        linux-amd64: "4224bb1ebf0dcd836199a368a0403840384195a8791aaf6428a157a58a720d67"
+        linux-arm64: "260bbde657e41bff9ac4d6018b97e29cf587f002f6f966d09555934815fd6d09"
+        macos-amd64: "cab2bb8f462fd01c05580c90aa14a89df58ff626dc7ceff9f8184d9c82e4112b"
+        macos-arm64: "99068a726d03db6765fcf5a6230cac6d1ad24102bea25758827fef47ebab1014"
     mmwatchdog:
-      version: "0.2.0"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.2.0/mmwatchdog-0.2.0-linux-amd64.tar.gz
-      sha256: "b043f7fc6789ccc8ebddf937f0f73960f309c132ae135f05345aaaecbb8c4f1d"
+      version: "0.2.1"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.2.1/mmwatchdog-0.2.1-linux-amd64.tar.gz
+      sha256: "b4cd29fae800f8bab61aad7dc8ccbb57219c4495c9a1e5b965d75c272e033a29"
     # set-up-single-server runs only on your laptop, where the coding agent
     # installs it during setup. download_url and sha256 are its linux-amd64
     # archive; laptop_archive_sha256 gives each laptop platform's archive.
     set_up_single_server:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/monkeymaxxing-stack/releases/download/v0.1.0/set-up-single-server-0.1.0-linux-amd64.tar.gz
-      sha256: "e38675171a5b0dd44d933f4ad72371f7f952bfb517b33d2711d51979d1c31bb5"
+      version: "0.2.0"
+      download_url: https://github.com/monkeymaxxing/monkeymaxxing-stack/releases/download/v0.2.0/set-up-single-server-0.2.0-linux-amd64.tar.gz
+      sha256: "7d3dc18f789cba17ef7516f1f3f48802d4367f9fec7ea811ca707ef8861cbb5b"
       laptop_archive_sha256:
-        linux-amd64: "e38675171a5b0dd44d933f4ad72371f7f952bfb517b33d2711d51979d1c31bb5"
-        linux-arm64: "607b5bc755f58cb459f5cbdf6cbfd66700fd7a7a87959525c4eb1518cd20b957"
-        macos-amd64: "7527a7db50ffd6d2c2ea65b6c762f46bf96510aa973c17643837982bb9116af8"
-        macos-arm64: "a47ec64eaa30f7945d360d8b7302f6fe4c0fe16d4cb8ef3e20b0103e8f9db7dd"
+        linux-amd64: "7d3dc18f789cba17ef7516f1f3f48802d4367f9fec7ea811ca707ef8861cbb5b"
+        linux-arm64: "b119644f367b6307696f8d90e161da8f74c66774b3081581e29f8389ad80525f"
+        macos-amd64: "fd8bbc685159426cbe016cf5f8f4243c4e09c1061031d9924c9630344a62c8bb"
+        macos-arm64: "d471e48b63d586900be70b599358c94b58dfee14b9bc1b1573f5346697f3c4a9"
 
   # Plain Postgres from Debian 13, one cluster named main. Debian 13 ships
   # Postgres 17, supported with security fixes until November 2029. A major

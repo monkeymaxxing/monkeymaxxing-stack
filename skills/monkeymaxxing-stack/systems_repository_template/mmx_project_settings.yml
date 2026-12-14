@@ -844,9 +844,9 @@ vars:
   # (mmwatchdog_checks/util_server.yml).
   stack_software:
     mmx:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.1.0/mmx-0.1.0-linux-amd64.tar.gz
-      sha256: "25dca14352768403c8a4a3c0d06484cd6f1f5324234c705c89ebe5b7e5d667bf"
+      version: "0.1.1"
+      download_url: https://github.com/monkeymaxxing/mmx/releases/download/v0.1.1/mmx-0.1.1-linux-amd64.tar.gz
+      sha256: "c78ad29865afe6080d22b03d0ecbc9bd97ab98879a3176e57a5a5a3850f83330"
     # doubleshell runs only on the person's laptop, where the coding agent
     # installs it at the start of the setup.
     # download_url and sha256 are its linux-amd64 archive, as for every pin.
@@ -855,31 +855,31 @@ vars:
     # release's SHA256SUMS. Reason: a pin, not the newest release, so every
     # laptop runs the release this Stack version was tested with.
     doubleshell:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/doubleshell/releases/download/v0.1.0/doubleshell-0.1.0-linux-amd64.tar.gz
-      sha256: "27f1b2574fae143634c643c685e2dec5e716f10cdc6c10d9a2daa30113c512f3"
+      version: "0.1.1"
+      download_url: https://github.com/monkeymaxxing/doubleshell/releases/download/v0.1.1/doubleshell-0.1.1-linux-amd64.tar.gz
+      sha256: "4224bb1ebf0dcd836199a368a0403840384195a8791aaf6428a157a58a720d67"
       laptop_archive_sha256:
-        linux-amd64: "27f1b2574fae143634c643c685e2dec5e716f10cdc6c10d9a2daa30113c512f3"
-        linux-arm64: "c5bab097b84ffdcd614e7c73b14f7ddc51fd4b3012479efaa82a2dc80fbee9cd"
-        macos-amd64: "62b5e2430b2e23b30757df0dac5e9ae1dfdcd2b51dc31fada99be64b48f63631"
-        macos-arm64: "d61ae83a3c66813664afed536d93ebb009e687e30f8d12d36cc7c8a1e611a985"
+        linux-amd64: "4224bb1ebf0dcd836199a368a0403840384195a8791aaf6428a157a58a720d67"
+        linux-arm64: "260bbde657e41bff9ac4d6018b97e29cf587f002f6f966d09555934815fd6d09"
+        macos-amd64: "cab2bb8f462fd01c05580c90aa14a89df58ff626dc7ceff9f8184d9c82e4112b"
+        macos-arm64: "99068a726d03db6765fcf5a6230cac6d1ad24102bea25758827fef47ebab1014"
     mmwatchdog:
-      version: "0.2.0"
-      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.2.0/mmwatchdog-0.2.0-linux-amd64.tar.gz
-      sha256: "b043f7fc6789ccc8ebddf937f0f73960f309c132ae135f05345aaaecbb8c4f1d"
+      version: "0.2.1"
+      download_url: https://github.com/monkeymaxxing/mmwatchdog/releases/download/v0.2.1/mmwatchdog-0.2.1-linux-amd64.tar.gz
+      sha256: "b4cd29fae800f8bab61aad7dc8ccbb57219c4495c9a1e5b965d75c272e033a29"
     mmhotline:
-      version: "0.6.1"
-      download_url: https://github.com/monkeymaxxing/mmhotline/releases/download/v0.6.1/mmhotline-0.6.1-linux-amd64.tar.gz
-      sha256: "6e65cc9e593510675269cba69f59a646b70bc05d4b4bb29214e91e3d8b044bd3"
+      version: "0.7.0"
+      download_url: https://github.com/monkeymaxxing/mmhotline/releases/download/v0.7.0/mmhotline-0.7.0-linux-amd64.tar.gz
+      sha256: "3df6bf15a200abe1ba0a04f16c7ec17e612b110af5786b2899136628469a5534"
     # The Stack's command for the account and secret setup on the
     # key server (initial_setup/04_set_up_your_accounts_and_lock_your_key_server.md).
     # Its release is the Stack version's, built reproducibly by the Stack
     # repository's set_up_outside_services/build_release_archive.sh, which
     # writes this pin.
     set_up_outside_services:
-      version: "0.1.0"
-      download_url: https://github.com/monkeymaxxing/monkeymaxxing-stack/releases/download/v0.1.0/set-up-outside-services-0.1.0-linux-amd64.tar.gz
-      sha256: "b64f86bc9578015582c11770b63c9bbcadeb74d3811073575e15524d2a4c75f0"
+      version: "0.2.0"
+      download_url: https://github.com/monkeymaxxing/monkeymaxxing-stack/releases/download/v0.2.0/set-up-outside-services-0.2.0-linux-amd64.tar.gz
+      sha256: "8854209a8e6a43c6a929b958faf1a66b478b36019017501aff004536238418e5"
     # MMHotline's backup: use the Litestream version named in the MMHotline
     # repository's docs/how-to/back-up-and-restore-the-database.md, "Set up".
     # Litestream calls its x86-64 archive linux-x86_64; the release's
