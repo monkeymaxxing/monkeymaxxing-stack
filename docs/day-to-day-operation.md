@@ -162,15 +162,20 @@ MMHotline runs on `util01` for each alert.
 5. **The status page tells your customers.** The status page is a public
    page that Cloudflare serves from your Cloudflare account, and a person on your team posts each
    notice. The status page works while every server is down.
-6. **A quiet periodic system summary confirms everything is still working.**
+6. **A quiet periodic system summary with 1-click recommendations confirms everything is still working.**
    By default every Monday at 09:00 in your team's time zone (`every_days: 7`,
-   configurable from `1` to `365` days), MMHotline gathers the verified facts
-   (server health, scheduled jobs such as the database restore drill and weekly
-   maintenance, alerts and triage activity from the summary period, and
-   anything waiting on a person) and asks the triage agent to write a short,
-   plain-English check-in with clear next steps (falling back directly to
-   MMHotline's facts summary if the agent is unavailable). Customize the tone
-   or detail level in `system_summary_task.md`, change `every_days` or set
+   configurable from `1` to `365` days), MMHotline prepares verified 1-click
+   proposals for routine maintenance (such as pinned software updates, removing
+   unused entries from `software_outside_the_distribution.yml`, or allowlisted
+   maintenance playbooks), gathers the verified facts (server health, scheduled
+   jobs such as the database restore drill and weekly maintenance, alerts and
+   triage activity from the summary period, open 1-click recommendations, and
+   anything remaining that waits on a person), and asks the triage agent to
+   write a short, plain-English check-in with direct approval links (falling
+   back directly to MMHotline's facts summary if the agent is unavailable). An
+   administrator can click **Approve & Apply** or **Dismiss** directly in
+   MMHotline without opening a laptop. Customize the tone or detail level in
+   `system_summary_task.md`, change `every_days` or set
    `use_triage_agent: false` under `system_summary` in `mmhotline_settings.yml`.
    It goes to whichever contact methods you opted in (Pushover quietly with no
    sound by default, or email, Slack, Telegram, or a webhook; never phone

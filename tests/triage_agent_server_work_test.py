@@ -145,7 +145,7 @@ class MMHotlineRulesFollowTheTeamsAnswer(unittest.TestCase):
         and configurable triage-agent-written system summaries."""
         settings = (T/'mmx_project_settings.yml').read_text()
         version = re.search(r'(?m)^    mmhotline:\n      version: "(.*?)"', settings)[1]
-        self.assertEqual(version, '0.4.0')
+        self.assertEqual(version, '0.5.1')
 
     def test_the_held_warn_wait_comes_from_the_stack_setting_for_every_answer(self):
         settings = (T/'mmx_project_settings.yml').read_text()

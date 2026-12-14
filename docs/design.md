@@ -607,10 +607,14 @@ which sentences are for the person.
 runs when the person asks, such as "Review my system", or at the team's
 optional monthly check-in. On the team's configured cadence (default every 7
 days, Monday at 09:00 in the team's time zone),
-MMHotline (`system_summary` in `mmhotline_settings.yml`) also sends one quiet
-check-in to opted-in non-voice contact methods (written by the triage
-agent from `system_summary_task.md` by default, falling back to MMHotline's
-facts summary if unavailable; never phone calls). `util01`'s scheduled jobs
+MMHotline (`system_summary` in `mmhotline_settings.yml`) also prepares verified
+1-click proposals for safe routine maintenance (pinned `vars.stack_software`
+updates, removing unused `software_outside_the_distribution.yml` entries, and
+allowlisted maintenance playbooks, all validated deterministically by MMHotline
+and requiring an administrator's **Approve & Apply** or **Dismiss** click) and
+sends one quiet check-in to opted-in non-voice contact methods (written by the
+triage agent from `system_summary_task.md` by default, falling back to
+MMHotline's facts summary if unavailable; never phone calls). `util01`'s scheduled jobs
 (the weekly restore drill, weekly maintenance, and nightly uploads backup)
 record their outcomes into MMHotline through
 `/usr/local/bin/record_system_summary_check`, so the summary confirms those

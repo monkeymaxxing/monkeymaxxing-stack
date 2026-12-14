@@ -151,6 +151,21 @@ and `add_an_app_server_for_the_load` and `remove_server` without
   anything else is not pushed: it stays in MMHotline's copy for a person.
   Any other change, such as an operating guide's commit to the
   inventory, waits for a person, who commits it from a key server.
+- **1-click recommendations (`propose-change`).** For routine maintenance that
+  fits MMHotline's strict proposal allowlist (updating `version`,
+  `download_url`, and verified `sha256` on an already-existing entry under
+  `vars.stack_software` in `mmx_project_settings.yml`, removing an unused entry
+  from `software_outside_the_distribution.yml`, cleaning up
+  `triage_agent_notes/*`, or running an allowlisted maintenance playbook such
+  as `playbooks/every_server.yml`, `playbooks/reboot_servers_after_updates.yml`,
+  `playbooks/update_database_servers.yml`, or
+  `playbooks/apply_set_aside_findings.yml`), commit your changes on a fresh
+  local branch created from the base commit and call
+  `mmhotline triage-agent propose-change --proposal-key KEY --title TITLE --summary-file FILE --recommendation approve|optional|dismiss [--finding-id ID] [--branch BRANCH] [--playbook PATH --inventory NAME [--limit NODES] [--allow-outside-maintenance-window]]`.
+  MMHotline verifies every changed file, downloads and verifies upstream
+  SHA-256 digests itself, runs `mmx validate`, and stages the branch for an
+  administrator to click **Approve & Apply** or **Dismiss** in MMHotline.
+  Nothing is pushed or run until an administrator approves.
 - **Commit nothing between a request for a run and the run.** When
   `request-playbook-run` answers that the run waits (exit 3: a warning with
   Stop, a wait for an approval, or an earlier approval that covers it),

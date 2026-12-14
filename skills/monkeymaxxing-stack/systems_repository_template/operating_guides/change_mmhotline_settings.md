@@ -150,7 +150,13 @@ MMHotline sends a quiet periodic system summary on the cadence set under
   `mmhotline_settings.yml` and apply.
 - **Preview or send one now:** on `util01`, run
   `sudo mmhotline system-summary preview` (add `--facts-only` to skip the
-  triage agent) or `sudo mmhotline system-summary send-now`.
+  triage agent; preview never creates proposals or saves/sends anything) or
+  `sudo mmhotline system-summary send-now`.
+- **Inspect or prepare 1-click proposals:** on `util01`, run
+  `sudo mmhotline proposals list`, `sudo mmhotline proposals prepare`,
+  `sudo mmhotline proposals approve --proposal-id ID`, or
+  `sudo mmhotline proposals dismiss --proposal-id ID`, or use **Approvals** in
+  MMHotline's web interface.
 
 ## How MMHotline applies settings in parts
 

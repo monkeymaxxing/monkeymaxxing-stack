@@ -71,12 +71,15 @@ The contracts below state the required outcomes for changes to the stack.
   The phone rings only when a person must act; planned work, such as a
   reboot in the automatic weekly maintenance, sends nothing. On the team's
   configured cadence (every 7 days, Monday at 09:00 in the team's time zone by
-  default; configurable from 1 to 365 days), MMHotline sends one quiet system
-  summary to opted-in non-voice contact methods (written by the triage agent
-  from `system_summary_task.md` by default, falling back to MMHotline's facts
-  summary if unavailable; never phone calls) confirming that scheduled jobs
-  such as the restore drill and weekly maintenance ran cleanly, and listing
-  anything waiting on a person. The automatic
+  default; configurable from 1 to 365 days), MMHotline prepares verified
+  1-click proposals for safe routine maintenance (validated against a strict
+  allowlist and requiring an administrator's **Approve & Apply** or **Dismiss**
+  click in MMHotline) and sends one quiet system summary to opted-in non-voice
+  contact methods (written by the triage agent from `system_summary_task.md` by
+  default, falling back to MMHotline's facts summary if unavailable; never
+  phone calls) confirming that scheduled jobs such as the restore drill and
+  weekly maintenance ran cleanly, linking directly to any 1-click
+  recommendations, and listing anything else waiting on a person. The automatic
   weekly maintenance installs updates and reboots every server whose
   restart the users do not see, and never takes the site down: a
   production pool's only server waits for a person, who is reminded after

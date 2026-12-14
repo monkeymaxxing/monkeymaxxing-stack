@@ -36,7 +36,11 @@ class SystemSummaryStackTest(unittest.TestCase):
         self.assertIn('  hour: 9\n  minute: 0\n  use_triage_agent: true', text)
         task_file = TEMPLATE / 'system_summary_task.md'
         self.assertTrue(task_file.is_file(), 'system_summary_task.md must exist in the multi-server template')
-        self.assertIn('talking_with_the_team.md', task_file.read_text())
+        task_text = task_file.read_text()
+        self.assertIn('talking_with_the_team.md', task_text)
+        self.assertIn('Recommendations ready for 1-click approval', task_text)
+        self.assertIn('propose-change', (TEMPLATE / 'triage_agent_rules.md').read_text())
+        self.assertIn('propose-change', (TEMPLATE / 'scheduled_software_review_task.md').read_text())
 
     def test_util_role_installs_exact_match_sudoers_and_recorder(self):
         role = UTIL_ROLE.read_text()
