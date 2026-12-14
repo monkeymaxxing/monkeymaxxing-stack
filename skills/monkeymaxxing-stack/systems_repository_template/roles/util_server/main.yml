@@ -364,51 +364,16 @@ node_tasks:
       packages:
         - {name: claude-code, version: newest_when_first_installed}
 
-  # Codex, when triage_agent_coding_agent is codex: the release pinned in
-  # stack_software.codex, checked against its SHA-256 before unpacking.
-  # Codex has no apt repository, so a pin is the only way to know what util01
-  # runs; Codex updates when the team changes the pin
-  # (operating_guides/add_or_update_a_program_from_outside_the_distribution.md).
-  # MMHotline looks for codex, its helper codex-code-mode-host, and rg in
-  # /usr/local/bin, so links there point into the unpacked release package.
-  # Each version unpacks to /usr/local/lib/codex/releases/<version>, and the
-  # earlier versions are deleted after the links move: an unpacked package
-  # takes about 520 MB, and no running program needs an earlier one.
-  # With claude_code, util01 downloads and installs nothing for Codex.
+  # Codex, when triage_agent_coding_agent is codex: shared with
+  # playbooks/update_coding_agent.yml via roles/codex_for_the_triage_agent so
+  # every_server and automatic coding-agent updates never disagree.
   # Claude Code stays installed in both cases: the claude-code package
   # updates itself with the security updates and costs nothing while unused.
   - when: {equals: ["{{ .inputs.triage_agent_coding_agent }}", codex]}
-    task_block:
-      id: install_codex_for_the_triage_agent
-      changes:
-        - id: create_the_codex_releases_directory
-          directory:
-            path: /usr/local/lib/codex/releases
-            create_missing_parent_directories: true
-            owner: root
-            group: root
-            permissions_mode: "0755"
-        - id: unpack_the_codex_release
-          unpack_archive:
-            url: "{{ .inputs.codex_release.download_url }}"
-            sha256: "{{ .inputs.codex_release.sha256 }}"
-            path: "/usr/local/lib/codex/releases/{{ .inputs.codex_release.version }}"
-        - id: use_the_codex_release_programs
-          loop:
-            - {name: codex, in_release: bin/codex}
-            - {name: codex-code-mode-host, in_release: bin/codex-code-mode-host}
-            - {name: rg, in_release: codex-path/rg}
-          as: program
-          symlink:
-            path: "/usr/local/bin/{{ .program.name }}"
-            target: "/usr/local/lib/codex/releases/{{ .inputs.codex_release.version }}/{{ .program.in_release }}"
-        - id: delete_the_earlier_codex_releases
-          directory:
-            path: /usr/local/lib/codex/releases
-            owner: root
-            group: root
-            permissions_mode: "0755"
-            delete_everything_inside_except: ["{{ .inputs.codex_release.version }}"]
+    role: codex_for_the_triage_agent
+    inputs:
+      triage_agent_coding_agent: "{{ .inputs.triage_agent_coding_agent }}"
+      codex_release: "{{ .inputs.codex_release }}"
 
   # The scheduled jobs below run only a commit that MMHotline trusts
   # (files/find_the_trusted_commit_of_the_systems_repository). The mmhotline

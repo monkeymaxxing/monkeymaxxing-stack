@@ -158,6 +158,27 @@ MMHotline sends a quiet periodic system summary on the cadence set under
   `sudo mmhotline proposals dismiss --proposal-id ID`, or use **Approvals** in
   MMHotline's web interface.
 
+## Customize or turn off automatic coding agent updates
+
+When `triage_agent.coding_agent` is `codex`, MMHotline automatically checks for
+new stable Codex releases every 7 days after a 72-hour release cooldown
+(`triage_agent.auto_update_coding_agent` in `mmhotline_settings.yml`), deploys
+only `playbooks/update_coding_agent.yml`, verifies the installed binary with a
+real sandboxed smoke check, and automatically rolls back with a warning alert
+if verification fails. (When `coding_agent` is `claude_code`, Claude Code
+already updates via apt, so this setting is a harmless no-op.) Core fleet tools
+(`mmx`, `mmhotline`, `mmwatchdog`, `doubleshell`, `litestream`, `rclone`) never
+auto-update and stay on 1-click proposals.
+
+- **Change the cadence or cooldown:** edit `every_days` (`1` through `365`,
+  default `7`) or `min_release_age_hours` (`0` through `720`, default `72`)
+  under `triage_agent.auto_update_coding_agent` in `mmhotline_settings.yml` and
+  apply.
+- **Turn automatic updates off:** remove `auto_update_coding_agent` from
+  `triage_agent` in `mmhotline_settings.yml` and apply.
+- **Run a check right away:** on `util01`, run
+  `sudo mmhotline triage-agent run-auto-update`.
+
 ## How MMHotline applies settings in parts
 
 MMHotline tests and accepts settings in separate groups, called parts,

@@ -160,14 +160,17 @@ Commit the notes and the playbook together, with a message that names the
 review. Request a playbook run only for an SOS finding. Reason: a request
 that waits for a person's approval wakes the person on call.
 
-For a routine update to an already-pinned program under `vars.stack_software`
-in `mmx_project_settings.yml`, or removing an unused entry from
-`software_outside_the_distribution.yml`, you may also prepare a verified
-1-click proposal on a fresh local branch (off the base commit) and submit it
-with `mmhotline triage-agent propose-change` (see "1-click recommendations" in
-`triage_agent_rules.md`). Nothing is pushed or run until an administrator
-clicks **Approve & Apply** in MMHotline, and the next system summary will link
-straight to it instead of dumping a manual checklist on the owner.
+For a routine update to an already-pinned core fleet program under
+`vars.stack_software` in `mmx_project_settings.yml` (or a major-version Codex
+upgrade; routine same-major Codex updates are handled automatically by
+MMHotline when `triage_agent.auto_update_coding_agent` is enabled), or removing
+an unused entry from `software_outside_the_distribution.yml`, you may also
+prepare a verified 1-click proposal on a fresh local branch (off the base
+commit) and submit it with `mmhotline triage-agent propose-change` (see
+"1-click recommendations" in `triage_agent_rules.md`). Nothing is pushed or run
+until an administrator clicks **Approve & Apply** in MMHotline, and the next
+system summary will link straight to it instead of dumping a manual checklist
+on the owner.
 
 ### 7. The one report
 

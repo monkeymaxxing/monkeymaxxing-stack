@@ -181,6 +181,19 @@ MMHotline runs on `util01` for each alert.
    sound by default, or email, Slack, Telegram, or a webhook; never phone
    calls). Leave `system_summary` out of `mmhotline_settings.yml` to turn it
    off.
+7. **Pinned coding-agent harnesses stay up to date automatically.**
+   Claude Code updates automatically through Anthropic's signed apt repository.
+   When you run Codex, MMHotline's `triage_agent.auto_update_coding_agent`
+   setting (weekly with a 72-hour release cooldown by default) checks GitHub
+   Releases directly, skips drafts, prereleases, and major-version jumps,
+   verifies the archive SHA-256, deploys only `playbooks/update_coding_agent.yml`,
+   and runs a real sandboxed binary smoke check. On success, it stays quiet and
+   adds one calm line to the next periodic system summary. If deployment or the
+   smoke check fails, MMHotline reverts the pin, re-runs
+   `playbooks/update_coding_agent.yml`, blacklists that broken release from
+   automatic retries, and sends a warning alert. Core fleet tools (`mmx`,
+   `mmhotline`, `mmwatchdog`, `doubleshell`, `litestream`, `rclone`) always
+   stay on 1-click **Approve & Apply** proposals.
 
 ## How a release of your app goes live
 

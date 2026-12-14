@@ -128,6 +128,49 @@ class CodexOnlyWhenChosen(unittest.TestCase):
                 install = next(task for path, task in tasks.items() if path.endswith('/install_claude_code_for_the_triage_agent'))
                 self.assertEqual(install['status'], 'ready')
 
+    def test_update_coding_agent_playbook_touches_only_codex_and_skips_for_claude_code(self):
+        """playbooks/update_coding_agent.yml installs only Codex (never MMHotline or unrelated tasks)."""
+        pin = re.search(r'(?ms)^    codex:\n      version: "([^"]+)"\n      download_url: (\S+)\n      sha256: "([0-9a-f]{64})"',
+                        (T/'mmx_project_settings.yml').read_text())
+        self.assertIsNotNone(pin)
+        _, url, sha256 = pin.groups()
+        for coding_agent in ('codex', 'claude_code'):
+            with self.subTest(coding_agent=coding_agent), tempfile.TemporaryDirectory() as temporary:
+                project = Path(temporary)/'project'
+                shutil.copytree(T, project, ignore=shutil.ignore_patterns('.mmx'))
+                template_values.fill_the_values_the_setup_fills(project)
+                settings = project/'mmx_project_settings.yml'
+                settings.write_text(SETTING.sub(f'  triage_agent_coding_agent: {coding_agent}', settings.read_text()))
+                result = subprocess.run(
+                    [self.mmx, 'explain', 'update_coding_agent', '--json', '--limit', 'util01'],
+                    cwd=project, text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                explained = json.loads(result.stdout)
+                self.assertEqual(len(explained['fleet_stages']), 1)
+                tasks = {}
+                for stage in explained['fleet_stages']:
+                    for task in stage.get('node_tasks') or []:
+                        self.assertTrue(task['path'].startswith('update_coding_agent/'), task['path'])
+                        tasks[task['path']] = task
+                # Must never include mmhotline install/settings tasks.
+                for path in tasks:
+                    self.assertNotIn('mmhotline', path)
+                if coding_agent == 'codex':
+                    unpack = next(t for p, t in tasks.items() if p.endswith('/unpack_the_codex_release'))
+                    self.assertEqual(unpack['status'], 'ready')
+                    self.assertEqual(argument(unpack, 'unpack_archive.url'), url)
+                    self.assertEqual(argument(unpack, 'unpack_archive.sha256'), sha256)
+                else:
+                    for path, task in tasks.items():
+                        self.assertEqual(task['status'], 'skipped', path)
+
+    def test_mmhotline_settings_enables_auto_update_coding_agent_defaults(self):
+        text = (T/'mmhotline_settings.yml').read_text()
+        self.assertIn('auto_update_coding_agent:', text)
+        self.assertIn('every_days: 7', text)
+        self.assertIn('min_release_age_hours: 72', text)
+
 
 if __name__ == '__main__':
     unittest.main()

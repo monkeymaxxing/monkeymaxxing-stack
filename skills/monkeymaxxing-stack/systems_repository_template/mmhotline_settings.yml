@@ -368,6 +368,19 @@ triage_agent:
   # person's hand-over, and a playbook review are not counted
   # (operating_guides/change_the_triage_agent_run_limit.md).
   most_runs_in_24_hours: 50
+  # Automatic weekly updates for pinned coding-agent harnesses (Codex in
+  # vars.stack_software.codex; Claude Code already auto-updates through apt, so
+  # this setting is a harmless no-op when coding_agent is claude_code).
+  # MMHotline waits min_release_age_hours (default 72) after upstream release,
+  # skips drafts, prereleases, and major-version jumps, verifies the release
+  # archive SHA-256 directly, deploys only playbooks/update_coding_agent.yml,
+  # runs a real sandboxed binary smoke check, and automatically rolls back with
+  # a warn alert if anything fails. Core fleet tools (mmx, mmhotline,
+  # mmwatchdog, doubleshell, litestream, rclone) stay on 1-click proposals.
+  # Leave auto_update_coding_agent out to turn automatic updates off.
+  auto_update_coding_agent:
+    every_days: 7
+    min_release_age_hours: 72
 
 # The MMHotline-down alarm is a small program running at Cloudflare, called a
 # Cloudflare Worker, in the team's own account. The MMHotline-down alarm wakes the

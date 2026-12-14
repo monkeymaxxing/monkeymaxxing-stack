@@ -1,0 +1,53 @@
+# Codex, when triage_agent_coding_agent is codex: the release pinned in
+# stack_software.codex, checked against its SHA-256 before unpacking.
+# Two callers run these exact steps: roles/util_server during every_server,
+# and playbooks/update_coding_agent.yml during MMHotline's automatic
+# coding-agent updates and rollbacks, so the two never disagree and an
+# automatic update never applies unrelated changes or restarts MMHotline.
+#
+# MMHotline looks for codex, its helper codex-code-mode-host, and rg in
+# /usr/local/bin, so links there point into the unpacked release package.
+# Each version unpacks to /usr/local/lib/codex/releases/<version>, and the
+# earlier versions are deleted after the links move: an unpacked package
+# takes about 520 MB, and no running program needs an earlier one.
+# With claude_code, util01 downloads and installs nothing for Codex.
+inputs:
+  triage_agent_coding_agent:                # vars.triage_agent_coding_agent: claude_code or codex
+    type: string
+    required: true
+  codex_release:                            # stack_software.codex: version, download_url, and sha256
+    type: mapping
+    required: true
+node_tasks:
+  - when: {equals: ["{{ .inputs.triage_agent_coding_agent }}", codex]}
+    task_block:
+      id: install_codex_for_the_triage_agent
+      changes:
+        - id: create_the_codex_releases_directory
+          directory:
+            path: /usr/local/lib/codex/releases
+            create_missing_parent_directories: true
+            owner: root
+            group: root
+            permissions_mode: "0755"
+        - id: unpack_the_codex_release
+          unpack_archive:
+            url: "{{ .inputs.codex_release.download_url }}"
+            sha256: "{{ .inputs.codex_release.sha256 }}"
+            path: "/usr/local/lib/codex/releases/{{ .inputs.codex_release.version }}"
+        - id: use_the_codex_release_programs
+          loop:
+            - {name: codex, in_release: bin/codex}
+            - {name: codex-code-mode-host, in_release: bin/codex-code-mode-host}
+            - {name: rg, in_release: codex-path/rg}
+          as: program
+          symlink:
+            path: "/usr/local/bin/{{ .program.name }}"
+            target: "/usr/local/lib/codex/releases/{{ .inputs.codex_release.version }}/{{ .program.in_release }}"
+        - id: delete_the_earlier_codex_releases
+          directory:
+            path: /usr/local/lib/codex/releases
+            owner: root
+            group: root
+            permissions_mode: "0755"
+            delete_everything_inside_except: ["{{ .inputs.codex_release.version }}"]

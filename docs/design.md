@@ -609,10 +609,15 @@ optional monthly check-in. On the team's configured cadence (default every 7
 days, Monday at 09:00 in the team's time zone),
 MMHotline (`system_summary` in `mmhotline_settings.yml`) also prepares verified
 1-click proposals for safe routine maintenance (pinned `vars.stack_software`
-updates, removing unused `software_outside_the_distribution.yml` entries, and
-allowlisted maintenance playbooks, all validated deterministically by MMHotline
-and requiring an administrator's **Approve & Apply** or **Dismiss** click) and
-sends one quiet check-in to opted-in non-voice contact methods (written by the
+updates for core fleet tools, removing unused `software_outside_the_distribution.yml`
+entries, and allowlisted maintenance playbooks, all validated deterministically
+by MMHotline and requiring an administrator's **Approve & Apply** or **Dismiss**
+click), keeps pinned coding-agent harnesses (`codex` under `vars.stack_software.codex`)
+updated automatically on a weekly 72-hour-cooldown schedule via the dedicated
+`playbooks/update_coding_agent.yml` playbook with a real sandboxed binary smoke
+check and automatic rollback on failure (`triage_agent.auto_update_coding_agent`;
+`claude_code` already auto-updates through apt), and sends one quiet check-in to
+opted-in non-voice contact methods (written by the
 triage agent from `system_summary_task.md` by default, falling back to
 MMHotline's facts summary if unavailable; never phone calls). `util01`'s scheduled jobs
 (the weekly restore drill, weekly maintenance, and nightly uploads backup)

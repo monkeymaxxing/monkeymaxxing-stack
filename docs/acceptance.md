@@ -79,7 +79,12 @@ The contracts below state the required outcomes for changes to the stack.
   default, falling back to MMHotline's facts summary if unavailable; never
   phone calls) confirming that scheduled jobs such as the restore drill and
   weekly maintenance ran cleanly, linking directly to any 1-click
-  recommendations, and listing anything else waiting on a person. The automatic
+  recommendations, and listing anything else waiting on a person. Pinned
+  coding-agent harnesses (`codex` under `vars.stack_software.codex`) update
+  automatically on a weekly 72-hour-cooldown cadence through the dedicated
+  `playbooks/update_coding_agent.yml` playbook with a real sandboxed binary
+  smoke check and automatic rollback on failure (while core fleet tools stay on
+  1-click administrator proposals, and `claude_code` updates through apt). The automatic
   weekly maintenance installs updates and reboots every server whose
   restart the users do not see, and never takes the site down: a
   production pool's only server waits for a person, who is reminded after

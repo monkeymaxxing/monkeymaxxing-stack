@@ -1,0 +1,16 @@
+# Installs the pinned coding-agent release (vars.stack_software.codex) on
+# util01, and changes nothing else. MMHotline runs it during automatic
+# coding-agent updates and rollbacks so an update never applies unrelated
+# pending changes or restarts MMHotline mid-update. util01's every_server
+# runs the same role, so the two never disagree.
+#
+#   ./server_management_scripts/run_mmx_on_util01 run update_coding_agent
+fleet_stages:
+  - id: update_coding_agent
+    nodes: util_server
+    node_tasks:
+      - when: {equals: ["{{ .vars.triage_agent_coding_agent }}", codex]}
+        role: codex_for_the_triage_agent
+        inputs:
+          triage_agent_coding_agent: "{{ .vars.triage_agent_coding_agent }}"
+          codex_release: "{{ .vars.stack_software.codex }}"
