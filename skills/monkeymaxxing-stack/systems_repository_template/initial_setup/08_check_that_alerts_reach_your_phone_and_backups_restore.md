@@ -78,15 +78,16 @@ This part runs in the first part of the setup. The person does nothing.
    ```
 
    With no app that keeps uploads (`backups.uploads_backup_runs_on: []`),
-   no uploads copy runs: mark
-   `uploads_copied_to_the_locked_bucket_every_night` as `deviated`, with
-   no app keeping uploads as the reason.
+   no uploads copy runs: mark both
+   `uploads_copied_to_the_locked_bucket_every_night` and
+   `uploads_copy_keeps_running_and_restores` as `not_applicable`, with
+   no app keeping uploads as the `reason`.
 
    **Tell the person:** no message of its own, because step 2's message
    gives both results.
 
-   **Check:** the copy's journal shows a passed copy, or the item is
-   `deviated` with its reason.
+   **Check:** the copy's journal shows a passed copy, or both uploads items
+   are `not_applicable` with their `reason`.
 
 2. **Read the first restore drill.** Read the drill's journal,
    `journalctl -u weekly_database_restore_drill`, and

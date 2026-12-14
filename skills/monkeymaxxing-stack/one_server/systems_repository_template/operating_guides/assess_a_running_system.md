@@ -14,8 +14,8 @@ with its reason.
 1. **Read the repository.** `AGENTS.md`, `README.md`,
    `mmx_project_settings.yml`, `inventories/servers.yml`, and
    `monkeymaxxing_stack_checklist.yml`. Note the apps, their addresses,
-   `stack_version`, `stack_commit`, and every item that is `open` or
-   `deviated`.
+   `stack_version`, `stack_commit`, and every item that is `open`,
+   `deviated`, or `not_applicable`.
 
 2. **Check the laptop's tools and access.** The pinned `mmx`, `doubleshell`,
    and `set-up-single-server` are in `~/.local/bin`, the vault passphrase

@@ -52,20 +52,25 @@ and when.
 
 2. **Check the results.** Review the checklist against the results from each
    chapter, checking both top-level `items` and every app's `apps.<app>.items`.
-   Each chapter marked the items it proved. Keep recorded deviations as
-   `deviated`. Every `part: setup` item across both `items` and
-   `apps.<app>.items` must be `done` or `deviated` with its reason - do not
-   leave per-app setup items `open`. An item in the "Later, when it happens"
-   part (`part: later_when_it_happens`) stays `open`, with its `waits_for`
-   saying what must happen first. An item in `growth_and_improvement_items`
-   stays `waits_for_its_trigger`, such as `second_database_server`, whose
+   Each chapter marked the items it proved. Keep recorded custom choices as
+   `deviated` and non-applicable items as `not_applicable`. Every
+   `part: setup` item across both `items` and `apps.<app>.items` must be
+   `done`, `deviated` with its `deviation`, or `not_applicable` with its
+   `reason` - do not leave per-app setup items `open`. An item in the
+   "Later, when it happens" part (`part: later_when_it_happens`) stays
+   `open`, with its `waits_for` saying what must happen first (or
+   `not_applicable` with its `reason` when it does not apply to this
+   system, such as `uploads_copy_keeps_running_and_restores` with no app
+   keeping uploads). An item in `growth_and_improvement_items` stays
+   `waits_for_its_trigger`, such as `second_database_server`, whose
    trigger is the first paying customers. Do not mark a scheduled test as
    complete.
 
    **Tell the person:** no message, because step 5 says what is complete.
 
    **Check:** zero `part: setup` items remain `open` in either `items` or
-   `apps.<app>.items`; each is `done`, or `deviated` with its reason.
+   `apps.<app>.items`; each is `done`, `deviated` with its `deviation`, or
+   `not_applicable` with its `reason`.
 
 3. **Save the operating handover in `README.md`.** Use the sections of
    `README.md`, copied from the systems repository template. Replace every

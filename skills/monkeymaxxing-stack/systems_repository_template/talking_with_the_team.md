@@ -390,7 +390,7 @@ say what it reaches ("`ssh key01-lock` logs in to your key server").
 | Inventory | The list of servers and network settings in `inventories/servers.yml`. |
 | Pool | The servers that share one job, such as the app servers. |
 | Operating guide | A tested file of steps for a planned change or recovery. |
-| Checklist | `monkeymaxxing_stack_checklist.yml`: every stack item's state (`done`, `open`, or `deviated`), evidence, and `growth_and_improvement_items`. |
+| Checklist | `monkeymaxxing_stack_checklist.yml`: every stack item's state (`done`, `open`, `deviated`, or `not_applicable`), evidence, and `growth_and_improvement_items`. |
 | System review | An on-demand look at the alerts, the restarts that wait for a person, the restore drill's result, and the checklist items that are due ([Review the system](operating_guides/review_the_system.md)). No review is required. |
 | Automatic weekly maintenance | The weekly job on `util01`, in the quiet `maintenance_window`, that installs updates and reboots every server whose restart costs the users nothing; a production pool's only server waits for a person (`automatic_weekly_maintenance` in `mmx_project_settings.yml`). |
 | Setup machine | The machine that makes a new server's WireGuard key and first-boot data: `util01`, or the key server during setup and `util01` rebuilds. |

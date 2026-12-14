@@ -120,14 +120,14 @@ the live screen.
 5. **Finish the checklist and the README.** Mark
    `secrets_never_appeared_in_the_conversation` and
    `server01_can_be_rebuilt_from_git_and_r2` `done` after their checks. Every
-   `part: setup` item is now `done` or `deviated`. Fill the lines marked
+   `part: setup` item is now `done`, `deviated`, or `not_applicable`. Fill the lines marked
    "the setup fills it" in `README.md`: the site's addresses, the
    repository's link, the app's Actions page, the company's console, the
    alert destination, and the next actions with dates, such as the first
    weekly local restore drill. Commit ("The setup is finished") and push.
 
    **Check:** `grep -n 'the setup fills it' README.md` lists nothing, and
-   every `part: setup` item is `done` or `deviated`.
+   every `part: setup` item is `done`, `deviated`, or `not_applicable`.
 
 6. **The finish screen.**
 

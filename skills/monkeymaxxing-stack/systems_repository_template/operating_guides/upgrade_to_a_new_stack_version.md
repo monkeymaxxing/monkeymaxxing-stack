@@ -88,10 +88,11 @@ laptop's clone, `~/code/example_systems`:
 1. **The team's deviations:** the differences from the template at the
    old commit. The differences between the systems repository and the old
    template are the team's values, such as the apps, the servers, and the
-   SSH keys; the recorded deviations, the checklist items marked
-   `deviated`; and records such as
-   `triage_agent_notes/`.
-   Keep the team's values, recorded deviations, and records.
+   SSH keys; the recorded custom choices and non-applicable items, the
+   checklist items marked `deviated` or `not_applicable`; and records such
+   as `triage_agent_notes/`.
+   Keep the team's values, recorded deviations and `not_applicable` items,
+   and records.
 
    ```sh
    git -C STACK_REPOSITORY archive OLD_COMMIT skills/monkeymaxxing-stack/systems_repository_template | tar -x -C VERSION_CHANGE_DIRECTORY

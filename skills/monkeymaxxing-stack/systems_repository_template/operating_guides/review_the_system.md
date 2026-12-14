@@ -105,9 +105,12 @@ proposal.
    - In `items` and in each app's `apps.<app>.items`, find any `part: setup`
      item still marked `open` (reconcile or verify it) and each
      `part: later_when_it_happens` `open` item whose `waits_for` has
-     happened, such as `deploy_and_rollback` after the first rollback. An
-     item to which the team added its own `verify_again_every` counts as
-     open once `verified_at` is older: run its `verification` again.
+     happened, such as `deploy_and_rollback` after the first rollback. Check
+     each `not_applicable` item to confirm its `reason` still holds; if the
+     system now has that capability (such as user uploads or background
+     jobs), reopen the item (`state: open`) with its `waits_for`. An item
+     to which the team added its own `verify_again_every` counts as open
+     once `verified_at` is older: run its `verification` again.
    - In `growth_and_improvement_items`, check only whether a trigger
      arrived. A measured trigger arrives as an MMWatchdog warning among
      the alerts. For an event that only the person knows, such as the

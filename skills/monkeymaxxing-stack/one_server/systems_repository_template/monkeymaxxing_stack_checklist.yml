@@ -1,13 +1,16 @@
 # The checklist of this system: every setup and verification item of
 # the 1-server setup, in the order the system is built. The coding agent
 # works down the list during the setup and records the result of each check.
-# When the setup ends, every item is done, or deviated with its reason.
+# When the setup ends, every item is done, deviated with its reason, or
+# not_applicable with its reason.
 #
-# state: open      not proven yet; waits_for says what must happen first
-# state: done      the verification passed; the item gets verified_at (UTC),
-#                  and last_result with what the check measured
-# state: deviated  the system differs from the item's requirement;
-#                  deviation says what differs and why
+# state: open            not proven yet; waits_for says what must happen first
+# state: done            the verification passed; the item gets verified_at (UTC),
+#                        and last_result with what the check measured
+# state: deviated        an intentional custom choice that differs from the
+#                        item's requirement; deviation says what differs and why
+# state: not_applicable  the item does not apply to this system (for example,
+#                        no background jobs); reason says why
 #
 # An item with `part: later_when_it_happens` waits for an event after the
 # setup: the first rollback, the first weekly restore drill, or a secret
@@ -97,7 +100,7 @@ apps:
           jobs_command starts the worker, which reads its jobs from Postgres
           and finishes the current job within 30 seconds of the stop signal. For an
           app with no background jobs, jobs_command is "" and this item is
-          deviated with "no background jobs" as the reason.
+          not_applicable with "no background jobs" as the reason.
       - id: shop_reads_its_database_from_database_url
         title: shop connects to Postgres through the DATABASE_URL setting
         state: open

@@ -134,7 +134,10 @@ another company.
    (`ssh -F ssh/config root@10.20.1.1 "journalctl -u 'blog-web-*' -n 50 --no-pager"`),
    then clear the pending DNS `notes` in `monkeymaxxing_stack_checklist.yml`,
    commit, and push. The next restore drill runs the new app's check
-   queries. Mark the new app's checklist items `done` after their checks.
+   queries. Mark the new app's applicable, verified checklist items `done`
+   after their checks (keep any intentional custom choice as `deviated`, and
+   mark `<app>_background_jobs_run_from_one_command` as `not_applicable`
+   with `"no background jobs"` as the `reason` when `jobs_command` is `""`).
 
 8. **Tell the person** in one line, with the new address, and update the
    README's links.

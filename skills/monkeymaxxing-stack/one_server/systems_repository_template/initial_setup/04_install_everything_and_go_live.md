@@ -191,8 +191,11 @@ compact map already said it.
    `each_app_has_its_own_database_and_login`,
    `backups_reach_the_r2_bucket_encrypted`,
    `the_weekly_local_restore_check_passes`,
-   `apps_run_in_containers_with_a_confined_profile`, and each app's seven
-   items. For `the_bucket_lock_stops_deleting_backups`, run this check on
+   `apps_run_in_containers_with_a_confined_profile`, and each app's
+   applicable verified items (keep intentional custom choices as `deviated`,
+   and mark `<app>_background_jobs_run_from_one_command` as `not_applicable`
+   with `"no background jobs"` as the `reason` when `jobs_command` is `""`).
+   For `the_bucket_lock_stops_deleting_backups`, run this check on
    `server01` with `server01`'s own R2 key (it reads the key from
    `/etc/pgbackrest/pgbackrest.conf` without printing it and passes it to
    `curl` over stdin):

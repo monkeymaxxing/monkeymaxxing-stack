@@ -39,8 +39,10 @@ answers its questions.
 
 3. **Check the open items.** In `monkeymaxxing_stack_checklist.yml`, find
    each `open` item whose event has happened, such as the first reboot
-   after updates. Check it, and record the result. An item stays `done`
-   once its verification passed.
+   after updates. Check each `not_applicable` item to confirm its `reason`
+   still holds, and reopen it if the app now needs it (such as background
+   jobs). Check it, and record the result. An item stays `done` once its
+   verification passed.
 
 4. **Check whether the 1-server setup still fits.** Compare the time since the last
    review with `what_one_server_leaves_out` in the checklist: memory near the

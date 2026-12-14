@@ -50,7 +50,7 @@ agent, and serves the dashboard behind Cloudflare Access.
 | `initial_setup/` | The ten setup chapters (chapters 1 to 9 put the app live; alerts, triage agent, status page, and chapter 10 follow) |
 | `operating_guides/` | One file per operating guide, with steps and verification (including stack upgrades and system assessment) |
 | `CLAUDE.md` | One line, `@AGENTS.md`, so Claude Code reads `AGENTS.md` |
-| `monkeymaxxing_stack_checklist.yml` | Every stack item (`done`, `open`, or `deviated`, with reason), trigger-gated `growth_and_improvement_items`, and `custom_extensions` |
+| `monkeymaxxing_stack_checklist.yml` | Every stack item (`done`, `open`, `deviated`, or `not_applicable`, with reason), trigger-gated `growth_and_improvement_items`, and `custom_extensions` |
 | `mmx_project_settings.yml` | Project settings, apps, SSH keys, and pinned downloaded programs (`stack_software`) |
 | `mmhotline_settings.yml` | MMX template for MMHotline (people, on-call, system summary, alert sources, playbook rules, triage agent, sending services, MMHotline-down alarm, status page), rendered with vault secrets to `/etc/mmhotline/mmhotline_settings.yml` on `util01` |
 | `server_management_scripts/` | `run_mmx_on_util01`, provider scripts written by the coding agent, and server first-boot data |
@@ -740,14 +740,16 @@ MMHotline's dashboard shows its open items. `README.md` links to it.
   password-manager sign-in), tell the person what to look for and record
   what they saw in `last_result`.
 - **`open`** items carry `waits_for`; **`deviated`** items carry
-  `deviation` (what differs and why).
+  `deviation` (what differs and why); **`not_applicable`** items carry
+  `reason` (why the item does not apply to this system, such as no user
+  uploads or no background jobs).
 - A `done` item stays done. No item of the template expires; a team whose
   own rules require a check again after a time adds `verify_again_every`
   to that item, and a `done` item whose `verified_at` is older then counts
   as open again.
 - Each item in `items` has a `part`: `setup` items come first and finish
-  during initial setup (`done` or `deviated`); `later_when_it_happens`
-  items wait for post-setup events or routines.
+  during initial setup (`done`, `deviated`, or `not_applicable`);
+  `later_when_it_happens` items wait for post-setup events or routines.
 - `growth_and_improvement_items` holds trigger-gated growth and optional
   drills with `state: waits_for_its_trigger` (never counted as open until
   triggered, then `open` while in progress and `done` once verified).

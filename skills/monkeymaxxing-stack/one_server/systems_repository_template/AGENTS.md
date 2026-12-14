@@ -19,7 +19,7 @@ change.
 mmx_project_settings.yml           the apps, the schedules, the backups, the alerts, the pinned programs
 inventories/servers.yml            server01: its addresses, its WireGuard keys, each app's image tag and host name
 secrets_vault.age                  every secret, encrypted with the vault passphrase
-monkeymaxxing_stack_checklist.yml   what is done, what is open, and what is deviated, with the evidence
+monkeymaxxing_stack_checklist.yml   what is done, open, deviated, or not applicable, with the evidence
 playbooks/                         one_server, deploy, restore_database, reboot_after_updates
 roles/                             base_server, postgres_and_backups, monitoring_and_outside_alarm, apps_and_tunnel
 mmwatchdog_checks/                 what MMWatchdog checks on server01
@@ -263,8 +263,10 @@ same kind of network.
 
 `monkeymaxxing_stack_checklist.yml` lists every setup and verification item
 in the order the system is built. `state: open` is not proven yet,
-`state: done` passed its verification, and `state: deviated` differs from
-the design, with the reason in `deviation`. An item with
+`state: done` passed its verification, `state: deviated` is an intentional
+custom choice that differs from the design (with the reason in `deviation`),
+and `state: not_applicable` does not apply to this system (with the reason
+in `reason`, such as no background jobs). An item with
 `part: later_when_it_happens` waits for an event, such as the first
 rollback, and is no gap in the setup. An item stays `done` once its
 verification passed: no item expires. A person whose own rules require a
@@ -272,8 +274,8 @@ check again after a time, such as a yearly secret rotation for an audit,
 adds `verify_again_every` to that item, such as `verify_again_every: 12
 months`; when `verified_at` is older, the item counts as open again.
 
-The item names, `last_result`, and `deviation` are read by the person, so
-write them in the person's words.
+The item names, `last_result`, `deviation`, and `reason` are read by the
+person, so write them in the person's words.
 
 ## Moving to the multi-server setup
 

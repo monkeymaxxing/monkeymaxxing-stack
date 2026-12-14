@@ -116,7 +116,7 @@ Look in the order below and stop at the first row that matches:
 | `cloudflare_account_id` or `outside_alarm.worker_url` in `mmx_project_settings.yml` is empty, or `mmx secrets usage` names a missing key | Part 2, "Your server and Cloudflare": [Create your server and Cloudflare](03_create_your_server_and_cloudflare.md), from the Cloudflare and secret steps |
 | `the_site_is_reachable_only_through_the_cloudflare_tunnel` in `monkeymaxxing_stack_checklist.yml` is not `done`, or `public_site_checks_run` is `false` | Part 3, "Install and go live": [Install everything and go live](04_install_everything_and_go_live.md) |
 | `alert_destination.enabled` is `false`, or `the_outside_alarm_fires_when_server01_goes_silent` is not `done` | Part 4, "Alerts": [Turn on alerts](05_turn_on_alerts.md) |
-| Every `part: setup` item is `done` or `deviated` | The setup is finished. Follow the systems repository's `AGENTS.md` for the person's request. |
+| Every `part: setup` item is `done`, `deviated`, or `not_applicable` | The setup is finished. Follow the systems repository's `AGENTS.md` for the person's request. |
 
 ## How long it takes
 

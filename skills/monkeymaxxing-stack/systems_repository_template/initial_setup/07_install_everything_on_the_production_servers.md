@@ -492,7 +492,8 @@ chapter.
    `secrets_in_the_vault_scoped_by_role`,
    `caddy_app_containers_and_the_first_deploy`, and every `part: setup` item
    under `apps.<app>.items` that the running containers and code review
-   prove (mark any app item that does not apply `deviated` with its reason).
+   prove (mark any app item that does not apply `not_applicable` with its
+   `reason`, and any intentional custom choice `deviated` with its `deviation`).
 
    **Tell the person:** no message, because the checklist records the
    results, and chapter 10 shows them.

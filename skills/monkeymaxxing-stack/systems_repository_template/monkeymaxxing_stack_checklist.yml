@@ -2,8 +2,8 @@
 # The list items has two parts, and each item names its part in `part`:
 #
 # part: setup                  the initial setup finishes the item. When the
-#                              setup ends, every Setup item is done, or
-#                              deviated with its reason.
+#                              setup ends, every Setup item is done, deviated
+#                              with its reason, or not_applicable with its reason.
 # part: later_when_it_happens  the item waits for a routine or an event after
 #                              the setup: a routine's first run, the first
 #                              rollback, a team member joining, or a
@@ -11,14 +11,17 @@
 #                              gap in the setup.
 #
 # The Setup items come first, in the order the system is built. People read
-# the checklist, and MMHotline's dashboard shows the open and deviated items
-# of items, in the order of the file.
+# the checklist, and MMHotline's dashboard shows open setup items in the order
+# of the file, folds deviated items neutrally under "Custom choices", and
+# hides not_applicable items.
 #
-# state: open      not proven yet; waits_for says what must happen first
-# state: done      the verification passed; the item gets verified_at (UTC),
-#                  and last_result with what the check measured
-# state: deviated  the system differs from the item's requirement
-#                  deviation says what differs and why
+# state: open            not proven yet; waits_for says what must happen first
+# state: done            the verification passed; the item gets verified_at (UTC),
+#                        and last_result with what the check measured
+# state: deviated        an intentional custom choice that differs from the
+#                        item's requirement; deviation says what differs and why
+# state: not_applicable  the item does not apply to this system (for example,
+#                        no user uploads or no background jobs); reason says why
 #
 # An item becomes done only after its verification passed, and stays done:
 # the template has no item that expires. A team whose own rules require a
@@ -201,7 +204,7 @@ apps:
           true exactly when its worker needs a whole Postgres session, for
           LISTEN/NOTIFY or a session-level advisory lock. An app with no
           background jobs, whose jobs_command is "", marks this item
-          deviated, with no background jobs as the reason.
+          not_applicable, with no background jobs as the reason.
         waits_for: the initial setup
 
       # shop must serve every file in its asset_directory, the previous
@@ -284,7 +287,8 @@ apps:
 
 items:
   # SETUP: the items that the initial setup finishes. Every Setup item is
-  # done, or recorded as deviated with its reason, when the setup ends.
+  # done, deviated with its reason, or not_applicable with its reason when
+  # the setup ends.
   # The accounts, each set up once during the initial setup, then the
   # servers and the tools that operate the servers, in the order the
   # servers and tools are built.
@@ -608,7 +612,8 @@ items:
       and uploads_backup/a_full_copy_passed_in_the_last_8_days alert when a
       copy is late. A
       system whose apps keep no uploads, with backups.uploads_backup_runs_on
-      [], marks this item deviated, with no uploads as the reason.
+      [], marks this item and uploads_copy_keeps_running_and_restores
+      not_applicable, with no uploads as the reason.
     waits_for: the initial setup
 
   # Check the app's containers through Caddy first, then check the tunnel
@@ -994,8 +999,9 @@ items:
     protects_against: alerts, a failed restore drill, and open items that nobody sees
     verification: >-
       the dashboard at https://ops.example.com shows who is on call, the open
-      incidents, one box per pool, the latest commits, and the checklist's
-      open and deviated items.
+      incidents, each server from the fleet view, the latest commits, and the
+      checklist's status (open items while unfinished, Complete once settled,
+      and any custom choices folded quietly).
     waits_for: the first look at the dashboard after the initial setup
 
   # The nightly uploads copy: the setup proves the first copy; the nightly
@@ -1022,7 +1028,9 @@ items:
       `backups.warn_when_one_uploads_copy_hides_more_than_percent_of_an_apps_files`
       percent of a test app's files in R2 makes the next copy warn
       (uploads_backup/the_latest_copy_hid_no_unusual_share_of_an_apps_files),
-      and the copy after a quiet interval closes the warning.
+      and the copy after a quiet interval closes the warning. A system whose
+      apps keep no uploads marks this item not_applicable, with no uploads as
+      the reason, and reopens it when turning on nightly uploads backups.
     waits_for: a week of nightly copies after the initial setup, and an app that keeps uploads
 
   # Move an existing database into the Stack, when the team has one.
@@ -1362,8 +1370,7 @@ growth_and_improvement_items:
       Cloudflare (through the API proxy) and found each record the
       service names. A test email that reaches an outside mailbox with
       spf=pass, dkim=pass, and dmarc=pass in its Authentication-Results
-      header is an optional extra check. A system whose app sends no email
-      marks this item deviated, with no email as the reason.
+      header is an optional extra check.
     trigger: the app sending email, such as sign-up or password-reset messages, or receipts; no part of the initial setup sets up an email sending service, so the coding agent and the person set it up when an app first needs it
 
 # custom_extensions lists what the team added from a recipe or by its own

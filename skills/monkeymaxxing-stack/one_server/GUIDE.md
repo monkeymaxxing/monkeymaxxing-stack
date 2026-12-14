@@ -197,10 +197,10 @@ Introduce each idea when its first action comes, not all at once.
    person has a title naming the company and the purpose, "What this is
    for:", "Do this now:" with numbered one-instruction lines, and the one
    thing to say.
-5. **The checklist records what is done, what is open, and what is
-   deviated, and why.** Mark an item `done` only in the step that proves
-   it. For checks only a person can see, tell the person what to look for
-   and record what they saw in `last_result`.
+5. **The checklist records what is done, what is open, what is deviated,
+   and what is not applicable, and why.** Mark an item `done` only in the
+   step that proves it. For checks only a person can see, tell the person
+   what to look for and record what they saw in `last_result`.
 
 ## The files
 

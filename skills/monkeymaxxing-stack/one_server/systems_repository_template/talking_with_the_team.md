@@ -252,7 +252,7 @@ documentation.
 | doubleshell | The program on the laptop that carries SSH to `server01` through WireGuard, without a VPN on the laptop. |
 | WireGuard | The encrypted private network between the laptop and `server01`. |
 | Operating guide | A tested file of steps for a planned change or recovery, in `operating_guides/`. |
-| Checklist | `monkeymaxxing_stack_checklist.yml`: each item's state (`done`, `open`, or `deviated`) and its evidence. |
+| Checklist | `monkeymaxxing_stack_checklist.yml`: each item's state (`done`, `open`, `deviated`, or `not_applicable`) and its evidence. |
 | System review | A look, on the person's request, at the alerts, a waiting reboot, the restore drill's result, and open checklist items ([Review the system](operating_guides/review_the_system.md)). |
 | Maintenance window | The person's weekly UTC hour (`maintenance_window` in `mmx_project_settings.yml`) for reboots. |
 | Alert pause | MMWatchdog's own maintenance, during a reboot, so the reboot sends no false alert. Say "alert pause" so the pause is not confused with the maintenance window. |

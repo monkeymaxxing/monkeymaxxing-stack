@@ -214,7 +214,7 @@ vars:
       # a missing key is a forgotten setting, so a missing jobs_command is
       # refused, and the empty value says on purpose that there are no jobs.
       # The app's checklist item shop_background_jobs_run_from_one_command
-      # is then deviated, with no background jobs as the reason.
+      # is then not_applicable, with no background jobs as the reason.
       jobs_command: bin/jobs
       # How long a worker gets to finish its current job when its container
       # stops, such as at a deploy, from 10 to 3600 seconds. Without this

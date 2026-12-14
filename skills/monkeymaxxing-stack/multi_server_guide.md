@@ -222,7 +222,7 @@ person reads:** your replies and narration between tool calls, screens, the
 terminal window, tool call descriptions, and comments or fields in the
 systems repository (`mmx_project_settings.yml`, `inventories/servers.yml`,
 `mmhotline_settings.yml`, and the checklist's `title`, `waits_for`,
-`trigger`, `deviation`, and `last_result`). Name what happens instead
+`trigger`, `deviation`, `reason`, and `last_result`). Name what happens instead
 ("when I order your key server", not "in chapter 3"). When opening the
 next chapter, say nothing or "I am reading up on the next part". Chapter
 numbers stay internal to agent instructions.
@@ -281,10 +281,10 @@ exception with its rule, and give its reason.
    passphrase in the password manager opens `recovery_bundle.age`. When
    someone leaves, revoke their tokens at each company and delete their
    key server.
-6. **The checklist records what's done, what's open, and what's deviated,
-   and why.** Mark an item `done` only in the step that proves it; for
-   checks only a person can see, tell them what to look for and record what
-   they saw in `last_result`.
+6. **The checklist records what's done, what's open, what's deviated, and
+   what's not applicable, and why.** Mark an item `done` only in the step
+   that proves it; for checks only a person can see, tell them what to look
+   for and record what they saw in `last_result`.
 
 ## The files
 

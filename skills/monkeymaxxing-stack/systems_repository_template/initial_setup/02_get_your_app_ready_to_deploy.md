@@ -67,7 +67,7 @@ the person's. Then you push the changes and watch the first build.
    - `jobs_command`, the app's background-job command (`""` for an app
      with no background jobs: it then gets no job container, and its
      checklist item `<app>_background_jobs_run_from_one_command` is
-     marked deviated, with no background jobs as the reason), and
+     marked `not_applicable`, with no background jobs as the `reason`), and
      `jobs_connect_directly_to_postgres`, from the app's job library.
      Follow the comment above `jobs_connect_directly_to_postgres` in
      `mmx_project_settings.yml`;
@@ -187,8 +187,9 @@ the person's. Then you push the changes and watch the first build.
 4. **Its checklist items:** copy the `apps.shop` block of the checklist
    under the app's name (`apps.<app>.items`), with the app's name in each
    item's `id` and text. Mark any code-level app item that you verify and
-   prove in this chapter `done` (or `deviated` with its reason, such as
-   `<app>_background_jobs_run_from_one_command` when `jobs_command` is `""`;
+   prove in this chapter `done` (or `not_applicable` with its `reason` for
+   `<app>_background_jobs_run_from_one_command` when `jobs_command` is `""`,
+   or `deviated` with its `deviation` for an intentional custom choice;
    when `asset_directory` is `""`, note that the app has no fingerprinted static
    assets when proving `<app>_deploys_without_dropping_requests`).
    Items that can only be verified once the servers run stay `open`, with

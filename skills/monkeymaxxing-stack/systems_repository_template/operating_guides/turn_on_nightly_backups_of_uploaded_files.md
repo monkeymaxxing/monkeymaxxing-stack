@@ -84,7 +84,13 @@ For the first app that keeps uploads, prepare the bucket, keys, and settings in 
    set `backups.uploads_backup_runs_on: [util_server]`.
    Add rclone's entry back to `software_outside_the_distribution.yml` if
    the entry was deleted while no uploads were backed up.
-   Commit and push the setting.
+   In `monkeymaxxing_stack_checklist.yml`, reopen both
+   `uploads_copied_to_the_locked_bucket_every_night` (`state: open`,
+   removing `reason` and setting `waits_for: the first uploads copy after turning on nightly uploads backups`)
+   and `uploads_copy_keeps_running_and_restores` (`state: open`, removing
+   `reason` and restoring `waits_for: a week of nightly copies after the initial setup`),
+   so the dashboard immediately shows the backup setup as open until verified.
+   Commit and push the changes.
 
    **Check:** `sudo -n -u servers-mmx run-mmx-on-the-servers secrets usage uploads_backup_b2_write_key_id`
    exits 0. Then run the same command for each key:
@@ -103,8 +109,12 @@ For the first app that keeps uploads, prepare the bucket, keys, and settings in 
    for the first copy to pass before verification.
    MMWatchdog warns after the uploads' backup checks have failed for 2 hours.
 6. **Verify** with the `verification` of the checklist item
-   `uploads_copied_to_the_locked_bucket_every_night`, then mark the item done.
-   **Check:** the item's `verification` passes.
+   `uploads_copied_to_the_locked_bucket_every_night`, then mark the item
+   `done`. Confirm `uploads_copy_keeps_running_and_restores` is `open` (or
+   `done`) with its `waits_for`.
+   **Check:** `uploads_copied_to_the_locked_bucket_every_night`'s
+   `verification` passes, and `uploads_copy_keeps_running_and_restores` is
+   `open` (or `done`).
 
 ## If something is different
 

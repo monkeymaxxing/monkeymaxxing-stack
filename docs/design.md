@@ -3341,7 +3341,8 @@ its part in `part`:
 
 - **Setup** (`part: setup`) holds the items that the initial setup
   finishes, in the order the system is built. When the setup ends, every
-  Setup item is `done`, or `deviated` with its reason.
+  Setup item is `done`, `deviated` with its reason, or `not_applicable`
+  with its reason.
 - **Later, when it happens** (`part: later_when_it_happens`) holds the items
   that wait for a routine or an event that every team meets after the
   setup: a routine's first run, the first rollback, a team member joining,
@@ -3378,10 +3379,14 @@ same operating guides finish them on a later day.
 MMHotline's dashboard reads only the top-level `items` list and each
 app's `items`, in the order of the file, so the dashboard does not show
 `growth_and_improvement_items`. Reason: the dashboard is for what needs a
-person now. The growth and improvement items are a separate list, not a
-third `part` inside `items`, because the dashboard lists every open item of
-`items`, and would list twenty waiting items beside the work that needs a
-person.
+person now. Both `deviated` (an intentional custom choice) and
+`not_applicable` (an item that does not apply to this system) count as
+settled setup: `not_applicable` items stay hidden from the dashboard, and
+`deviated` items fold quietly under "Custom choices" so a finished system
+shows "Complete" instead of looking unfinished. The growth and improvement
+items are a separate list, not a third `part` inside `items`, because the
+dashboard reads every applicable item of `items`, and would list twenty
+waiting items beside the work that needs a person.
 
 The checklist holds each protection's evidence only to the point that the
 setup proves. The detailed checks of the Stack's own behavior, such as the
@@ -3407,13 +3412,13 @@ apps:
 items:
   - id: backups_restore_every_week
     title: Backups restore, every week
-    state: open                     # open, done, or deviated
+    state: open                     # open, done, deviated, or not_applicable
     part: later_when_it_happens     # setup, or later_when_it_happens
     protects_against: losing data to a mistake, an attacker on a database server, or an account takeover
     verification: the weekly restore drill restored the end of production's archive on restore01, and each app's check queries passed
     # verify_again_every: 12 months # optional, only a team's own rule adds it; no template item has it
     waits_for: the initial setup              # on open items: what must happen first
-    # done items add verified_at (UTC) and last_result; deviated items add deviation
+    # done items add verified_at (UTC) and last_result; deviated items add deviation; not_applicable items add reason
 growth_and_improvement_items:
   - id: second_app_server
     title: A second app server, app002
@@ -3436,7 +3441,12 @@ what_this_system_does_not_survive: >
   work. A team whose own rules require a check again after a time, such as
   a yearly secret rotation for an audit, adds `verify_again_every` to that
   item; when `verified_at` is older, the item counts as open again.
-- `deviated` carries `deviation`: what differs and why.
+- `deviated` carries `deviation`: what differs and why (shown neutrally
+  under "Custom choices" in MMHotline).
+- `not_applicable` carries `reason`: why the item does not apply to this
+  system (such as an app with no uploads or no background jobs). A
+  `not_applicable` item is hidden from MMHotline's dashboard and revisited
+  during a system review or when the app gains that capability.
 - The items are in two parts, "Setup" and "Later, when it happens", and
   the growth and improvement items follow in their own list.
 
@@ -6144,9 +6154,8 @@ containers. `staging01` runs staging's job containers.
   jobs to having none, the next `every_server` run removes its old job
   container (service and Quadlet file) from every server it set up. The
   jobs-only switch never refuses for such an app. Its checklist item
-  `<app>_background_jobs_run_from_one_command` is marked `deviated`, with no
-  background jobs as the reason, as the email item is for an app with no
-  email.
+  `<app>_background_jobs_run_from_one_command` is marked `not_applicable`,
+  with no background jobs as the `reason`.
 
   `every_server`'s call of `app_server` passes
   `job_containers_run_only_on_the_jobs_servers`.
