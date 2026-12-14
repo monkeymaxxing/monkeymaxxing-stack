@@ -47,16 +47,16 @@ class ScheduleSettings(unittest.TestCase):
 
     def test_the_template_keeps_todays_times(self):
         text = self.explain()
-        self.assertIn('systemd_scheduled_job.systemd_calendar_schedule = "sunday *-*-* 01:00:00"', text)
+        self.assertIn('systemd_scheduled_job.systemd_calendar_schedule = sunday *-*-* 01:00:00', text)
         self.assertIn('OnCalendar=sunday 04:00:00 UTC', text)
 
     def test_the_settings_reach_the_full_backup_and_the_image_cleanup(self):
         text = self.explain(**{'\n  nightly_work_starts_at: "01:00"': '\n  nightly_work_starts_at: "19:30"',
                                '\n  weekly_work_day: sunday': '\n  weekly_work_day: wednesday'})
-        self.assertIn('systemd_calendar_schedule = "wednesday *-*-* 19:30:00"', text)
+        self.assertIn('systemd_calendar_schedule = wednesday *-*-* 19:30:00', text)
         # The differential backups run on the other six days, at the same time.
-        self.assertIn('systemd_calendar_schedule = "monday,tuesday,thursday,friday,saturday,sunday *-*-* 19:30:00"', text)
-        self.assertNotIn('"sunday *-*-*', text)
+        self.assertIn('systemd_calendar_schedule = monday,tuesday,thursday,friday,saturday,sunday *-*-* 19:30:00', text)
+        self.assertNotIn('= sunday *-*-*', text)
         # Three hours after the nightly work starts: 22:30 UTC, computed by the image cleanup's timer template.
         self.assertIn('OnCalendar=wednesday 22:30:00 UTC', text)
 

@@ -145,9 +145,9 @@ class TemplateValidatesWithMmx(unittest.TestCase):
         explained = self.run_mmx(project, "explain", "one_server")
         self.assertEqual(explained.returncode, 0, explained.stdout + explained.stderr)
         text = explained.stdout
-        self.assertIn('inputs.wireguard_preshared_key = "secret: wireguard_preshared_key"', text)
+        self.assertIn('inputs.wireguard_preshared_key = secret: wireguard_preshared_key', text)
         self.assertNotIn("test-value-of-wireguard_preshared_key", text)
-        self.assertIn('file.path = "/etc/wireguard/wg0.preshared_key"', text)
+        self.assertIn('file.path = /etc/wireguard/wg0.preshared_key', text)
 
     CHECK_FILES_LINE = "mmwatchdog_check_files: [every_server.yml, postgres_and_backups.yml, apps_and_tunnel.yml]"
 
@@ -190,10 +190,10 @@ class TemplateValidatesWithMmx(unittest.TestCase):
         kept = '["every_server.yml","postgres_and_backups.yml","apps_and_tunnel.yml","custom_example.yml"]'
         self.assertEqual(text.count("directory.delete_everything_inside_except = " + kept), 2, "the candidate and the live check_groups directories must both keep custom_example.yml")
         # The custom file is rendered into the candidate directory and installed from it.
-        self.assertIn('file.path = "/usr/local/lib/mmwatchdog/candidate_config/check_groups/custom_example.yml"', text)
-        self.assertIn('file.template = "../../mmwatchdog_checks/custom_example.yml"', text)
-        self.assertIn('file.content_from_node_paths[0] = "/usr/local/lib/mmwatchdog/candidate_config/check_groups/custom_example.yml"', text)
-        self.assertIn('file.path = "/etc/mmwatchdog/check_groups/custom_example.yml"', text)
+        self.assertIn('file.path = /usr/local/lib/mmwatchdog/candidate_config/check_groups/custom_example.yml', text)
+        self.assertIn('file.template = ../../mmwatchdog_checks/custom_example.yml', text)
+        self.assertIn('file.content_from_node_paths[0] = /usr/local/lib/mmwatchdog/candidate_config/check_groups/custom_example.yml', text)
+        self.assertIn('file.path = /etc/mmwatchdog/check_groups/custom_example.yml', text)
 
     def test_a_check_file_name_that_climbs_out_of_the_directory_is_refused(self):
         project = self.project_with_check_files("check_file_with_dots", ["every_server.yml", "../bad.yml"])
