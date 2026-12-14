@@ -405,12 +405,12 @@ func (e *environment) saveSecrets(replace string) error {
 	for _, key := range missingList {
 		missing[key] = true
 	}
-	e.say("Vault secrets: this step saves each secret your servers read that the vault still lacks.")
-	e.say("You paste the ones that only a website gives, at hidden prompts. It makes the rest itself, with random values that nobody")
-	e.say("needs to see. The servers' console password comes with lock-the-key-server, or with --replace %s to replace it.", consolePasswordVaultKey)
-	e.say("Then it commits and pushes the vault for you. Your coding agent never sees a value.")
+	e.say("%s", e.style().heading("Vault secrets"))
+	e.sayDim("", "Saves missing vault secrets: website keys at hidden prompts, plus generated random values.")
+	e.sayDim("", "The console password comes with lock-the-key-server (or --replace %s). Your coding agent never sees a value.", consolePasswordVaultKey)
 	var made, later, kept []string
 	var triageChoices []triageChoice
+	randomHeaderPrinted := false
 	for _, item := range plan {
 		if err := e.stopIfInterrupted(); err != nil {
 			return err
@@ -430,9 +430,8 @@ func (e *environment) saveSecrets(replace string) error {
 		var value string
 		switch item.Kind {
 		case typedSecret:
-			e.say("")
-			e.say("%s, saved as %s.", capitalize(item.What), item.Key)
-			e.say("  Why: %s", item.Why)
+			e.section("%s (%s)", capitalize(item.What), item.Key)
+			e.sayDim("  ", "Why: %s", item.Why)
 			var choice triageChoice
 			isTriage := item.Key == triageCredentialKey
 			if isTriage {
@@ -451,14 +450,14 @@ func (e *environment) saveSecrets(replace string) error {
 					return readErr
 				}
 				if content == "" {
-					e.say("  Left for later. Run this step again when you have it.")
+					e.sayUnchanged("  ", "Left for later. Run this step again when you have it.")
 					later = append(later, item.Key)
 					continue
 				}
 				if err := saved.save(item.Key, content); err != nil {
 					return err
 				}
-				e.say("  Saved it as %s.", item.Key)
+				e.sayChanged("  ", "Saved as %s.", item.Key)
 				made = append(made, item.Key)
 				triageChoices = append(triageChoices, choice)
 				continue
@@ -489,11 +488,11 @@ func (e *environment) saveSecrets(replace string) error {
 			if err := saveRandomSecret(saved, item); err != nil {
 				return err
 			}
-			e.say("")
-			e.say("Made %s, a random value nobody needs to see, and saved it as %s.", item.What, item.Key)
-			if item.Why != "" {
-				e.say("  Why: %s", item.Why)
+			if !randomHeaderPrinted {
+				randomHeaderPrinted = true
+				e.section("Generated random secrets (saved in vault)")
 			}
+			e.sayChanged("  ", "%s (%s)", item.Key, item.What)
 			made = append(made, item.Key)
 			continue
 		case consolePasswordSecret:
@@ -512,7 +511,7 @@ func (e *environment) saveSecrets(replace string) error {
 		}
 		value = strings.TrimSpace(value)
 		if value == "" {
-			e.say("  Left for later. Run this step again when you have it.")
+			e.sayUnchanged("  ", "Left for later. Run this step again when you have it.")
 			later = append(later, item.Key)
 			continue
 		}
@@ -529,7 +528,7 @@ func (e *environment) saveSecrets(replace string) error {
 		if err := saved.save(item.Key, value); err != nil {
 			return err
 		}
-		e.say("  Saved it as %s.", item.Key)
+		e.sayChanged("  ", "Saved as %s.", item.Key)
 		made = append(made, item.Key)
 		if checked {
 			err := e.updateResults(func(r *setupResults) {
@@ -561,19 +560,42 @@ func (e *environment) saveSecrets(replace string) error {
 	if err := e.finishVaultChange(saved, e.commandLine); err != nil {
 		return err
 	}
-	e.say("Saved now: %s.", listOrNone(made))
-	e.say("Left for later: %s.", listOrNone(later))
-	e.say("Made by another command: %s.", listOrNone(elsewhere))
+	e.section("Summary")
+	if len(made) == 0 {
+		e.sayUnchanged("  ", "Saved now: none")
+	} else {
+		e.say("  %s", e.style().bold(fmt.Sprintf("Saved now (%d):", len(made))))
+		for _, key := range made {
+			e.sayChanged("    ", "%s", key)
+		}
+	}
+	if len(later) > 0 {
+		e.say("  %s", e.style().bold(fmt.Sprintf("Left for later (%d):", len(later))))
+		for _, key := range later {
+			e.sayWarn("    ", "%s", key)
+		}
+	}
+	if len(elsewhere) > 0 {
+		e.say("  %s", e.style().bold(fmt.Sprintf("Made by another command (%d):", len(elsewhere))))
+		for _, item := range elsewhere {
+			e.sayUnchanged("    ", "%s", item)
+		}
+	}
 	if len(unknown) > 0 {
-		e.say("Read by your playbooks, but not a key this step knows: %s. Ask your coding agent where each comes from.", strings.Join(unknown, ", "))
+		e.say("  %s", e.style().bold(fmt.Sprintf("Read by playbooks, not made here (%d):", len(unknown))))
+		for _, key := range unknown {
+			e.sayWarn("    ", "%s (ask your coding agent where it comes from)", key)
+		}
 	}
 	for _, choice := range triageChoices {
+		e.say("")
 		if choice.expiresOn != "" {
-			e.say("Tell your coding agent to set credential_type: %s and credential_expires_on: \"%s\" under triage_agent in mmhotline_settings.yml. Neither setting is a secret, so your coding agent writes them.", choice.credentialType, choice.expiresOn)
+			e.sayWarn("", "Tell your coding agent to set credential_type: %s and credential_expires_on: %q under triage_agent in mmhotline_settings.yml. Neither setting is a secret, so your coding agent writes them.", choice.credentialType, choice.expiresOn)
 			continue
 		}
-		e.say("Tell your coding agent to set credential_type: %s under triage_agent in mmhotline_settings.yml. That setting is not a secret, so your coding agent writes it.", choice.credentialType)
+		e.sayWarn("", "Tell your coding agent to set credential_type: %s under triage_agent in mmhotline_settings.yml. That setting is not a secret, so your coding agent writes it.", choice.credentialType)
 	}
+	e.say("")
 	e.say(sayTheCodingAgentCarriesOn)
 	return nil
 }

@@ -203,7 +203,7 @@ func runSaveAKey(e *environment, key string) error {
 		if err := saved.save(item.Key, value); err != nil {
 			return "", err
 		}
-		e.say("Saved %s in the vault as %s.", item.What, item.Key)
+		e.sayChanged("", "Saved %s in the vault as %s.", item.What, item.Key)
 		if err := e.finishVaultChange(saved, e.commandLine); err != nil {
 			return "", err
 		}
@@ -240,7 +240,7 @@ func runRandomSecrets(e *environment) error {
 			if err := saved.save("util01_provider_api_token", providerCredential); err != nil {
 				return "", err
 			}
-			e.say("Copied your server provider key into the vault as util01_provider_api_token, for util01's own work.")
+			e.sayChanged("", "Copied server provider key -> vault: util01_provider_api_token")
 		}
 		for _, item := range secretsPlan(settings) {
 			if item.Kind != randomSecret || saved.hasAll(item.Key) {
@@ -251,7 +251,14 @@ func runRandomSecrets(e *environment) error {
 			}
 			made = append(made, item.Key)
 		}
-		e.say("Made and saved in the vault: %s.", listOrNone(made))
+		if len(made) == 0 {
+			e.sayUnchanged("", "Made and saved in the vault: none")
+		} else {
+			e.sayOK("", "Made and saved in the vault:")
+			for _, key := range made {
+				e.sayChanged("  ", "%s", key)
+			}
+		}
 		if err := e.finishVaultChange(saved, e.commandLine); err != nil {
 			return "", err
 		}

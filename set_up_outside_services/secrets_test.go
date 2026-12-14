@@ -277,7 +277,7 @@ func TestSecretsLeavesATypedKeyForLaterOnEnter(t *testing.T) {
 		run(h.e.directory, "--git-dir", origin, "rev-parse", "main") != run(h.e.directory, "rev-parse", "HEAD") {
 		t.Fatalf("random secrets were not committed and pushed after skipping a typed key")
 	}
-	if !strings.Contains(h.out.String(), "Left for later: pushover_application_token.") {
+	if !strings.Contains(h.out.String(), "Left for later (1):\n    ! pushover_application_token") {
 		t.Fatalf("the summary does not list the key left for later:\n%s", h.out)
 	}
 
@@ -310,7 +310,7 @@ func TestSecretsSignedProviderSkipsOnlyOnFirstEmptyAnswer(t *testing.T) {
 		t.Fatalf("skipping first signed prompt saved a value")
 	}
 	if h.vault.values["pg_auto_failover_replication_password"] == "" ||
-		!strings.Contains(h.out.String(), "Left for later: util01_provider_api_token.") {
+		!strings.Contains(h.out.String(), "Left for later (1):\n    ! util01_provider_api_token") {
 		t.Fatalf("skipping first signed prompt did not continue to random secrets:\n%s", h.out)
 	}
 

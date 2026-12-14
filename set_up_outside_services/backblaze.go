@@ -453,11 +453,22 @@ func runBackblaze(e *environment, arguments []string) error {
 		if err != nil {
 			return "", err
 		}
-		e.say("Backblaze B2 keeps your backups, separate from your server provider and Cloudflare.")
-		e.say("This command creates each bucket your system uses, locks the database and uploads backups for %d days,", settings.Vars.Backups.LockBackupsAgainstDeletionForDays)
-		e.say("checks each lock with a test file, makes each server's key with only the access it needs, and saves every key straight into the vault.")
-		e.say("Your master key stays in this command's memory and is never saved. Nobody else sees it, your coding agent included.")
-		e.say("")
+		if !e.forTheCodingAgent {
+			if len(replace) > 0 {
+				e.say("%s", e.style().heading("Backblaze B2 key rotation"))
+				e.sayDim("", "Replacing: %s", strings.Join(sortedNames(replace), ", "))
+				if atOnce {
+					e.sayWarn("", "Old keys will be deleted immediately; servers fail until the next every_server run.")
+				} else {
+					e.sayDim("", "Old keys keep working until every_server runs and you press Enter.")
+				}
+			} else {
+				e.say("%s", e.style().heading("Backblaze B2 setup"))
+				e.sayDim("", "Creates backup buckets (%d-day compliance lock), checks each lock, and saves limited server keys in the vault.", settings.Vars.Backups.LockBackupsAgainstDeletionForDays)
+				e.sayDim("", "Your master key stays in memory only and is never saved.")
+			}
+			e.say("")
+		}
 		keyID, err := e.prompt("Paste your Backblaze keyID (hidden): ")
 		if err != nil {
 			return "", err
@@ -481,13 +492,15 @@ func runBackblaze(e *environment, arguments []string) error {
 				"An account's region cannot change. To keep this account, set b2_s3_endpoint and b2_region to the account's; or make a new Backblaze account in the planned region. Then run this command again",
 				region, accountEndpoint, projectSettingsFile, endpoint)
 		}
-		e.say("Signed in to Backblaze account %s.", client.accountID)
+		e.sayOK("", "Signed in to Backblaze account %s.", client.accountID)
 		if err := e.setUpBackblaze(client, plan, saved, oldKeys); err != nil {
 			return "", err
 		}
-		e.say("")
-		e.say("See the buckets on Backblaze's website: %s", b2BucketsPage)
-		e.say("See the keys: %s", b2KeysPage)
+		if !e.forTheCodingAgent {
+			e.section("Links")
+			e.say("  Buckets: %s", b2BucketsPage)
+			e.say("  Keys:    %s", b2KeysPage)
+		}
 		if atOnce {
 			if err := e.deleteOldKeys(oldKeys, "backblaze", false, client.deleteKey, b2KeysPage); err != nil {
 				return "", err
@@ -497,16 +510,19 @@ func runBackblaze(e *environment, arguments []string) error {
 			return "", err
 		}
 		if atOnce && len(replace) > 0 {
-			e.say("The servers get the new keys at the next run of every_server: tell your coding agent to run it now.")
+			e.sayWarn("", "The servers get the new keys at the next run of every_server: tell your coding agent to run it now.")
 		}
 		// The vault is pushed, so the run can bring the new keys to the servers.
 		// The master key stays in this command's memory only while it waits.
 		if err := e.deleteOldKeys(oldKeys, "backblaze", true, client.deleteKey, b2KeysPage); err != nil {
 			return "", err
 		}
-		e.say(sayTheCodingAgentCarriesOn)
+		if !e.forTheCodingAgent {
+			e.say("")
+			e.say(sayTheCodingAgentCarriesOn)
+		}
 		if settings.uploadsAreBackedUp() && len(settings.Vars.Backups.UploadsBackupRunsOn) == 0 {
-			e.say("The uploads' bucket and key are ready, so your coding agent can now set vars.backups.uploads_backup_runs_on to [util_server].")
+			e.sayWarn("", "The uploads bucket and key are ready; set vars.backups.uploads_backup_runs_on to [util_server].")
 		}
 		return stepDone, nil
 	})
@@ -534,27 +550,33 @@ func (c *b2Client) hasS3Endpoint(endpoint string) bool {
 // setUpBackblaze makes each bucket of the plan match it, checks each lock
 // before the bucket's first key, and saves each server's key in the vault.
 func (e *environment) setUpBackblaze(client *b2Client, plan []b2BucketPlan, saved *savedKeys, oldKeys string) error {
+	var unchangedBuckets []string
 	for _, bucketPlan := range plan {
 		if err := e.stopIfInterrupted(); err != nil {
 			return err
 		}
-		e.say("")
-		e.say("Bucket %s, for %s.", bucketPlan.Name, bucketPlan.Purpose)
-		e.say("  Why: %s", bucketPlan.Why)
 		bucket, changes, err := client.ensureBucket(bucketPlan)
 		if err != nil {
 			return err
 		}
-		if len(changes) == 0 {
-			changes = []string{"The bucket already had the right settings."}
+		headerPrinted := false
+		ensureHeader := func() {
+			if headerPrinted {
+				return
+			}
+			headerPrinted = true
+			e.section("Bucket %s (%s)", bucketPlan.Name, bucketPlan.Purpose)
 		}
-		for _, change := range changes {
-			e.say("  %s", change)
-		}
-		if bucketPlan.ObjectLock {
-			e.say("  Backblaze reports: private, Object Lock on in compliance mode, %d days of default retention, prior versions kept %d days.", bucketPlan.LockDays, bucketPlan.PriorVersionDays)
-		} else {
-			e.say("  Backblaze reports: private, no Object Lock, prior versions kept %d days.", bucketPlan.PriorVersionDays)
+		if len(changes) > 0 {
+			ensureHeader()
+			for _, change := range changes {
+				e.sayChanged("  ", "%s", change)
+			}
+			if bucketPlan.ObjectLock {
+				e.sayDim("  ", "Verified: private, compliance lock %dd, prior versions kept %dd.", bucketPlan.LockDays, bucketPlan.PriorVersionDays)
+			} else {
+				e.sayDim("  ", "Verified: private, no Object Lock, prior versions kept %dd.", bucketPlan.PriorVersionDays)
+			}
 		}
 		needsKeys := false
 		for _, key := range bucketPlan.Keys {
@@ -564,26 +586,60 @@ func (e *environment) setUpBackblaze(client *b2Client, plan []b2BucketPlan, save
 			if err := client.checkLockRefusesDeletion(bucket, bucketPlan.LockDays, e.now()); err != nil {
 				return err
 			}
-			e.say("  Lock check passed: Backblaze gave a new test file %d days of compliance-mode retention and refused to delete it.", bucketPlan.LockDays)
-			e.say("  The test file is hidden now, and the lifecycle rule deletes it once its lock ends.")
+			ensureHeader()
+			e.sayOK("  ", "Lock check passed: test file locked %d days, deletion refused, hidden for cleanup.", bucketPlan.LockDays)
 		}
+		var unchangedKeys []string
 		for _, keyPlan := range bucketPlan.Keys {
-			if err := e.ensureB2Key(client, bucket, keyPlan, saved, oldKeys); err != nil {
+			changed, line, err := e.ensureB2Key(client, bucket, keyPlan, saved, oldKeys)
+			if err != nil {
 				return err
 			}
+			if changed {
+				ensureHeader()
+				e.sayChanged("  ", "%s", line)
+			} else {
+				unchangedKeys = append(unchangedKeys, keyPlan.VaultKeyIDName)
+			}
+		}
+		if headerPrinted {
+			if len(changes) == 0 {
+				if bucketPlan.ObjectLock {
+					e.sayUnchanged("  ", "Bucket settings unchanged (private, compliance lock %dd, prior versions %dd).", bucketPlan.LockDays, bucketPlan.PriorVersionDays)
+				} else {
+					e.sayUnchanged("  ", "Bucket settings unchanged (private, no Object Lock, prior versions %dd).", bucketPlan.PriorVersionDays)
+				}
+			}
+			e.sayUnchangedItems("  ", unchangedKeys)
+		} else {
+			lockSummary := "no lock"
+			if bucketPlan.ObjectLock {
+				lockSummary = fmt.Sprintf("compliance lock %dd", bucketPlan.LockDays)
+			}
+			keyLabel := fmt.Sprintf("%d keys", len(bucketPlan.Keys))
+			if len(bucketPlan.Keys) == 1 {
+				keyLabel = "1 key"
+			}
+			unchangedBuckets = append(unchangedBuckets, fmt.Sprintf("%s (private, %s, %s)", bucketPlan.Name, lockSummary, keyLabel))
+		}
+	}
+	if len(unchangedBuckets) > 0 {
+		e.section("Unchanged buckets")
+		for _, summary := range unchangedBuckets {
+			e.sayUnchanged("  ", "%s", summary)
 		}
 	}
 	return nil
 }
 
-func (e *environment) ensureB2Key(client *b2Client, bucket *b2Bucket, plan b2KeyPlan, saved *savedKeys, oldKeys string) error {
+func (e *environment) ensureB2Key(client *b2Client, bucket *b2Bucket, plan b2KeyPlan, saved *savedKeys, oldKeys string) (bool, string, error) {
 	names := []string{plan.VaultKeyIDName, plan.VaultSecretName}
 	rotating := e.replaceKeys[plan.VaultKeyIDName]
 	var before []string
 	if rotating {
 		ids, err := client.keyIDsNamed(plan.KeyName)
 		if err != nil {
-			return err
+			return false, "", err
 		}
 		before = ids
 	}
@@ -607,19 +663,21 @@ func (e *environment) ensureB2Key(client *b2Client, bucket *b2Bucket, plan b2Key
 		},
 	})
 	if err != nil {
-		return err
+		return false, "", err
 	}
 	if outcome == alreadySaved {
-		e.say("  %s: already in the vault as %s and %s. Unchanged.", capitalize(plan.Purpose), names[0], names[1])
-		return nil
+		return false, "", nil
 	}
-	e.say("  Made %s, %s (ID %s): %s, on this bucket only.", plan.Purpose, plan.KeyName, id, strings.Join(plan.Capabilities, ", "))
-	e.say("    Saved in the vault as %s and %s.", names[0], names[1])
+	verb := "Made"
+	if rotating {
+		verb = "Replaced"
+	}
+	summary := fmt.Sprintf("%s %s (ID %s) -> vault: %s, %s", verb, plan.KeyName, id, names[0], names[1])
 	// During the setup, the recovery bundle's copy at the lock goes up with
 	// this key, so the person never gives the master key twice.
 	if plan.VaultKeyIDName == backupWriteKeyIDVaultName && saved.copyInto != nil {
 		if err := e.keepTheBackupWriteKey(id, applicationKey); err != nil {
-			return fmt.Errorf("keeping the new write key for the recovery bundle's upload failed: %v", err)
+			return false, "", fmt.Errorf("keeping the new write key for the recovery bundle's upload failed: %v", err)
 		}
 	}
 	// The old key keeps working until the servers run with the new one.
@@ -630,7 +688,7 @@ func (e *environment) ensureB2Key(client *b2Client, bucket *b2Bucket, plan b2Key
 			old = append(old, oldKey{Provider: "backblaze", ID: oldID, Name: plan.KeyName})
 		}
 	}
-	return recordOldKeys(oldKeys, old...)
+	return true, summary, recordOldKeys(oldKeys, old...)
 }
 
 // keysToReplace reads --replace-key VAULT_KEY_ID_NAME, which makes a new key

@@ -94,32 +94,31 @@ func (e *environment) deleteOldKeys(path, provider string, wait bool, deleteKey 
 	if len(mine) == 0 {
 		return nil
 	}
-	e.say("")
-	e.say("The old keys of the keys this command replaced:")
+	e.section("Old keys to delete")
 	for _, key := range mine {
-		e.say("  %s (ID %s)", key.Name, key.ID)
+		e.sayWarn("  ", "%s (ID %s)", key.Name, key.ID)
 	}
 	if wait {
-		e.say("They keep working until you press Enter here, so the servers keep working until they have the new keys.")
-		e.say("Tell your coding agent to run now, from its checkout:")
-		e.say("  ./server_management_scripts/run_mmx_on_util01 run every_server")
-		e.say("During a lock-out, it runs instead: sudo -n -u servers-mmx run-mmx-on-the-servers run every_server --connection ssh_only")
-		e.say("Once the run passed and each new key's check in rotate_a_secret.md passed, press Enter to delete the old keys.")
-		e.say("Ctrl-C leaves the old keys working; the next run of this command asks again before it deletes them.")
+		e.say("")
+		e.sayWarn("", "Action needed: deploy the new keys before deleting the old ones.")
+		e.say("  Run on your coding agent:")
+		e.say("    ./server_management_scripts/run_mmx_on_util01 run every_server")
+		e.sayDim("  ", "During a lock-out: sudo -n -u servers-mmx run-mmx-on-the-servers run every_server --connection ssh_only")
+		e.sayDim("  ", "Once the run and rotate_a_secret.md checks pass, press Enter to delete the old keys (Ctrl-C leaves them working).")
 		if _, err := e.confirm("Press Enter to delete the old keys: "); err != nil {
 			e.say("")
-			e.say("The old keys keep working. The next run of this command asks again before it deletes them.")
+			e.sayWarn("", "The old keys keep working. The next run of this command asks again before it deletes them.")
 			return nil
 		}
 	}
 	var left []oldKey
 	for _, key := range mine {
 		if err := deleteKey(key.ID); err != nil && !refusedWith(err, 404) {
-			e.say("  Deleting %s (ID %s) failed (%v). The next run tries again, or delete it by hand: %s", key.Name, key.ID, err, keysPage)
+			e.sayWarn("  ", "Deleting %s (ID %s) failed (%v). The next run tries again, or delete it by hand: %s", key.Name, key.ID, err, keysPage)
 			left = append(left, key)
 			continue
 		}
-		e.say("  Deleted the old key %s (ID %s).", key.Name, key.ID)
+		e.sayChanged("  ", "Deleted old key %s (ID %s).", key.Name, key.ID)
 	}
 	return writeOldKeys(path, append(others, left...))
 }

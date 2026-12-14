@@ -31,114 +31,173 @@ import (
 // version is set at release build time: -ldflags "-X main.version=..."
 var version = "development"
 
-const usage = `set-up-outside-services sets up your system's accounts at Backblaze and
-Cloudflare, the vault's other secrets, your own tokens on this key server, and the
-recovery bundle. During the setup your coding agent runs the account commands for
-you, with each key passed straight from your clipboard; you run the lock yourself
-with ssh key01-lock. You run the other commands from your laptop with
-ssh -t key01, plus a code from your phone once the key server is locked, such as:
+const usage = `set-up-outside-services sets up accounts, vault secrets, and recovery on the key server.
 
-  ssh -t key01 set-up-outside-services backblaze
+Usage:
+  set-up-outside-services <command> [options]
 
-Every command works in the key server's checkout of the systems repository,
-/home/coding-agent/systems_repository, from any folder. backblaze, cloudflare,
-secrets and the coding agent's commands write which steps are done, never a
-secret, to /var/lib/monkeymaxxing-stack/setup_results.json.
+Account setup:
+  backblaze                   Create B2 backup buckets, verify locks, and save server keys
+  cloudflare                  Set up Cloudflare domain, tunnels, R2 buckets, status page, and tokens
+  secrets                     Save missing vault secrets (hidden prompts and random values)
+  save-a-key KEY              Save one registry or outside-service key after checking it
+
+Key server and recovery:
+  lock-the-key-server         Set console password, recovery passphrase, and phone code (ssh key01-lock)
+  make-a-new-recovery-bundle  Rebuild recovery_bundle.age with a new passphrase and emergency codes
+  personal-token              Replace your server-provider token or save staging Access credentials
+
+Automation and info:
+  from-the-coding-agent       Run an account command via sudo with keys on stdin (prints no secrets)
+  version                     Print this program's version
+
+Run from your laptop via ssh -t key01 (or ssh key01-lock). Commands work in
+/home/coding-agent/systems_repository and commit/push vault changes to util01.
+Status notes (never secrets) go to /var/lib/monkeymaxxing-stack/setup_results.json.
+
+Run "set-up-outside-services <command> --help" for per-command flags and details.
+`
+
+var commandHelp = map[string]string{
+	"backblaze": `Usage:
+  set-up-outside-services backblaze [--replace-key VAULT_KEY]... [--delete-the-old-keys-at-once]
+
+Create every B2 bucket with its lock and lifecycle rule, verify each lock with a
+test file, and save each server's limited key in the vault using the account's
+master application key (kept in memory only).
+
+Options:
+  --replace-key VAULT_KEY        Rotate one saved key (for example, pgbackrest_b2_write_key_id).
+                                 The old key keeps working until every_server runs and you press Enter.
+  --delete-the-old-keys-at-once  Delete replaced old keys immediately without waiting (after a break-in).
+`,
+	"cloudflare": `Usage:
+  set-up-outside-services cloudflare [--account-id ID] [--replace-key NAME]... [--replace-every-key] [--delete-the-old-keys-at-once]
+  set-up-outside-services cloudflare --delete-tokens-of-person NAME
+
+From one link token you create with the printed link: find the account, add your
+domain and scan its DNS records, configure workers.dev, make your key server's
+Cloudflare token (in the API proxy and your token file), tunnels, R2 buckets and
+keys, the MMHotline-down alarm token, the status page and your posting key, and
+Access login methods (Passkeys and One-time PIN, plus staging's service token).
+The link token is deleted when the command ends.
+
+Options:
+  --account-id ID                 Name the Cloudflare account when the link token reaches several.
+  --replace-key NAME              Rotate one saved key (for example, shop_R2_ACCESS_KEY_ID).
+  --replace-every-key             Rotate every Cloudflare key this system uses.
+  --delete-the-old-keys-at-once   Delete replaced old keys immediately without waiting (after a break-in).
+  --delete-tokens-of-person NAME  Delete Cloudflare tokens made for a leaving teammate (their key server username).
+`,
+	"secrets": `Usage:
+  set-up-outside-services secrets [--replace KEY]
+
+Save every vault secret the servers read that the vault lacks: website keys at
+hidden prompts (with links to where each is created), and random values nobody
+needs to see. Commits and pushes the vault when finished.
+
+Options:
+  --replace KEY  Re-enter or regenerate one key only. Using
+                 --replace shared_root_console_password_hash creates a new
+                 shared root console password, shown once for your password manager.
+`,
+	"save-a-key": `Usage:
+  set-up-outside-services save-a-key KEY
+
+Save one key only you can give, at a hidden prompt, after checking it against its
+service: container_registry_read_only_token or an app's outside-service key (such
+as shop_STRIPE_API_KEY). Asks for nothing else.
+`,
+	"lock-the-key-server": `Usage:
+  set-up-outside-services lock-the-key-server
+
+Run in your own terminal (ssh key01-lock) as the setup's last step: set the
+servers' shared root console password (shown once), your recovery passphrase
+(shown once), and your phone code. Verifies recovery_bundle.age, commits and
+pushes it with the vault, and uploads a copy to the locked backup bucket.
+A rerun continues where an earlier run stopped.
+`,
+	"make-a-new-recovery-bundle": `Usage:
+  set-up-outside-services make-a-new-recovery-bundle
+
+Run in your own terminal on a locked key server after a lost recovery passphrase:
+creates a new recovery_bundle.age with a new recovery passphrase (shown once),
+your servers' current console password (typed from your password manager), and new
+phone-code emergency codes (saved only in the bundle). Uploads the bundle to the
+locked backup bucket, then commits and pushes it. Your phone needs no new scan.
+`,
+	"personal-token": `Usage:
+  set-up-outside-services personal-token server-provider --server-listing-path PATH [--token-header NAME]
+  set-up-outside-services personal-token staging-access
 
 Commands:
-  backblaze [--replace-key VAULT_KEY]... [--delete-the-old-keys-at-once]
-                                Create every B2 bucket with its lock and lifecycle rule,
-                                check each lock, and save each server's key in the vault,
-                                from the account's master key. --replace-key makes a new
-                                key for a saved one, to rotate it, such as --replace-key
-                                pgbackrest_b2_write_key_id. The old key keeps working until
-                                the servers' run passed and you press Enter;
-                                --delete-the-old-keys-at-once deletes it without waiting,
-                                after a break-in.
-  cloudflare [--account-id ID] [--replace-key NAME]... [--replace-every-key] [--delete-the-old-keys-at-once]
-                                From one link token you make with the link it prints: find
-                                the account (--account-id names it when the token reaches
-                                several), add your domain and copy its DNS records, give the
-                                account its workers.dev address, then make your
-                                key server's Cloudflare token (in the API proxy and your token
-                                file), the tunnels, the R2 buckets and keys, the
-                                MMHotline-down alarm's token, the status page and your own
-                                key for posting to it, and Access's Passkeys and One-time PIN
-                                login methods; save the servers' keys in the vault. With staging01, also
-                                make staging's Access service token, saved in your token
-                                file. The status page waits until your domain is Active, and
-                                the R2 buckets until R2 is on. The link token is deleted when
-                                the command ends.
-                                --replace-key makes a new key for a saved one and saves it,
-                                such as --replace-key shop_R2_ACCESS_KEY_ID; --replace-every-key
-                                replaces all. A key the servers use keeps its old key working
-                                until the servers' run passed and you press Enter, as for
-                                backblaze; --delete-the-old-keys-at-once deletes it at once.
-  cloudflare --delete-tokens-of-person NAME
-                                Delete, by name, the Cloudflare tokens this command made for a
-                                person who leaves the team. NAME is their key server account name.
-  secrets [--replace KEY]       Save every vault secret the servers read that the vault lacks:
-                                the ones only a website gives, at hidden prompts, with the page
-                                where you make each, and random ones nobody needs to see.
-                                --replace KEY enters that one again, and nothing else; --replace
-                                shared_root_console_password_hash makes a new console
-                                password, shown once for your password manager.
-  save-a-key KEY                Save one key only you can give, at a hidden prompt, after its
-                                service's check: container_registry_read_only_token or an
-                                app's key from an outside service, such as shop_STRIPE_API_KEY.
-                                It asks for nothing else.
-  lock-the-key-server                 The setup's last step, in your own window (ssh key01-lock):
-                                the servers' shared root console password, shown once; your
-                                recovery passphrase, shown once; your phone code. Then it
-                                checks that the recovery bundle, recovery_bundle.age, holds
-                                every item, commits and pushes it with the vault, and copies
-                                it into the locked backup bucket. A rerun continues where a
-                                run stopped.
-  make-a-new-recovery-bundle    After a lost recovery passphrase, in your own terminal
-                                (ssh -t key01 set-up-outside-services make-a-new-recovery-bundle),
-                                on a key server whose lock is done: a new recovery bundle
-                                with a new recovery passphrase, shown once, your servers'
-                                current console password, which you type from your password
-                                manager, and new emergency codes for your phone code, saved
-                                only in the bundle. It copies the
-                                bundle into the locked backup bucket, then commits and
-                                pushes it in place of the old one. Your phone needs no new
-                                scan.
-  personal-token server-provider --server-listing-path PATH [--token-header NAME]
-                                Replace your server provider token in the key server's API proxy,
-                                such as after a rotation. PATH is the provider guide's server
-                                listing, such as servers for Hetzner Cloud. NAME is the
-                                guide's header for a provider without Authorization: Bearer,
-                                such as X-Auth-Token for Scaleway. For a provider whose
-                                requests are signed, such as OVHcloud or AWS, it asks for each
-                                value the provider's page gives, or at Google Cloud for the
-                                service account's key file.
-  personal-token staging-access Save staging's Access service token, from your password manager,
-                                in your token file, on a key server where cloudflare did not make it.
-  from-the-coding-agent backblaze | cloudflare [--account-id ID] | save-a-key KEY | random-secrets
-                                Your coding agent's way to run an account command, as root
-                                through the key server's sudo rule, with each key on standard input,
-                                one value per line, so the key never shows in its chat:
-                                backblaze takes the master key's keyID and applicationKey;
-                                cloudflare the link token; save-a-key KEY the value of
-                                container_registry_read_only_token or of an app's key from an
-                                outside service, checked at its service; random-secrets makes
-                                every random vault secret and takes nothing. It prints no key.
-  version                       Print this program's version.
+  server-provider  Replace your server provider token in the key server's API proxy
+                   after checking it. PATH is the provider guide's server listing
+                   (such as servers for Hetzner Cloud). NAME is the header for a
+                   provider without Authorization: Bearer (such as X-Auth-Token for
+                   Scaleway). Signed providers (OVHcloud, AWS, Google Cloud) prompt
+                   for each credential value or key file.
+  staging-access   Save staging's Access service token from your password manager
+                   into your token file on a key server where cloudflare did not make it.
+`,
+	"from-the-coding-agent": `Usage:
+  set-up-outside-services from-the-coding-agent backblaze
+  set-up-outside-services from-the-coding-agent cloudflare [--account-id ID]
+  set-up-outside-services from-the-coding-agent save-a-key KEY
+  set-up-outside-services from-the-coding-agent random-secrets
 
-backblaze, cloudflare, secrets, lock-the-key-server, make-a-new-recovery-bundle and the
-coding agent's commands each commit and push the vault to the main copy on util01, and refuse a repository with
-other changes not pushed. Before util01 exists, the key server's checkout is the
-main copy: they commit there.
-`
+Runs an account command as root through the key server's sudo rule with each key
+read from standard input (one value per line), so no key appears in agent chat:
+  backblaze       Reads master keyID and applicationKey on stdin.
+  cloudflare      Reads the link token on stdin.
+  save-a-key KEY  Reads the value for container_registry_read_only_token or an app key on stdin.
+  random-secrets  Generates all missing random vault secrets (reads nothing).
+`,
+	"version": `Usage:
+  set-up-outside-services version
+
+Print this program's version.
+`,
+}
+
+func helpText(arguments []string) (string, bool, error) {
+	if len(arguments) == 0 || arguments[0] == "--help" || arguments[0] == "-h" {
+		return usage, true, nil
+	}
+	if arguments[0] == "help" {
+		if len(arguments) == 1 {
+			return usage, true, nil
+		}
+		if len(arguments) > 2 {
+			return "", true, fmt.Errorf("help takes at most one command name: %w", errUsage)
+		}
+		text, ok := commandHelp[arguments[1]]
+		if !ok {
+			return "", true, fmt.Errorf("unknown command %q: %w", arguments[1], errUsage)
+		}
+		return text, true, nil
+	}
+	if text, ok := commandHelp[arguments[0]]; ok {
+		for _, arg := range arguments[1:] {
+			if arg == "--help" || arg == "-h" {
+				return text, true, nil
+			}
+		}
+	}
+	return "", false, nil
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
 func run(arguments []string, out, errorOut io.Writer) int {
-	if len(arguments) == 0 || arguments[0] == "--help" || arguments[0] == "-h" || arguments[0] == "help" {
-		fmt.Fprint(out, usage)
+	if text, handled, err := helpText(arguments); handled {
+		if err != nil {
+			fmt.Fprintf(errorOut, "Stopped: %v.\n", trimPeriod(err.Error()))
+			return 4
+		}
+		fmt.Fprint(out, text)
 		return 0
 	}
 	if arguments[0] == "version" {
@@ -556,13 +615,6 @@ func (e *environment) setValueOnScreen(on bool) {
 func (e *environment) clearValueFromScreen() {
 	e.clearScreen()
 	e.setValueOnScreen(false)
-}
-
-func listOrNone(items []string) string {
-	if len(items) == 0 {
-		return "none"
-	}
-	return strings.Join(items, "; ")
 }
 
 func trimPeriod(text string) string {

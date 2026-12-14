@@ -464,7 +464,7 @@ func TestOneTimePINThatExistsAlreadyIsSuccess(t *testing.T) {
 	if err := h.runCloudflare(); err != nil {
 		t.Fatalf("cloudflare: %v\n%s", err, h.out)
 	}
-	if !strings.Contains(h.out.String(), "One-time PIN is a login method already") || !strings.Contains(h.out.String(), "Added Passkeys as a login method") || len(h.cloudflare.LiveTokensNamed(shortLivedAccessTokenName)) != 0 {
+	if !strings.Contains(h.out.String(), "Login methods unchanged: One-time PIN.") || !strings.Contains(h.out.String(), "Added Passkeys as a login method.") || len(h.cloudflare.LiveTokensNamed(shortLivedAccessTokenName)) != 0 {
 		t.Fatal("a 409 means One-time PIN is there, Passkeys is still added, and the short-lived token is deleted")
 	}
 }
@@ -481,8 +481,10 @@ func TestNoShortLivedTokenWhenAccessHasEverything(t *testing.T) {
 	if err := h.runCloudflare(); err != nil {
 		t.Fatalf("cloudflare: %v\n%s", err, h.out)
 	}
-	if strings.Contains(h.out.String(), "sets up Access") {
-		t.Fatal("no short-lived Access token is needed")
+	for _, token := range h.cloudflare.Tokens {
+		if token.Name == shortLivedAccessTokenName {
+			t.Fatal("no short-lived Access token should be created when Access already has everything")
+		}
 	}
 }
 
@@ -494,7 +496,7 @@ func TestRerunAddsMissingPasskeysLoginMethod(t *testing.T) {
 	if err := h.runCloudflare(); err != nil {
 		t.Fatalf("cloudflare: %v\n%s", err, h.out)
 	}
-	if !strings.Contains(h.out.String(), "One-time PIN is a login method already") || !strings.Contains(h.out.String(), "Added Passkeys as a login method") {
+	if !strings.Contains(h.out.String(), "Login methods unchanged: One-time PIN.") || !strings.Contains(h.out.String(), "Added Passkeys as a login method.") {
 		t.Fatalf("expected One-time PIN unchanged and Passkeys added:\n%s", h.out)
 	}
 	if len(h.cloudflare.IdentityProviders) != 2 || len(h.cloudflare.LiveTokensNamed(shortLivedAccessTokenName)) != 0 {

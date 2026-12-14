@@ -589,17 +589,19 @@ func runCloudflare(e *environment, arguments []string) error {
 		if err != nil {
 			return "", err
 		}
-		if len(read.replace) > 0 {
-			e.say("Cloudflare: this command replaces these keys and saves each new one where the old one was:")
-			e.say("  %s", strings.Join(sortedNames(read.replace), ", "))
-			if read.atOnce {
-				e.say("It deletes each old key at Cloudflare at once, so the servers that use one fail until their next run.")
+		if !e.forTheCodingAgent {
+			if len(read.replace) > 0 {
+				e.say("%s", e.style().heading("Cloudflare key rotation"))
+				e.sayDim("", "Replacing: %s", strings.Join(sortedNames(read.replace), ", "))
+				if read.atOnce {
+					e.sayWarn("", "Old keys will be deleted immediately; servers fail until the next every_server run.")
+				} else {
+					e.sayDim("", "Old keys keep working until every_server runs and you press Enter.")
+				}
 			} else {
-				e.say("A key the servers use keeps its old key working until the servers' run passed and you press Enter.")
+				e.say("%s", e.style().heading("Cloudflare setup"))
+				e.sayDim("", "Sets up your domain, key server token, tunnels, R2 buckets, status page, server tokens, and Access.")
 			}
-		} else {
-			e.say("Cloudflare: this command adds your domain, makes your key server's Cloudflare token, your tunnels, R2 buckets, and the keys")
-			e.say("your servers use, the status page, and Access's Passkeys and One-time PIN login methods. It saves every secret straight into the vault or your token file.")
 		}
 		accountID := read.accountID
 		if accountID == "" {
@@ -620,8 +622,7 @@ func runCloudflare(e *environment, arguments []string) error {
 		accountID = link.accountID
 		notes["cloudflare_account_id"] = accountID
 
-		e.say("")
-		e.say("Your domain %s at Cloudflare:", domain)
+		e.section("Domain %s", domain)
 		zone, err := e.addTheDomain(link, settings, domain)
 		if err != nil {
 			return "", err
@@ -641,7 +642,7 @@ func runCloudflare(e *environment, arguments []string) error {
 			case dnssecOff:
 				notes["domain_dnssec_on"] = "no"
 			}
-			e.say("  The domain points at Cloudflare once its registrar names these two nameservers: %s.", strings.Join(zone.NameServers, ", "))
+			e.sayWarn("  ", "Action needed: point your registrar's nameservers to %s.", strings.Join(zone.NameServers, ", "))
 		}
 
 		plan, err := cloudflareAccountTokenPlan(settings, accountID)
@@ -654,19 +655,26 @@ func runCloudflare(e *environment, arguments []string) error {
 		}
 		statusPage := done.statusPage
 
-		e.say("")
-		e.say("See the account's tokens: https://dash.cloudflare.com/%s/api-tokens", accountID)
-		e.say("See the R2 buckets: %s", r2OverviewPage(accountID))
-		e.say("See the tunnels: https://dash.cloudflare.com/one/, then Networks, Tunnels.")
-		e.say("")
-		e.say("For your coding agent's settings, none of which is a secret:")
+		if !e.forTheCodingAgent {
+			e.section("Links")
+			e.say("  Tokens:  https://dash.cloudflare.com/%s/api-tokens", accountID)
+			e.say("  R2:      %s", r2OverviewPage(accountID))
+			e.say("  Tunnels: https://dash.cloudflare.com/one/ (Networks, Tunnels)")
+		}
+		var settingLines []string
 		if settings.uploadsAreBackedUp() {
 			notes["uploads_r2_s3_endpoint"] = "https://" + accountID + ".r2.cloudflarestorage.com"
-			e.say("  vars.backups.uploads_r2_s3_endpoint: %s", notes["uploads_r2_s3_endpoint"])
+			settingLines = append(settingLines, "vars.backups.uploads_r2_s3_endpoint: "+notes["uploads_r2_s3_endpoint"])
 		}
 		if statusPage.R2BucketURL != "" {
 			notes["status_page_r2_bucket_url"] = statusPage.R2BucketURL
-			e.say("  status_page.r2_bucket_url in mmhotline_settings.yml: %s", statusPage.R2BucketURL)
+			settingLines = append(settingLines, "status_page.r2_bucket_url (mmhotline_settings.yml): "+statusPage.R2BucketURL)
+		}
+		if len(settingLines) > 0 {
+			e.section("Settings (not secret)")
+			for _, line := range settingLines {
+				e.say("  %s", line)
+			}
 		}
 		tokensPage := "https://dash.cloudflare.com/" + accountID + "/api-tokens"
 		if read.atOnce {
@@ -678,7 +686,7 @@ func runCloudflare(e *environment, arguments []string) error {
 			return "", err
 		}
 		if read.atOnce && len(read.replace) > 0 {
-			e.say("The servers get the new keys at the next run of every_server: tell your coding agent to run it now.")
+			e.sayWarn("", "The servers get the new keys at the next run of every_server: tell your coding agent to run it now.")
 		}
 		// The vault is pushed, so the run can bring the new keys to the servers.
 		// The link token stays in this command's memory only while it waits.
@@ -694,7 +702,10 @@ func runCloudflare(e *environment, arguments []string) error {
 				"Turn R2 on once at %s: Cloudflare's checkout asks for a card.\n%s\n"+
 				"Then run this command again, with a new link token: it makes only what is missing", r2OverviewPage(accountID), r2CostLines)
 		}
-		e.say(sayTheCodingAgentCarriesOn)
+		if !e.forTheCodingAgent {
+			e.say("")
+			e.say(sayTheCodingAgentCarriesOn)
+		}
 		return stepDone, nil
 	})
 }
@@ -725,29 +736,32 @@ func (e *environment) setUpCloudflare(link *cloudflareClient, settings systemSet
 		return cloudflareSetUp{}, err
 	}
 
-	e.say("")
-	e.say("Your key server's Cloudflare token: your coding agent sets up tunnels, DNS, Access, the cache rule, and R2 with it,")
-	e.say("through the API proxy, without reading it. It cannot make tokens. It is yours, named after you, and deleted when you leave.")
+	e.section("Key server token")
 	keyServer, err := e.ensureKeyServerToken(link, settings, accountID, ids)
 	if err != nil {
 		return cloudflareSetUp{}, err
 	}
 
-	e.say("")
-	e.say("Tunnels: your servers open these connections out to Cloudflare, so no server needs an open web port.")
+	e.section("Tunnels")
+	var unchangedTunnels []string
 	for _, tunnel := range tunnelsPlan(settings) {
 		if err := e.stopIfInterrupted(); err != nil {
 			return cloudflareSetUp{}, err
 		}
-		if err := e.ensureTunnelToken(keyServer, tunnel, saved); err != nil {
+		changed, err := e.ensureTunnelToken(keyServer, tunnel, saved)
+		if err != nil {
 			return cloudflareSetUp{}, err
 		}
+		if !changed {
+			unchangedTunnels = append(unchangedTunnels, tunnel.Name)
+		}
 	}
+	e.sayUnchangedItems("  ", unchangedTunnels)
 
 	r2IsOff := false
 	if apps := settings.appsWithUploads(); len(apps) > 0 {
-		e.say("")
-		e.say("R2 buckets: your apps keep their uploaded files in R2, outside the app servers.")
+		e.section("R2 buckets")
+		var unchangedBuckets []string
 	buckets:
 		for _, name := range apps {
 			buckets := [][2]string{{"uploads bucket", settings.Vars.Apps[name].ProductionUploadsR2Bucket}}
@@ -759,23 +773,23 @@ func (e *environment) setUpCloudflare(link *cloudflareClient, settings systemSet
 				created, err := keyServer.ensureR2Bucket(bucket[1])
 				if r2IsTurnedOff(err) {
 					r2IsOff = true
-					e.say("  R2 is not turned on in this account yet, so the buckets and their keys wait.")
+					e.sayWarn("  ", "R2 is not turned on in this account yet; upload buckets and their keys wait.")
 					break buckets
 				}
 				if err != nil {
 					return cloudflareSetUp{}, err
 				}
 				if created {
-					e.say("  Created %s's %s %s.", name, bucket[0], bucket[1])
+					e.sayChanged("  ", "Created %s's %s %s.", name, bucket[0], bucket[1])
 				} else {
-					e.say("  %s's %s %s exists already. Unchanged.", capitalize(name), bucket[0], bucket[1])
+					unchangedBuckets = append(unchangedBuckets, bucket[1])
 				}
 			}
 		}
+		e.sayUnchangedItems("  ", unchangedBuckets)
 	}
 
-	e.say("")
-	e.say("The status page at %s tells your customers about a problem, even while your servers are down.", settings.Vars.StatusPageHostName)
+	e.section("Status page (%s)", settings.Vars.StatusPageHostName)
 	// Cloudflare connects the page's host name to its bucket only in a zone
 	// that is Active, so a Pending domain leaves the page for a rerun.
 	zone, zoneStatus, err := keyServer.zoneOf(settings.Vars.StatusPageHostName)
@@ -795,27 +809,25 @@ func (e *environment) setUpCloudflare(link *cloudflareClient, settings systemSet
 	var statusPage statusPageSetUp
 	switch {
 	case zoneStatus != "active":
-		e.say("  The status page waits until your domain %s is Active at Cloudflare; Cloudflare shows the domain as %s now.", zone, zoneStatus)
-		e.say("  Run set-up-outside-services cloudflare again then: it makes only what is missing. See the domain's status: https://dash.cloudflare.com/%s/%s", accountID, zone)
+		e.sayWarn("  ", "The status page waits until your domain %s is Active at Cloudflare (currently %s).", zone, zoneStatus)
+		e.sayDim("  ", "Rerun set-up-outside-services cloudflare once Active: https://dash.cloudflare.com/%s/%s", accountID, zone)
 	case statusPageWaitsForR2:
-		e.say("  The status page keeps its files in R2, which is off in this account, so the page waits. The rest of this run carries on.")
-		e.say("  Turn R2 on once at %s: Cloudflare's checkout asks for a card, and the page's few files cost nothing.", r2OverviewPage(accountID))
-		e.say("  Then run set-up-outside-services cloudflare again, with a new link token: it adds only the status page.")
+		e.sayWarn("  ", "The status page keeps its files in R2, which is off in this account, so the page waits.")
+		e.sayDim("  ", "Turn R2 on at %s, then rerun set-up-outside-services cloudflare with a new link token.", r2OverviewPage(accountID))
 	default:
 		statusPage, err = e.runMMHotlineStatusPageSetUp(accountID, settings.Vars.StatusPageHostName, keyServer.token)
 		if err != nil {
 			return cloudflareSetUp{}, err
 		}
-		e.say("  MMHotline set up the page's bucket %s, its host name, and the rule that serves the page.", statusPage.BucketName)
 		plan = append(plan, statusPageCredentialPlan(settings, accountID, statusPage.BucketName))
 		if err := e.updateTokenFile(e.tokenFilePath(settings), map[string]string{statusPageBucketURLVariable: statusPage.R2BucketURL}); err != nil {
 			return cloudflareSetUp{}, err
 		}
-		e.say("  Wrote the page's bucket address, which is not a secret, into your token file as %s.", statusPageBucketURLVariable)
+		e.sayChanged("  ", "Set up bucket %s, host name, and rewrite rule; saved %s in token file.", statusPage.BucketName, statusPageBucketURLVariable)
 	}
 
-	e.say("")
-	e.say("The servers' tokens: each belongs to the Cloudflare account, not to you, so it keeps working when a person leaves.")
+	e.section("Server tokens")
+	var unchangedCredentials []string
 	for _, credential := range plan {
 		if err := e.stopIfInterrupted(); err != nil {
 			return cloudflareSetUp{}, err
@@ -823,14 +835,18 @@ func (e *environment) setUpCloudflare(link *cloudflareClient, settings systemSet
 		if r2IsOff && credential.Form == r2KeyForm {
 			continue
 		}
-		if err := e.ensureCloudflareCredential(link, credential, ids, saved, oldKeys); err != nil {
+		changed, err := e.ensureCloudflareCredential(link, credential, ids, saved, oldKeys)
+		if err != nil {
 			return cloudflareSetUp{}, err
 		}
+		if !changed {
+			unchangedCredentials = append(unchangedCredentials, credential.VaultNames[0])
+		}
 	}
+	e.sayUnchangedItems("  ", unchangedCredentials)
 
 	if statusPage.BucketName != "" {
-		e.say("")
-		e.say("Your own key for posting to the status page from this key server while util01 is down.")
+		e.section("Status page posting key")
 		if err := e.ensureStatusPagePostingKey(link, settings, accountID, statusPage.BucketName, ids); err != nil {
 			return cloudflareSetUp{}, err
 		}
@@ -866,17 +882,16 @@ func sortedNames(set map[string]bool) []string {
 // link token of the same name that a stopped run left.
 func (e *environment) askForTheLinkToken(settings systemSettings, accountID string) (*cloudflareClient, error) {
 	if !e.forTheCodingAgent {
-		e.say("")
-		e.say("Making tokens needs one token that only you can make, on Cloudflare's website: the link token.")
-		e.say("Open this link, which fills in its one permission, Account API Tokens Edit, and its name:")
-		e.say("  %s", tokenMakingLink(settings, e.person))
+		e.section("Link token (one-time)")
+		e.say("  1. Open: %s", tokenMakingLink(settings, e.person))
+		step := 2
 		if accountID != "" {
-			e.say("If Cloudflare asks which account, pick the one whose ID is %s (cloudflare_account_id).", accountID)
+			e.say("  %d. If Cloudflare asks which account, pick the one whose ID is %s (cloudflare_account_id).", step, accountID)
+			step++
 		}
-		e.say("Keep the link's settings. The page is long: scroll to the bottom, below the list of permissions.")
-		e.say("Select Review token, then Create token.")
-		e.say("Cloudflare shows the token only once: copy all of it and paste it below.")
-		e.say("This command sets the link token to end by itself after 24 hours and deletes it when the run ends, so no token that can make tokens stays behind.")
+		e.say("  %d. Keep the pre-filled settings; scroll to the bottom, below the list of permissions.", step)
+		e.say("  %d. Select Review token, then Create token.", step+1)
+		e.sayDim("  ", "Cloudflare shows the token only once: copy all of it and paste below. This run sets a 24h TTL and deletes it at the end.")
 		e.say("")
 	}
 	value, err := e.prompt("Link token (hidden): ")
@@ -897,7 +912,7 @@ func (e *environment) askForTheLinkToken(settings systemSettings, accountID stri
 		return nil, fmt.Errorf("%v. Most likely the token was not copied whole, or it was made in another account than %s. "+
 			"Make a new link token with the link, in account %s, copy all of it, and run this command again", err, link.accountID, link.accountID)
 	}
-	e.say("The link token works in account %s.", link.accountID)
+	e.sayOK("", "Signed in to Cloudflare account %s.", link.accountID)
 	if err := e.acceptLinkToken(settings, link, id); err != nil {
 		return nil, err
 	}
@@ -983,7 +998,7 @@ func (e *environment) acceptLinkToken(settings systemSettings, link *cloudflareC
 		if err := link.deleteAccountToken(token.ID); err != nil {
 			return err
 		}
-		e.say("Deleted an earlier link token (ID %s), left by a run that stopped.", token.ID)
+		e.sayChanged("  ", "Deleted an earlier link token (ID %s), left by a run that stopped.", token.ID)
 	}
 	link.id = id
 	// After the check that it can manage tokens and before anything is
@@ -996,10 +1011,12 @@ func (e *environment) acceptLinkToken(settings systemSettings, link *cloudflareC
 			"Make a new link token with the link above and run this command again. If this happens again, "+
 			"give the link token an end date on Cloudflare's form, under TTL, before you select Review token", err)
 	}
-	if changed {
-		e.say("Set the link token to end by itself at %s UTC tomorrow, in case this run is cut off. The run deletes it at its end.", ends.Format("15:04"))
-	} else {
-		e.say("The link token ends by itself at %s UTC already, sooner than 24 hours from now. Unchanged. The run deletes it at its end.", ends.UTC().Format("2006-01-02 15:04"))
+	if !e.forTheCodingAgent {
+		if changed {
+			e.sayDim("  ", "Set the link token to end by itself at %s UTC tomorrow, in case this run is cut off. The run deletes it at its end.", ends.Format("15:04"))
+		} else {
+			e.sayDim("  ", "The link token ends by itself at %s UTC already, sooner than 24 hours from now. Unchanged. The run deletes it at its end.", ends.UTC().Format("2006-01-02 15:04"))
+		}
 	}
 	return nil
 }
@@ -1007,10 +1024,10 @@ func (e *environment) acceptLinkToken(settings systemSettings, link *cloudflareC
 func (e *environment) deleteTheLinkToken(link *cloudflareClient) {
 	e.say("")
 	if err := link.deleteAccountToken(link.id); err != nil {
-		e.say("Deleting the link token failed (%v). Delete it on Cloudflare's website: https://dash.cloudflare.com/%s/api-tokens", err, link.accountID)
+		e.sayWarn("", "Deleting the link token failed (%v). Delete it on Cloudflare's website: https://dash.cloudflare.com/%s/api-tokens", err, link.accountID)
 		return
 	}
-	e.say("Deleted the link token at Cloudflare. A later run takes a new one from the same link.")
+	e.sayOK("", "Deleted the link token at Cloudflare.")
 }
 
 // ensurePersonsToken keeps a person's own token while Cloudflare lists
@@ -1052,10 +1069,10 @@ func (e *environment) ensurePersonsToken(link *cloudflareClient, plan cloudflare
 	e.leaveCriticalSection()
 	for _, old := range named {
 		if err := link.deleteAccountToken(old.ID); err != nil {
-			e.say("  Deleting the earlier token %q (ID %s) failed (%v). Delete it by hand: https://dash.cloudflare.com/%s/api-tokens", plan.TokenName, old.ID, err, link.accountID)
+			e.sayWarn("  ", "Deleting earlier token %q (ID %s) failed (%v). Delete it by hand: https://dash.cloudflare.com/%s/api-tokens", plan.TokenName, old.ID, err, link.accountID)
 			continue
 		}
-		e.say("  Deleted the earlier token %q (ID %s) at Cloudflare.", plan.TokenName, old.ID)
+		e.sayChanged("  ", "Deleted earlier token %q (ID %s) at Cloudflare.", plan.TokenName, old.ID)
 	}
 	return token, true, nil
 }
@@ -1093,18 +1110,16 @@ func (e *environment) ensureKeyServerToken(link *cloudflareClient, settings syst
 		if err := link.updateAccountToken(token.ID, plan, ids); err != nil {
 			return nil, fmt.Errorf("updating the rights of your key server's token %q (ID %s) failed: %v. It still works with its earlier rights; run this command again", plan.TokenName, token.ID, err)
 		}
-		e.say("  Your key server's token %q (ID %s) is in your token file and the API proxy already. Updated its rights to: %s. Its value stays the same.", plan.TokenName, token.ID, describePolicies(plan.Policies))
+		e.sayChanged("  ", "Key server token %q (ID %s) kept its value. Updated its rights to: %s.", plan.TokenName, token.ID, describePolicies(plan.Policies))
 		return &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your key server's Cloudflare token"}, nil
 	}
 	if !made {
-		e.say("  Your key server's token %q (ID %s) is in your token file and the API proxy already. Unchanged.", plan.TokenName, token.ID)
+		e.sayUnchanged("  ", "Unchanged: %q (ID %s) in API proxy and token file.", plan.TokenName, token.ID)
 		return &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: held, accountID: accountID, who: "your key server's Cloudflare token"}, nil
 	}
-	e.say("  Made your key server's token %q (ID %s): %s.", plan.TokenName, token.ID, describePolicies(plan.Policies))
-	e.say("  Saved it in the API proxy and in %s as %s.", path, keyServerTokenVariable)
+	e.sayChanged("  ", "Made %q (ID %s) -> API proxy and %s (%s).", plan.TokenName, token.ID, path, keyServerTokenVariable)
 	if held != "" && heldID == "" {
-		e.say("  Your token file held an earlier Cloudflare token that is not an account token of account %s, such as a token you made yourself.", accountID)
-		e.say("  This command cannot delete it. Delete it on your profile's API Tokens page if it is yours: https://dash.cloudflare.com/profile/api-tokens")
+		e.sayWarn("  ", "Your token file held an earlier token outside account %s. Delete it if yours: https://dash.cloudflare.com/profile/api-tokens", accountID)
 	}
 	return &cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: token.Value, accountID: accountID, who: "your key server's Cloudflare token"}, nil
 }
@@ -1127,50 +1142,48 @@ func (e *environment) ensureStatusPagePostingKey(link *cloudflareClient, setting
 		return err
 	}
 	if !made {
-		e.say("  Your posting key %q (ID %s) is in your token file already. Unchanged.", plan.TokenName, token.ID)
+		e.sayUnchanged("  ", "Unchanged: %q (ID %s) in token file.", plan.TokenName, token.ID)
 		return nil
 	}
-	e.say("  Made your posting key %q (ID %s): %s.", plan.TokenName, token.ID, describePolicies(plan.Policies))
-	e.say("  Saved it in %s as %s and %s.", path, postingKeyIDVariable, postingSecretVariable)
+	e.sayChanged("  ", "Made %q (ID %s) -> %s (%s, %s).", plan.TokenName, token.ID, path, postingKeyIDVariable, postingSecretVariable)
 	return nil
 }
 
-func (e *environment) ensureTunnelToken(client *cloudflareClient, tunnel tunnelPlan, saved *savedKeys) error {
+func (e *environment) ensureTunnelToken(client *cloudflareClient, tunnel tunnelPlan, saved *savedKeys) (bool, error) {
 	replacing := e.replaceKeys[tunnel.VaultName]
 	if saved.hasAll(tunnel.VaultName) && !replacing {
-		e.say("  Tunnel %s: its token is already in the vault as %s. Unchanged.", tunnel.Name, tunnel.VaultName)
-		return nil
+		return false, nil
 	}
 	id, created, err := client.ensureTunnel(tunnel.Name)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if replacing && !created {
 		if err := client.giveTunnelANewSecret(id); err != nil {
-			return err
+			return false, err
 		}
 	}
 	token, err := client.tunnelToken(id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	// The token belongs to the tunnel: a failed save leaves nothing to
 	// revoke, and a rerun reads the same tunnel's token again.
 	if err := saved.save(tunnel.VaultName, token); err != nil {
-		return fmt.Errorf("%v. The tunnel %s exists at Cloudflare; a rerun saves its token", err, tunnel.Name)
+		return false, fmt.Errorf("%v. The tunnel %s exists at Cloudflare; a rerun saves its token", err, tunnel.Name)
 	}
 	switch {
 	case replacing && !created:
-		e.say("  Gave the tunnel %s (ID %s) a new secret, so its old token opens no new connection. Saved its new token in the vault as %s.", tunnel.Name, id, tunnel.VaultName)
+		e.sayChanged("  ", "Rotated tunnel %s (ID %s) secret -> vault: %s", tunnel.Name, id, tunnel.VaultName)
 	case created:
-		e.say("  Created the tunnel %s (ID %s), for %s. Saved its token in the vault as %s.", tunnel.Name, id, tunnel.Routes, tunnel.VaultName)
+		e.sayChanged("  ", "Created tunnel %s (ID %s) -> vault: %s", tunnel.Name, id, tunnel.VaultName)
 	default:
-		e.say("  Found the tunnel %s (ID %s), for %s. Saved its token in the vault as %s.", tunnel.Name, id, tunnel.Routes, tunnel.VaultName)
+		e.sayChanged("  ", "Found tunnel %s (ID %s) -> vault: %s", tunnel.Name, id, tunnel.VaultName)
 	}
-	return nil
+	return true, nil
 }
 
-func (e *environment) ensureCloudflareCredential(client *cloudflareClient, plan cloudflareCredentialPlan, ids map[permissionGroup]string, saved *savedKeys, oldKeys string) error {
+func (e *environment) ensureCloudflareCredential(client *cloudflareClient, plan cloudflareCredentialPlan, ids map[permissionGroup]string, saved *savedKeys, oldKeys string) (bool, error) {
 	replacing := e.replaceKeys[plan.VaultNames[0]]
 	outcome, id, err := e.issueAndSave(saved, issuedCredential{
 		provider: "Cloudflare", item: "token", name: strconv.Quote(plan.TokenName), vaultNames: plan.VaultNames,
@@ -1197,26 +1210,27 @@ func (e *environment) ensureCloudflareCredential(client *cloudflareClient, plan 
 		},
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	if outcome == alreadySaved {
-		e.say("  %s: already in the vault as %s. Unchanged.", capitalize(plan.Purpose), strings.Join(plan.VaultNames, " and "))
 		if plan.UpdateResourcesWhenSaved {
 			return e.updateSavedTokenResources(client, plan, ids)
 		}
-		return nil
+		return false, nil
 	}
-	e.say("  Made %s, the token %q (ID %s): %s.", plan.Purpose, plan.TokenName, id, describePolicies(plan.Policies))
-	e.say("    Why: %s", plan.Why)
-	e.say("    Saved in the vault as %s.", strings.Join(plan.VaultNames, " and "))
+	verb := "Made"
+	if replacing {
+		verb = "Replaced"
+	}
+	e.sayChanged("  ", "%s %q (ID %s) -> vault: %s", verb, plan.TokenName, id, strings.Join(plan.VaultNames, ", "))
 	if !replacing {
-		return nil
+		return true, nil
 	}
 	// The old token keeps working until the servers run with the new one.
 	// The end of the run deletes it: after the person's Enter, or at once.
 	tokens, err := client.accountTokensNamed(plan.TokenName)
 	if err != nil {
-		return fmt.Errorf("%v. The old token %q still works: delete it by hand at https://dash.cloudflare.com/%s/api-tokens once the servers run with the new one", err, plan.TokenName, client.accountID)
+		return true, fmt.Errorf("%v. The old token %q still works: delete it by hand at https://dash.cloudflare.com/%s/api-tokens once the servers run with the new one", err, plan.TokenName, client.accountID)
 	}
 	var old []oldKey
 	for _, token := range tokens {
@@ -1224,23 +1238,22 @@ func (e *environment) ensureCloudflareCredential(client *cloudflareClient, plan 
 			old = append(old, oldKey{Provider: "cloudflare", ID: token.ID, Name: plan.TokenName})
 		}
 	}
-	return recordOldKeys(oldKeys, old...)
+	return true, recordOldKeys(oldKeys, old...)
 }
 
 // updateSavedTokenResources brings a saved token's buckets up to date. Its
 // value stays the same, so the vault keeps working.
-func (e *environment) updateSavedTokenResources(client *cloudflareClient, plan cloudflareCredentialPlan, ids map[permissionGroup]string) error {
+func (e *environment) updateSavedTokenResources(client *cloudflareClient, plan cloudflareCredentialPlan, ids map[permissionGroup]string) (bool, error) {
 	tokens, err := client.accountTokensNamed(plan.TokenName)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if len(tokens) != 1 {
-		e.say("    Cloudflare has %d tokens named %q, so this command cannot check its buckets.", len(tokens), plan.TokenName)
-		e.say("    If an app was added since the key was made, add its bucket to the key on Cloudflare's website.")
-		return nil
+		e.sayWarn("  ", "Cloudflare has %d tokens named %q, so this command cannot check its buckets; update it on Cloudflare's website if an app was added.", len(tokens), plan.TokenName)
+		return true, nil
 	}
 	if tokens[0].holdsPlan(plan, ids) {
-		return nil
+		return false, nil
 	}
 	want := map[string]any{}
 	for _, policy := range plan.Policies {
@@ -1249,10 +1262,10 @@ func (e *environment) updateSavedTokenResources(client *cloudflareClient, plan c
 		}
 	}
 	if err := client.updateAccountToken(tokens[0].ID, plan, ids); err != nil {
-		return err
+		return false, err
 	}
-	e.say("    Updated its buckets to %s. Its key stays the same.", describeResources(want))
-	return nil
+	e.sayChanged("  ", "Updated %q buckets to %s (key unchanged).", plan.TokenName, describeResources(want))
+	return true, nil
 }
 
 func describeResources(resources map[string]any) string {
@@ -1318,8 +1331,7 @@ var defaultAccessLoginMethods = []accessLoginMethod{
 // anyone. So a short-lived token with the two Write permissions does the
 // change and is deleted at once.
 func (e *environment) ensureAccess(link, keyServer *cloudflareClient, settings systemSettings, accountID string, ids map[permissionGroup]string) error {
-	e.say("")
-	e.say("Access's login methods: Passkeys (Touch ID, Face ID, or a security key) and One-time PIN (an emailed code for teammates without a Cloudflare account or passkey).")
+	e.section("Access")
 	var providers []struct {
 		Type string `json:"type"`
 	}
@@ -1352,9 +1364,11 @@ func (e *environment) ensureAccess(link, keyServer *cloudflareClient, settings s
 		stagingNeedsWrite = stagingToken == nil || e.replaceKeys[stagingAccessClientSecretVariable]
 	}
 	if len(missingMethods) == 0 && !stagingNeedsWrite {
+		var names []string
 		for _, method := range defaultAccessLoginMethods {
-			e.say("  %s is a login method already. Unchanged.", method.name)
+			names = append(names, method.name)
 		}
+		e.sayUnchanged("  ", "Login methods unchanged: %s.", strings.Join(names, ", "))
 		return e.sayStagingServiceTokenState(settings, stagingToken != nil, stagingName)
 	}
 
@@ -1375,7 +1389,6 @@ func (e *environment) withShortLivedToken(link *cloudflareClient, plan cloudflar
 		if err := link.deleteAccountToken(token.ID); err != nil {
 			return err
 		}
-		e.say("  Deleted the token %q (ID %s), left by a run that stopped.", plan.TokenName, token.ID)
 	}
 	short, err := link.createAccountToken(plan, ids)
 	if err != nil {
@@ -1383,12 +1396,9 @@ func (e *environment) withShortLivedToken(link *cloudflareClient, plan cloudflar
 	}
 	defer func() {
 		if err := link.deleteAccountToken(short.ID); err != nil {
-			e.say("  Deleting the token %q (ID %s) failed (%v). A rerun deletes it, or delete it by hand: https://dash.cloudflare.com/%s/api-tokens", plan.TokenName, short.ID, err, link.accountID)
-			return
+			e.sayWarn("  ", "Deleting short-lived token %q (ID %s) failed (%v). A rerun deletes it, or delete it by hand: https://dash.cloudflare.com/%s/api-tokens", plan.TokenName, short.ID, err, link.accountID)
 		}
-		e.say("  Deleted the short-lived token %q at Cloudflare.", plan.TokenName)
 	}()
-	e.say("  Made the short-lived token %q (ID %s): %s.", plan.TokenName, short.ID, describePolicies(plan.Policies))
 	return job(&cloudflareClient{client: e.client(), baseURL: e.cloudflareAPIURL, token: short.Value, accountID: link.accountID, who: who})
 }
 
@@ -1397,28 +1407,30 @@ func (e *environment) withShortLivedToken(link *cloudflareClient, plan cloudflar
 func (e *environment) addAccessLoginMethodsAndStagingToken(access *cloudflareClient, settings systemSettings, existingTypes map[string]bool, stagingNeedsWrite bool,
 	stagingToken *accessServiceToken, stagingName string) error {
 	path := e.tokenFilePath(settings)
+	var unchangedMethods []string
 	for _, method := range defaultAccessLoginMethods {
 		if existingTypes[method.idType] {
-			e.say("  %s is a login method already. Unchanged.", method.name)
+			unchangedMethods = append(unchangedMethods, method.name)
 			continue
 		}
 		// https://developers.cloudflare.com/api/resources/zero_trust/subresources/identity_providers/methods/create/
 		err := access.call(http.MethodPost, access.account("/access/identity_providers"), map[string]any{"name": method.name, "type": method.idType, "config": method.config}, nil)
 		switch {
 		case err == nil:
-			e.say("  Added %s as a login method.", method.name)
+			e.sayChanged("  ", "Added %s as a login method.", method.name)
 		case refusedWith(err, http.StatusConflict):
 			// Cloudflare answers 409 when the account has the login method already.
-			e.say("  %s is a login method already. Unchanged.", method.name)
+			unchangedMethods = append(unchangedMethods, method.name)
 		default:
 			return err
 		}
 	}
+	if len(unchangedMethods) > 0 {
+		e.sayUnchanged("  ", "Login methods unchanged: %s.", strings.Join(unchangedMethods, ", "))
+	}
 	if !stagingNeedsWrite {
 		return e.sayStagingServiceTokenState(settings, stagingToken != nil, stagingName)
 	}
-	e.say("")
-	e.say("Staging's Access service token opens your staging pages without a person's sign-in, for CI and your local app tests.")
 	var values struct {
 		ID           string `json:"id"`
 		ClientID     string `json:"client_id"`
@@ -1449,14 +1461,12 @@ func (e *environment) addAccessLoginMethodsAndStagingToken(access *cloudflareCli
 		return fmt.Errorf("%v. Cloudflare made the service token %q (ID %s), whose secret nobody can read again: delete it at %s and run this command again", err, stagingName, values.ID, stagingServiceTokensPage)
 	}
 	if stagingToken == nil {
-		e.say("  Made the service token %q (ID %s), valid for a year, and wrote its values into your token file", stagingName, values.ID)
-		e.say("  as %s and %s.", stagingAccessClientIDVariable, stagingAccessClientSecretVariable)
-		e.say("  Your coding agent gives each staging Access application a Service Auth policy with the ID %s. See it at %s.", values.ID, stagingServiceTokensPage)
+		e.sayChanged("  ", "Made staging service token %q (ID %s, valid 1y) -> token file (%s, %s).", stagingName, values.ID, stagingAccessClientIDVariable, stagingAccessClientSecretVariable)
+		e.sayWarn("  ", "Save both in your password manager (and CI secrets if CI tests staging). Service Auth policy ID: %s (%s)", values.ID, stagingServiceTokensPage)
 	} else {
-		e.say("  Gave the service token %q (ID %s) a new secret; the old one stopped working. Wrote it into your token file as %s.", stagingName, values.ID, stagingAccessClientSecretVariable)
-		e.say("  Each team member enters it from the password manager with set-up-outside-services personal-token staging-access; replace CI's two secrets too.")
+		e.sayChanged("  ", "Rotated staging service token %q (ID %s) -> token file (%s). Old secret stopped working.", stagingName, values.ID, stagingAccessClientSecretVariable)
+		e.sayWarn("  ", "Update your password manager and CI secrets; teammates run: set-up-outside-services personal-token staging-access")
 	}
-	e.say("  Save both in your password manager, and in CI's secrets when CI tests staging. lock-the-key-server keeps both in the recovery bundle.")
 	return nil
 }
 
@@ -1467,14 +1477,12 @@ func (e *environment) sayStagingServiceTokenState(settings systemSettings, exist
 		return nil
 	}
 	path := e.tokenFilePath(settings)
-	e.say("")
-	e.say("Staging's Access service token opens your staging pages without a person's sign-in, for CI and your local app tests.")
 	if tokenFileValue(path, stagingAccessClientIDVariable) != "" && tokenFileValue(path, stagingAccessClientSecretVariable) != "" {
-		e.say("  Its values are already in your token file. Unchanged.")
+		e.sayUnchanged("  ", "Staging service token %q unchanged in token file.", name)
 		return nil
 	}
-	e.say("  Cloudflare has the service token %q already, but this key server's token file lacks its values.", name)
-	e.say("  Its Client ID and Client Secret are in your password manager. Enter them with: set-up-outside-services personal-token staging-access")
+	e.sayWarn("  ", "Staging service token %q exists at Cloudflare, but this key server's token file lacks it.", name)
+	e.sayDim("  ", "Enter Client ID and Client Secret from your password manager: set-up-outside-services personal-token staging-access")
 	return nil
 }
 
@@ -1482,7 +1490,7 @@ func (e *environment) sayStagingServiceTokenState(settings systemSettings, exist
 // made for a person who leaves the team: the key server's token, the posting key,
 // and a link token a stopped run left.
 func (e *environment) deleteTheTokensOfALeavingPerson(settings systemSettings, accountID, leaving string) error {
-	e.say("Cloudflare: this command deletes the tokens it made for %s, who leaves the team, found by their names.", leaving)
+	e.say("%s", e.style().heading(fmt.Sprintf("Delete Cloudflare tokens for %s", leaving)))
 	link, err := e.askForTheLinkToken(settings, accountID)
 	if err != nil {
 		return err
@@ -1499,13 +1507,13 @@ func (e *environment) deleteTheTokensOfALeavingPerson(settings systemSettings, a
 				return err
 			}
 			deleted++
-			e.say("  Deleted the token %q (ID %s).", name, token.ID)
+			e.sayChanged("  ", "Deleted token %q (ID %s).", name, token.ID)
 		}
 	}
 	if deleted == 0 {
-		e.say("  Cloudflare has no token named after %s. Nothing to delete.", leaving)
+		e.sayUnchanged("  ", "Cloudflare has no token named after %s.", leaving)
 	}
-	e.say("See the account's tokens: https://dash.cloudflare.com/%s/api-tokens", accountID)
+	e.sayDim("", "Tokens: https://dash.cloudflare.com/%s/api-tokens", accountID)
 	return nil
 }
 
@@ -1598,14 +1606,13 @@ func (e *environment) addTheDomain(link *cloudflareClient, settings systemSettin
 		}
 		if found != nil {
 			zone = *found
-			e.say("  The domain %s is in the Cloudflare account already, %s. Unchanged.", domain, zone.Status)
+			e.sayUnchanged("  ", "%s already in Cloudflare (%s).", domain, zone.Status)
 		} else {
 			// https://developers.cloudflare.com/api/resources/zones/methods/create/
 			body := map[string]any{"name": domain, "account": map[string]string{"id": link.accountID}, "type": "full"}
 			if err := client.call(http.MethodPost, "/zones", body, &zone); err != nil {
 				return err
 			}
-			e.say("  Added the domain %s to Cloudflare.", domain)
 			// Cloudflare reads the records at the domain's current
 			// nameservers, so the site keeps working when the domain moves.
 			// https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/scan/
@@ -1615,7 +1622,7 @@ func (e *environment) addTheDomain(link *cloudflareClient, settings systemSettin
 			if err := client.call(http.MethodPost, "/zones/"+zone.ID+"/dns_records/scan", nil, &scan); err != nil {
 				return err
 			}
-			e.say("  Copied %d DNS records from the domain's current nameservers.", scan.RecordsAdded)
+			e.sayChanged("  ", "Added %s to Cloudflare (copied %d DNS records).", domain, scan.RecordsAdded)
 		}
 		return e.ensureWorkersSubdomain(client, settings)
 	})
@@ -1639,7 +1646,7 @@ func (e *environment) ensureWorkersSubdomain(client *cloudflareClient, settings 
 		return err
 	}
 	if err == nil && current.Subdomain != "" {
-		e.say("  The account's workers.dev address is %s.workers.dev already. Unchanged.", current.Subdomain)
+		e.sayUnchanged("  ", "workers.dev: %s.workers.dev", current.Subdomain)
 		return nil
 	}
 	random := make([]byte, 3)
@@ -1650,7 +1657,7 @@ func (e *environment) ensureWorkersSubdomain(client *cloudflareClient, settings 
 	for _, candidate := range []string{name, name + "-" + hex.EncodeToString(random)} {
 		err = client.call(http.MethodPut, client.account("/workers/subdomain"), map[string]string{"subdomain": candidate}, nil)
 		if err == nil {
-			e.say("  Gave the account the workers.dev address %s.workers.dev.", candidate)
+			e.sayChanged("  ", "Set workers.dev address: %s.workers.dev", candidate)
 			return nil
 		}
 		if !errors.As(err, &refusal) {

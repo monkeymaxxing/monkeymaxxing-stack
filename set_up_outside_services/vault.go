@@ -309,7 +309,7 @@ func (e *environment) prepareVaultCommit() (leftover bool, err error) {
 		if _, err := e.commitFiles("Save the vault changes left uncommitted", ours...); err != nil {
 			return false, err
 		}
-		e.say("Committed the vault changes an earlier run or edit left uncommitted.")
+		e.sayChanged("", "Committed the vault changes an earlier run or edit left uncommitted.")
 	}
 	if !origin {
 		return vaultChanged, nil
@@ -375,7 +375,7 @@ func (e *environment) finishVaultChange(v *savedKeys, command string) error {
 		message += "\n\n" + e.bundleCoversLine()
 	}
 	if len(files) == 0 && !v.leftover {
-		e.say("The vault needed nothing from this run, so nothing was committed.")
+		e.sayUnchanged("", "The vault needed nothing from this run, so nothing was committed.")
 		return nil
 	}
 	commit, err := e.git("rev-parse", "--short", "HEAD")
@@ -403,10 +403,10 @@ func (e *environment) finishVaultChange(v *savedKeys, command string) error {
 		return fmt.Errorf("%v. The vault holds the new keys; fix the cause and run %s again, which commits and pushes them", err, command)
 	}
 	if !contains(files, vaultFile) && !v.leftover {
-		e.say("Committed the recovery bundle as commit %s and published it %s. The vault did not change.", commit, where)
+		e.sayOK("", "Committed the recovery bundle as commit %s and published it %s. The vault did not change.", commit, where)
 		return nil
 	}
-	e.say("Committed the vault as commit %s, published %s, so the servers' next run gets the new keys.", commit, where)
+	e.sayOK("", "Committed the vault as commit %s, published %s, so the servers' next run gets the new keys.", commit, where)
 	return nil
 }
 
@@ -492,14 +492,14 @@ func (e *environment) issueAndSave(v *savedKeys, c issuedCredential) (credential
 			return 0, "", err
 		}
 		if len(ids) > 0 && v.hasAny(c.vaultNames...) {
-			e.say("  Kept %d %s %ss named %s: the vault still holds part of its set, which may name one of them. Delete any unused one by hand: %s", len(ids), c.provider, c.item, c.name, c.deletePage)
+			e.sayWarn("  ", "Kept %d %s %ss named %s: the vault still holds part of its set, which may name one of them. Delete any unused one by hand: %s", len(ids), c.provider, c.item, c.name, c.deletePage)
 			ids = nil
 		}
 		for _, id := range ids {
 			if err := c.delete(id); err != nil {
 				return 0, "", err
 			}
-			e.say("  Deleted the %s %s (ID %s), left over from an earlier run that did not save it.", c.item, c.name, id)
+			e.sayChanged("  ", "Deleted the %s %s (ID %s), left over from an earlier run that did not save it.", c.item, c.name, id)
 		}
 	}
 	e.enterCriticalSection()
