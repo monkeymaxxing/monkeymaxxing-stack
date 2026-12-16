@@ -314,7 +314,7 @@ To upgrade the skill later, fetch tags, check out the new release tag, and repla
 | [1-server operating guides](skills/monkeymaxxing-stack/one_server/systems_repository_template/operating_guides) | Tested steps for every 1-server day-2 job |
 | [App framework examples](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/frameworks/README.md) (Monkeymaxxing Recipes) | Working examples in Rails, Django, Laravel, Next.js, Go, Rust, and more |
 | [Platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/README.md) (Monkeymaxxing Recipes) | Moving from Heroku, Render, Railway, Fly.io, Vercel, Kubernetes, and more |
-| [Why the Stack is built this way](docs/architecture-faq.md) | Short answers and real numbers behind the Stack's architectural choices and trade-offs |
+| [Why the Stack is built this way](docs/architecture-faq.md) | How the Stack scales up, and short answers with real numbers behind every architectural choice |
 | [The design](docs/design.md) | Reasons behind every architectural choice in both setups |
 
 ## Why the name, and who built this
