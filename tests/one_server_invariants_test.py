@@ -102,7 +102,7 @@ class SoftwarePinsTest(unittest.TestCase):
         self.assertEqual(sorted(self.software), ["doubleshell", "mmwatchdog", "mmx", "set_up_single_server"])
         self.assertEqual(
             {name: pin["version"] for name, pin in self.software.items() if name != "set_up_single_server"},
-            {"mmx": "0.1.1", "doubleshell": "0.1.1", "mmwatchdog": "0.2.1"},
+            {"mmx": "0.1.2", "doubleshell": "0.1.2", "mmwatchdog": "0.2.2"},
         )
 
     def test_every_pin_has_a_real_checksum_and_an_address_that_names_its_version(self):

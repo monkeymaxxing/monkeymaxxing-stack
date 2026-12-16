@@ -25,7 +25,7 @@
 # item adds work and no protection.
 
 setup_shape: one-server
-stack_version: "0.2.0"
+stack_version: "0.2.1"
 # stack_commit records the commit of Monkeymaxxing Stack repository from
 # which the coding agent copied the system's files. The coding agent records
 # the commit during the initial setup and with each new version. A copy can
