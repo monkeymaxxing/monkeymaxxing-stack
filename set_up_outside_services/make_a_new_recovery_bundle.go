@@ -133,7 +133,13 @@ func (e *environment) oneRunAtATime() (release func(), err error) {
 		}
 		return nil, err
 	}
-	return func() { file.Close() }, nil
+	return func() {
+		// Unlock explicitly before closing: closing alone waits for any
+		// concurrent fork() in parallel tests to finish execve() and close
+		// its inherited CLOEXEC copy of the descriptor.
+		_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+		_ = file.Close()
+	}, nil
 }
 
 func runMakeANewRecoveryBundle(e *environment) error {
