@@ -58,7 +58,7 @@ Before multiplying servers, check whether a missing database index is causing th
 - **Database read replicas:** Add read replicas and a read pool in your app when database CPU warns and most of the load is reads. Keep requests that must immediately read back data a user just saved (read-after-write flows) on the primary database, since replicas can lag behind by a few milliseconds.
 - **Dedicated load balancers (`lb01`, `lb02`):** Move incoming web traffic off the app servers around 20 app servers to stay under [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)'s 25-connector limit per tunnel, or earlier if sustained uncached bandwidth climbs into the hundreds of Mbps.
 
-*More detail: [Day-to-day operation](day-to-day-operation.md) and [Self-hosting cost breakdown](https://monkeymaxxing.com/guides/self-hosting-cost/).*
+*More detail: [Day-to-day operation](day-to-day-operation.md), [Self-hosting cost breakdown](https://monkeymaxxing.com/guides/self-hosting-cost/), and [Owning and colocating vs. leasing bare metal](https://monkeymaxxing.com/guides/owning-and-colocating-servers/).*
 
 ## Starting shape and servers
 
