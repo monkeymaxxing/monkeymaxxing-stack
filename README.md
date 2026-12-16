@@ -9,7 +9,7 @@ The Monkeymaxxing Stack is an open-source server systems framework for web apps,
 It runs on raw VPS or bare-metal servers you own, from one $6/mo server to thousands, at 10-40x lower server and database cost than hosting platforms (such as [Heroku](https://www.heroku.com/), [Render](https://render.com/), or [Railway](https://railway.com/)) and big cloud.
 
 > [!NOTE]
-> **This is an alpha release.** The underlying architecture is boring, battle-tested Linux and Postgres operations, while the coding-agent skill and four Go tools automating it are a new v0.2 alpha. The tools are modeled on mature Unix patterns, kept deliberately small so your own coding agent can audit and extend them, and have been tested and audited across multiple coding agents. Start with the read-only planning or audit prompt below, borrow individual patterns (such as locked backups and weekly restore drills), or test the $6 1-server setup on a side project before moving revenue-critical production. If anything confuses you or breaks, tell your coding agent *"Report this to the Monkeymaxxing team"* (it shows you the exact scrubbed text before sending) or see [how to report it](CONTRIBUTING.md). Thanks!
+> **This is an alpha release.** The server setup underneath is boring, battle-tested Linux and Postgres, while the automation around it is new and still changing. We run it on our own servers, but expect rough edges. Try it on a side project or test server before moving critical production, and if anything confuses you or breaks, [let us know](CONTRIBUTING.md).
 
 ## Why use a server systems framework when you already have a coding agent?
 
@@ -347,7 +347,7 @@ To hear about new releases, security fixes, and videos, sign up for [Monkeymaxxi
 
 ## Contributing
 
-Report a bug or propose a change on GitHub as [CONTRIBUTING.md](CONTRIBUTING.md) describes. [AGENTS.md](AGENTS.md) is the starting point for working on this repository. [docs/acceptance.md](docs/acceptance.md) lists required outcomes, [docs/design.md](docs/design.md) records design reasons, and [docs/testing.md](docs/testing.md) explains how to test changes.
+Report a bug (through your coding agent, the feedback form, or GitHub) or propose a change as [CONTRIBUTING.md](CONTRIBUTING.md) describes. [AGENTS.md](AGENTS.md) is the starting point for working on this repository. [docs/acceptance.md](docs/acceptance.md) lists required outcomes, [docs/design.md](docs/design.md) records design reasons, and [docs/testing.md](docs/testing.md) explains how to test changes.
 
 ## License
 
