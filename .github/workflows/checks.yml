@@ -1,15 +1,17 @@
 name: Tests
 
-# Runs the Stack's tests on every push and pull request across parallel
-# Ubuntu jobs: the tests/ suite (both multi-server and 1-server templates)
-# sharded across 6 runners with the MMX release the template pins, the
-# Cloudflare Worker outside alarm tests and set-up-single-server Go checks,
+# Runs the Stack's tests on every branch push, pull request, and release tag
+# across parallel Ubuntu jobs: the tests/ suite (both multi-server and 1-server
+# templates) sharded across 6 runners with the MMX release the template pins,
+# the Cloudflare Worker outside alarm tests and set-up-single-server Go checks,
 # and the set-up-outside-services Go checks. No test needs a provider
 # account or a credential: each one uses stand-ins.
 
 on:
   push:
+    branches: ['**']
   pull_request:
+  workflow_call:
 
 permissions: {}
 

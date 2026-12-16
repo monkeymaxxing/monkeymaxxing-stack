@@ -3721,10 +3721,11 @@ The release step, in one commit that the tag then names:
    `one_server_software.set_up_single_server`.
 4. Check that each pinned program's release is published at its own
    address, then tag the commit with the version and push the tag.
-   `.github/workflows/release.yml` verifies both templates and both Go
-   modules' Go toolchain versions, builds all 5 archives, publishes one
-   unified `SHA256SUMS` and build provenance attestations, and attaches them
-   to that tag's GitHub release.
+   `.github/workflows/release.yml` runs `.github/workflows/checks.yml` first
+   and stops if any check fails. Once every check passes, it verifies both
+   templates and both Go modules' Go toolchain versions, builds all 5 archives,
+   publishes one unified `SHA256SUMS` and build provenance attestations, and
+   attaches them to that tag's GitHub release.
 5. When the release fixes a flaw that attackers exploit now, in any
    program the Stack pins or in the Stack itself, add one line for each
    flaw to the release's notes as soon as the workflow has made the
