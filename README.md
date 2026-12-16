@@ -9,7 +9,7 @@ The Monkeymaxxing Stack is an open-source server systems framework for web apps,
 It runs on raw VPS or bare-metal servers you own, from one $6/mo server to thousands, at 10-40x lower server and database cost than hosting platforms (such as [Heroku](https://www.heroku.com/), [Render](https://render.com/), or [Railway](https://railway.com/)) and big cloud.
 
 > [!NOTE]
-> **This is an alpha version.** The system's design is solid. The setup may still have a few rough spots, but your coding agent can get you past them. If anything confuses you or breaks, tell your coding agent *"Report this to the Monkeymaxxing team"* (it shows you the exact scrubbed text before sending) or see [how to report it](CONTRIBUTING.md). Thanks!
+> **This is an alpha release.** The underlying architecture is boring, battle-tested Linux and Postgres operations, while the coding-agent skill and four Go tools automating it are a new v0.2 alpha. The tools are modeled on mature Unix patterns, kept deliberately small so your own coding agent can audit and extend them, and have been tested and audited across multiple coding agents. Start with the read-only planning or audit prompt below, borrow individual patterns (such as locked backups and weekly restore drills), or test the $6 1-server setup on a side project before moving revenue-critical production. If anything confuses you or breaks, tell your coding agent *"Report this to the Monkeymaxxing team"* (it shows you the exact scrubbed text before sending) or see [how to report it](CONTRIBUTING.md). Thanks!
 
 ## Why use a server systems framework when you already have a coding agent?
 
@@ -21,7 +21,7 @@ Server ops is no different. Left to itself, an agent tends to copy Big Tech comp
 | --- | --- |
 | Defaults to Big Tech bloat: premature Kubernetes, Terraform sprawl, and a dozen pricey cloud services | Gives your agent a first-principles layout with only the pieces you need and [documented reasons for every choice](docs/architecture-faq.md) |
 | Builds for imaginary scale while skipping locked backups, restore drills, and outside alarms | Wires in locked offsite backups, weekly restore drills, closed ports, and an outside alarm from day one (plus 3 AM alert triage on multi-server setups) |
-| Sticks you with steep cloud markups and monthly SaaS bills for monitoring, logs, and alerts | Runs at raw server prices and eliminates 10+ monthly SaaS bills, accounts, and vendor lock-in |
+| Sticks you with steep cloud markups and monthly SaaS bills for monitoring, logs, and alerts | Runs at raw server prices with no compute-provider lock-in, and eliminates 10+ monthly SaaS bills and accounts |
 | Leaves a tangled setup that future agents struggle to read or change safely | Keeps the whole system in plain Git files any coding agent understands in minutes |
 
 ## Ten production jobs, already wired together
@@ -201,6 +201,8 @@ Even the 4-server multi-server setup (about $24/mo) costs less than a single sma
 
 (Catalog prices read November 2026; bandwidth on AWS and hosting platforms adds another $50-$150/TB. See [platform migration guides](https://github.com/monkeymaxxing/monkeymaxxing-recipes/blob/main/migrations/README.md) for Heroku, Railway, Replit, Vercel, Render, Fly.io, Kubernetes, and more.)
 
+These tables compare raw server and disk list prices against on-demand hosting-platform and cloud list prices (not reserved or committed-use discounts). Managed platforms bundle convenience, vendor support, and compliance inheritance, and self-hosting still involves your coding agent and occasional oversight. If your current hosting bill is $50/mo and you never want to think about servers or Postgres, staying on a managed platform can easily be the right call.
+
 ### Exact Stack setup costs
 
 You pay your chosen providers directly at their own list prices (Hetzner Cloud Europe read 2026-11-15, ex-VAT; OVHcloud US VPS read 2026-11-17, month to month):
@@ -223,7 +225,11 @@ Other provider costs you still pay directly:
 
 ## It's your system - change whatever you like
 
-**Monkeymaxxing could disappear tomorrow and your servers wouldn't even notice.** Everything is open source under Apache 2.0, runs in your own accounts on any Linux VPS or bare-metal provider, and lives as readable files in your own Git repository.
+**Nothing phones home - Monkeymaxxing could disappear tomorrow and your servers wouldn't blink.** Everything is open source under Apache 2.0, runs in your own accounts on any Linux VPS or bare-metal provider, and lives as readable files in your own Git repository.
+
+- **The Stack is meant to be forked and owned:** the templates, playbooks, and operating guides are copied whole into your own Git repository, so once set up they become your team's own system to customize however you want.
+- **The four Go tools are meant to be extended and easy to maintain:** `MMX`, `MMWatchdog`, `MMHotline`, and `doubleshell` are modeled on mature tools, support custom modules, checks, alert destinations, schedules, and webhooks, and are kept deliberately small with minimal dependencies so your coding agent can audit, patch, or adapt them if you ever need to.
+- **Automated security hygiene:** every Monkeymaxxing repository runs CI-gated releases (nothing publishes unless every test passes), and each Go tool runs an automated weekly vulnerability check on its dependencies and Go toolchain.
 
 Because your whole system is plain text in Git, customizing it is just asking your coding agent:
 
@@ -235,9 +241,21 @@ Because your whole system is plain text in Git, customizing it is just asking yo
 
 Every planned change is a Git commit you review before it goes live, and you can ask your agent to audit live servers against Git anytime so nothing drifts. Browse [Monkeymaxxing Recipes](https://github.com/monkeymaxxing/monkeymaxxing-recipes) for ready-made app framework guides (Rails, Django, FastAPI, Laravel, Express, Next.js, Go, Rust, and more), migration guides for nearly 20 platforms, extra server providers, and add-ons.
 
+## When the full Stack might not fit
+
+You never have to adopt the entire Stack. Each Go tool works on its own, the locked-backup and weekly restore-drill patterns can be borrowed into any existing setup, and the Stack itself is meant to be forked if you want to swap Postgres, Debian, or Cloudflare for something else.
+
+That said, the **default full Stack** is probably not the best fit if:
+
+- **You need managed-cloud compliance inheritance or vendor SLAs** (such as SOC 2, HIPAA, or PCI attestations handled by a cloud vendor).
+- **You want a hosting vendor to own operations completely**, rather than working with a coding agent to run and troubleshoot your own Linux and Postgres servers.
+- **Your traffic cannot sit behind Cloudflare** (Cloudflare is the default Stack's one intentional front-door dependency, chosen so your servers never expose public web ports; the trade-off is that Cloudflare handles ingress) or your app does not fit the default Postgres and container contract and you do not want to fork the templates.
+- **You want to adopt an existing fleet in place** rather than setting up fresh Debian 13 servers.
+- **You are running mission-critical production today and require `v1.0+` maturity** and broad community history before adopting new tooling.
+
 ## What the setup is like
 
-### 1-server setup (under 1 hour, about 10-15 minutes of your time)
+### 1-server setup (under 1 hour once your domain is on Cloudflare, about 10-15 minutes of your time)
 
 | Part | Your time | What you do | What your agent does |
 | --- | --- | --- | --- |
@@ -295,7 +313,7 @@ mkdir -p ~/.grok/skills
 cp -R ~/monkeymaxxing-stack/skills/monkeymaxxing-stack ~/.grok/skills/
 ```
 
-Copy the directory rather than symlinking it so coding agents in auto mode can read the skill without prompting on every file. Always use a tagged release (such as `v0.1.0`), not `main`: released tags pin verified software archives.
+Copy the directory rather than symlinking it so coding agents in auto mode can read the skill without prompting on every file. Always use a tagged release (such as `v0.2.1`), not `main`: released tags pin verified software archives.
 
 When GitHub is unavailable, clone from the GitLab mirror at [gitlab.com/monkeymaxxing/monkeymaxxing-stack](https://gitlab.com/monkeymaxxing/monkeymaxxing-stack).
 

@@ -45,11 +45,7 @@ report.
 
 ## A pull request is a proposal
 
-The Stack's maintainers write every change that lands in the Stack.
-Maintainers do not merge code from outside the project. Coding agents follow
-the Stack's instructions with root access to your servers, so the origin of
-every line is known. No text or code arrives from a source whose license,
-authorship, or tools the project cannot check.
+Like SQLite, the Monkeymaxxing Stack follows an **open-source, closed-commit** model ("open source, not open contribution"): the Stack's maintainers write every change that lands in the Stack and do not merge code from outside the project. Coding agents follow the Stack's instructions with root access to your servers, so the origin of every line is known. No text or code arrives from a source whose license, authorship, or tools the project cannot check.
 
 So a pull request is read as a proposal: a precise description of a change,
 with text or code that shows it. When a maintainer accepts a proposal, the
