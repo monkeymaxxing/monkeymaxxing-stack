@@ -2,16 +2,16 @@
 
 # The Monkeymaxxing Stack
 
-**An open-source server ops framework your coding agent builds and runs in your own accounts - from one $6/mo server to thousands.**
+**An open-source server systems framework your coding agent builds and runs in your own accounts - from one $6/mo server to thousands.**
 
-The Monkeymaxxing Stack is an open-source server ops framework for web apps, websites, and APIs. Your coding agent - [Claude](https://claude.com/claude-code), [Codex](https://openai.com/codex/), [Gemini](https://geminicli.com/), or [Grok](https://x.ai/) - inspects your app, picks the right starting setup for what's at stake, builds it in your own accounts on plain [Debian](https://www.debian.org/) Linux servers, and handles day-to-day operations using 40+ tested operating guides.
+The Monkeymaxxing Stack is an open-source server systems framework for web apps, websites, and APIs. Your coding agent - [Claude](https://claude.com/claude-code), [Codex](https://openai.com/codex/), [Gemini](https://geminicli.com/), or [Grok](https://x.ai/) - inspects your app, picks the right starting setup for what's at stake, builds it in your own accounts on plain [Debian](https://www.debian.org/) Linux servers, and handles day-to-day operations using 40+ tested operating guides.
 
 It runs on raw VPS or bare-metal servers you own, from one $6/mo server to thousands, at 10-40x lower server and database cost than hosting platforms (such as [Heroku](https://www.heroku.com/), [Render](https://render.com/), or [Railway](https://railway.com/)) and big cloud.
 
 > [!NOTE]
 > **This is an alpha version.** The system's design is solid. The setup may still have a few rough spots, but your coding agent can get you past them. If anything confuses you or breaks, tell your coding agent *"Report this to the Monkeymaxxing team"* (it shows you the exact scrubbed text before sending) or see [how to report it](CONTRIBUTING.md). Thanks!
 
-## Why use a server ops framework when you already have a coding agent?
+## Why use a server systems framework when you already have a coding agent?
 
 Claude or Codex can put your app on a server in an afternoon, so it's fair to ask why you need a framework at all. Still, you wouldn't ask a coding agent to invent a web framework from scratch for every project. You use Rails, Django, or Laravel because decades of security fixes, conventions, and hard lessons are already built in and tested.
 
