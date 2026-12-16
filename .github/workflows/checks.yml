@@ -92,11 +92,13 @@ jobs:
           go-version-file: set_up_outside_services/go.mod
           cache: false
       - uses: ./.github/actions/build-mmx
-      - name: Install jq, and put PostgreSQL's server programs on PATH
+      - name: Ensure jq is installed, and put PostgreSQL's server programs on PATH
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends jq
+          if ! command -v jq >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends jq
+          fi
           # The row-recovery tests run initdb and pg_ctl against two local clusters.
           ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1 >> "$GITHUB_PATH"
       - name: Run shard ${{ matrix.shard }}/6 of tests/
